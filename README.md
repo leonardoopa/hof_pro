@@ -62,6 +62,10 @@ Testes:
 - Front, funções puras (pontos, simetria, layout): `cd frontend && npm test`
 - Front no navegador (Playwright): `cd frontend && npx playwright install --only-shell chromium && npm run test:e2e`. A suíte sobe o próprio backend (porta 8001) e o próprio frontend (porta 5174), com banco e fotos descartáveis, e falha se as portas estiverem ocupadas; troque com `E2E_BACKEND_PORT` e `E2E_FRONTEND_PORT`. O teste com detecção real precisa de internet: baixa o runtime e o modelo do MediaPipe e um retrato de exemplo, que fica fora do repositório.
 
+### Produção
+
+Servidor Linux com Docker: `docker-compose.prod.yml` sobe SQL Server Express, backend e Caddy (frontend compilado + proxy da API) numa porta só. Passo a passo, backup diário (`deploy/backup.sh`), restauração e troca de IP para domínio com HTTPS: [docs/DEPLOY.md](docs/DEPLOY.md). Pelo IP o acesso é HTTP: sem criptografia e sem câmera, só para teste.
+
 ## O que existe
 
 - **Login e cadastro** por e-mail e senha (JWT, 12 h). Cada profissional só enxerga os próprios pacientes.

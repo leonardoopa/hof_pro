@@ -1,0 +1,38 @@
+# Uma porta para tudo: frontend compilado, API (/api), admin do Django (/admin) e estáticos do admin (/static).
+# Por IP o acesso é HTTP. Com domínio, troque ":80" pelo domínio e o Caddy emite o HTTPS sozinho (docs/DEPLOY.md).
+:80 {
+	encode zstd gzip
+
+	header {
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy strict-origin-when-cross-origin
+		Permissions-Policy "geolocation=(), microphone=()"
+		-Server
+	}
+
+	# Fotos de até 12 MB (MAX_UPLOAD_MB) com folga para o envio em multipart.
+	request_body {
+		max_size 15MB
+	}
+
+	handle /api/* {
+		reverse_proxy backend:8000
+	}
+
+	handle /admin/* {
+		reverse_proxy backend:8000
+	}
+
+	handle_path /static/* {
+		root * /srv/static
+		file_server
+	}
+
+	# Rotas do React (ex.: /pacientes/1/anamnese) caem no index.html.
+	handle {
+		root * /srv/www
+		try_files {path} /index.html
+		file_server
+	}
+}
