@@ -13,3 +13,4 @@ frontend
 **/*.sqlite3
 backend/media
 backend/staticfiles
+venv
