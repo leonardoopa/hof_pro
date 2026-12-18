@@ -596,7 +596,16 @@ async function openModelFace(page) {
   const context = await prepare(page)
   await page.goto(planningUrl(context.patient))
   await page.getByRole('button', { name: 'Rosto simétrico' }).click()
-  await expect(page.getByAltText('Rosto simétrico de referência')).toBeVisible()
+  const face = page.getByAltText('Rosto simétrico de referência')
+  await expect(face).toBeVisible()
+  // Visível não é carregado: o palco muda de tamanho quando a imagem chega, e as posições em % mudam junto.
+  await expect.poll(() => face.evaluate((img) => img.complete && img.naturalWidth > 0)).toBe(true)
+  await expect.poll(async () => {
+    const a = await page.locator('.stage').boundingBox()
+    await page.waitForTimeout(100)
+    const b = await page.locator('.stage').boundingBox()
+    return a && b && a.width === b.width && a.height === b.height && a.x === b.x && a.y === b.y
+  }).toBe(true)
   return context
 }
 
