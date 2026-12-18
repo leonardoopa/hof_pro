@@ -63,8 +63,8 @@ TEMPLATES = [
 
 AUTH_USER_MODEL = "accounts.User"
 
-# SQL Server é o banco padrão. DB_ENGINE=sqlite permite rodar sem driver ODBC (dev/testes).
-if os.environ.get("DB_ENGINE", "mssql") == "sqlite":
+# PostgreSQL é o banco do projeto (Docker e produção). DB_ENGINE=sqlite roda sem servidor de banco (dev e testes).
+if os.environ.get("DB_ENGINE", "postgres") == "sqlite":
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.sqlite3",
@@ -75,16 +75,12 @@ if os.environ.get("DB_ENGINE", "mssql") == "sqlite":
 else:
     DATABASES = {
         "default": {
-            "ENGINE": "mssql",
+            "ENGINE": "django.db.backends.postgresql",
             "NAME": os.environ.get("DB_NAME", "hofpro"),
-            "USER": os.environ.get("DB_USER", "sa"),
+            "USER": os.environ.get("DB_USER", "hofpro"),
             "PASSWORD": os.environ.get("DB_PASSWORD", ""),
             "HOST": os.environ.get("DB_HOST", "localhost"),
-            "PORT": os.environ.get("DB_PORT", "1433"),
-            "OPTIONS": {
-                "driver": os.environ.get("DB_DRIVER", "ODBC Driver 18 for SQL Server"),
-                "extra_params": os.environ.get("DB_EXTRA_PARAMS", "TrustServerCertificate=yes"),
-            },
+            "PORT": os.environ.get("DB_PORT", "5432"),
         }
     }
 
@@ -117,3 +113,9 @@ MAX_UPLOAD_MB = 12
 # Aviso (não bloqueio) de toxina aplicada de novo antes deste intervalo. 84 dias = 12 semanas, número citado em
 # literatura de uso terapêutico; para estética não há consenso brasileiro. A clínica ajusta pelo próprio protocolo.
 TOXIN_MIN_INTERVAL_DAYS = int(os.environ.get("TOXIN_MIN_INTERVAL_DAYS", "84"))
+
+# Atrás de proxy com HTTPS (Caddy do domínio): o Django aceita o POST do admin vindo destas origens.
+CSRF_TRUSTED_ORIGINS = [o for o in os.environ.get("CSRF_TRUSTED_ORIGINS", "").split(",") if o]
+# Com HTTPS (todas as origens https://), os cookies do admin só trafegam cifrados.
+if CSRF_TRUSTED_ORIGINS and all(o.startswith("https://") for o in CSRF_TRUSTED_ORIGINS):
+    SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = True

@@ -1,5 +1,14 @@
 # Uma porta para tudo: frontend compilado, API (/api), admin do Django (/admin) e estáticos do admin (/static).
-# Por IP o acesso é HTTP. Com domínio, troque ":80" pelo domínio e o Caddy emite o HTTPS sozinho (docs/DEPLOY.md).
+# Por IP o acesso é HTTP. Com domínio só deste servidor, troque ":80" pelo domínio e o Caddy emite o HTTPS (docs/DEPLOY.md).
+# Atrás de outro proxy que já fala HTTPS (o Caddy do amazon_pay, na VPS da comunidade), fica em ":80".
+{
+	servers {
+		# O proxy da frente fica numa rede privada (Docker) e manda o IP do cliente e o "https" em X-Forwarded-*.
+		# Pedido que chega direto da internet vem de IP público: esses cabeçalhos são descartados.
+		trusted_proxies static private_ranges
+	}
+}
+
 :80 {
 	encode zstd gzip
 
@@ -17,11 +26,11 @@
 	}
 
 	handle /api/* {
-		reverse_proxy backend:8000
+		reverse_proxy hofpro-backend:8000
 	}
 
 	handle /admin/* {
-		reverse_proxy backend:8000
+		reverse_proxy hofpro-backend:8000
 	}
 
 	handle_path /static/* {

@@ -22,7 +22,8 @@ def _reset_login_rate_limit():
 
 @pytest.fixture
 def client():
-    with TestClient(create_app()) as c:
+    # IP real no cliente: o campo de IP (inet no PostgreSQL) só aceita endereço válido.
+    with TestClient(create_app(), client=("203.0.113.10", 50000)) as c:
         yield c
 
 

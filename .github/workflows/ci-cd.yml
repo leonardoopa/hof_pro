@@ -1,0 +1,163 @@
+# CI/CD do HOF PRO.
+# - Pull request para main ou staging, e push em staging: só os testes.
+# - Push na main (merge de um PR): testes e, se todos passarem, deploy em produção por SSH.
+# - "Run workflow" na aba Actions, com a main escolhida: refaz o deploy da main.
+# Configuração dos segredos e do servidor: docs/DEPLOY.md, seção "Deploy automático (GitHub Actions)".
+name: CI/CD
+
+on:
+  pull_request:
+    branches: [main, staging]
+  push:
+    branches: [main, staging]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  backend:
+    name: Backend (pytest no PostgreSQL)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Mesmo banco da produção. O pytest-django cria e apaga o banco test_hofpro.
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: hofpro
+          POSTGRES_USER: hofpro
+          POSTGRES_PASSWORD: hofpro-ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U hofpro -d hofpro"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      TEST_DB_ENGINE: postgres
+      DB_ENGINE: postgres
+      DB_HOST: localhost
+      DB_PORT: "5432"
+      DB_NAME: hofpro
+      DB_USER: hofpro
+      DB_PASSWORD: hofpro-ci
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - run: pip install -r requirements.txt
+      - name: pytest
+        working-directory: backend
+        run: python -m pytest -q
+
+  frontend:
+    name: Frontend (checagens e build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+
+  e2e:
+    name: Navegador (Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - run: pip install -r requirements.txt
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Dependências e Chromium
+        working-directory: frontend
+        run: |
+          npm ci
+          npx playwright install --with-deps --only-shell chromium
+      - name: Playwright
+        working-directory: frontend
+        env:
+          E2E_PYTHON: python
+        # Uma nova tentativa: o teste de detecção real baixa o MediaPipe e um retrato da internet.
+        run: npx playwright test --retries=1
+      - name: Guardar evidências da falha
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-results
+          path: frontend/test-results
+          retention-days: 14
+
+  deploy:
+    name: Deploy em produção
+    needs: [backend, frontend, e2e]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+    # Um deploy por vez, na ordem dos merges; nenhum é cancelado no meio.
+    concurrency:
+      group: production
+      cancel-in-progress: false
+    env:
+      PROD_SSH_HOST: ${{ secrets.PROD_SSH_HOST }}
+      PROD_SSH_USER: ${{ secrets.PROD_SSH_USER }}
+      PROD_SSH_KEY: ${{ secrets.PROD_SSH_KEY }}
+      PROD_SSH_KNOWN_HOSTS: ${{ secrets.PROD_SSH_KNOWN_HOSTS }}
+      PROD_SSH_PORT: ${{ vars.PROD_SSH_PORT || '22' }}
+      # Vazio: o deploy.sh usa ~/hof_pro do usuário do SSH.
+      PROD_APP_DIR: ${{ vars.PROD_APP_DIR }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Conferir segredos
+        run: |
+          missing=()
+          for name in PROD_SSH_HOST PROD_SSH_USER PROD_SSH_KEY PROD_SSH_KNOWN_HOSTS; do
+            [ -n "${!name}" ] || missing+=("$name")
+          done
+          if [ ${#missing[@]} -gt 0 ]; then
+            echo "::error::Faltam os segredos ${missing[*]}. Veja docs/DEPLOY.md, seção 'Deploy automático (GitHub Actions)'."
+            exit 1
+          fi
+      - name: Preparar SSH
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$PROD_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          # Só conecta num servidor com a chave conhecida: nunca desligar a checagem de host.
+          printf '%s\n' "$PROD_SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+      - name: Publicar ${{ github.sha }}
+        # O script vai pela entrada do SSH: roda a versão deste commit, não a que está no servidor.
+        run: |
+          ssh -i ~/.ssh/deploy_key -p "$PROD_SSH_PORT" \
+            -o BatchMode=yes -o StrictHostKeyChecking=yes -o ServerAliveInterval=30 \
+            "$PROD_SSH_USER@$PROD_SSH_HOST" \
+            "bash -s -- '$GITHUB_SHA' '$PROD_APP_DIR'" < deploy/deploy.sh
+      - name: Apagar a chave do runner
+        if: always()
+        run: rm -f ~/.ssh/deploy_key

@@ -9,7 +9,8 @@ RUN npm ci
 COPY . .
 RUN npm run build
 
-FROM caddy:2
+# Mesma imagem do Caddy do amazon_pay: na VPS as camadas já baixadas são reaproveitadas.
+FROM caddy:2-alpine
 
 COPY Caddyfile /etc/caddy/Caddyfile
 COPY --from=build /app/dist /srv/www

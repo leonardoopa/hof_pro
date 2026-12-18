@@ -1,0 +1,19 @@
+# VPS da comunidade, que já roda o amazon_pay.
+#
+# O Caddy do amazon_pay (contêiner comunidade_caddy) ocupa as portas 80/443 e emite o HTTPS de
+# hof.comunidadedodesconto.com.br. Ele repassa o tráfego para hof_web:80 pela rede Docker do amazon_pay.
+# Só o hof_web entra nessa rede; banco e backend ficam na rede deste projeto.
+#
+# Ativado por COMPOSE_EXTRA=docker-compose.vps.yml no .env.production (scripts de deploy/), ou à mão:
+#   docker compose -f docker-compose.prod.yml -f docker-compose.vps.yml --env-file .env.production up -d --build
+#
+# A rede amazon_pay_default é do outro projeto e precisa existir: suba o amazon_pay antes.
+# Sem ela este compose falha, e o amazon_pay não é afetado.
+services:
+  hof_web:
+    networks: [default, amazon_pay]
+
+networks:
+  amazon_pay:
+    name: amazon_pay_default
+    external: true

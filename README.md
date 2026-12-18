@@ -8,7 +8,7 @@ Painel para profissionais de estética facial: cadastro de pacientes, anamnese, 
 | --- | --- |
 | Modelos, migrations, admin, hash de senha | Django 5 |
 | API REST (`/api`, docs em `/docs`) | FastAPI + JWT |
-| Banco | SQL Server (via `mssql-django`) — SQLite como alternativa de desenvolvimento |
+| Banco | PostgreSQL 16 (via `psycopg`) — SQLite como alternativa de desenvolvimento e nos testes |
 | Front | React 19 + Vite, React Router, MediaPipe Face Landmarker |
 
 Django e FastAPI rodam no **mesmo processo**: `backend/config/asgi.py` monta o Django (admin, estáticos) dentro do app FastAPI. FastAPI usa o ORM do Django, então há um único modelo de dados e um único conjunto de migrations.
@@ -26,21 +26,19 @@ O projeto tem um único arquivo de configuração (`.env` na raiz, modelo em `.e
 
 Abra http://localhost:5173 e crie sua conta em `/cadastro`. A API fica em http://localhost:8000/docs e o admin Django em http://localhost:8000/admin/.
 
-O compose sobe três serviços: SQL Server, backend (espera o banco, cria o banco `hofpro` e aplica as migrations) e frontend. Código de `backend/` e `frontend/` é montado nos containers, então editar recarrega sozinho.
+O compose sobe três serviços: PostgreSQL, backend (espera o banco e aplica as migrations) e frontend. Código de `backend/` e `frontend/` é montado nos containers, então editar recarrega sozinho.
 
-- Primeira subida baixa cerca de 1,5 GB de imagens.
-- Mac Apple Silicon: Docker Desktop > Settings > General > "Use Rosetta for x86_64/amd64 emulation" (a imagem do SQL Server só existe para amd64).
-- Senha do SQL Server (`sa`) e chave do Django têm valores de desenvolvimento. Para trocar, edite `DB_PASSWORD` e `DJANGO_SECRET_KEY` no `.env`. A senha fica gravada no volume na primeira subida; para trocar depois use `docker compose down -v`, que apaga banco e fotos: faça backup antes.
-- O build do backend instala o driver ODBC 18 da Microsoft e aceita a licença dele (`ACCEPT_EULA=Y` no `backend/Dockerfile`).
+- A primeira subida baixa as imagens base (PostgreSQL, Python e Node).
+- Senha do banco e chave do Django têm valores de desenvolvimento. Para trocar, edite `DB_PASSWORD` e `DJANGO_SECRET_KEY` no `.env`. A senha fica gravada no volume na primeira subida; para trocar depois use `docker compose down -v`, que apaga banco e fotos: faça backup antes.
 - Parar: `docker compose down`. Apagar também banco e fotos: `docker compose down -v`.
 
 ### Sem Docker
 
-Backend (SQLite, sem precisar de SQL Server):
+Backend (SQLite, sem servidor de banco):
 
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
-cp .env.example .env   # e, no .env, troque DB_ENGINE=mssql por DB_ENGINE=sqlite
+cp .env.example .env   # e, no .env, troque DB_ENGINE=postgres por DB_ENGINE=sqlite
 cd backend
 ../.venv/bin/python manage.py migrate
 ../.venv/bin/uvicorn config.asgi:application --reload --port 8000
@@ -54,17 +52,17 @@ npm install
 npm run dev        # http://localhost:5173 (proxy de /api para :8000)
 ```
 
-Para usar SQL Server sem Docker no backend, instale o driver (`brew tap microsoft/mssql-release && brew install msodbcsql18`), deixe `DB_ENGINE=mssql` no `.env` da raiz e ajuste os `DB_*`, rode `manage.py ensure_db` (cria o banco) e depois `migrate`.
+Para usar o PostgreSQL com o backend fora do Docker: `docker compose up -d db` sobe só o banco em `localhost:5432`; deixe `DB_ENGINE=postgres` no `.env` da raiz e rode `migrate`.
 
 Testes:
 
-- Backend (SQLite, não precisa de SQL Server): `cd backend && ../.venv/bin/python -m pytest`
+- Backend (SQLite, sem servidor de banco): `cd backend && ../.venv/bin/python -m pytest`. No PostgreSQL, como na CI: com o banco do compose no ar (`docker compose up -d db`), `TEST_DB_ENGINE=postgres ../.venv/bin/python -m pytest`
 - Front, funções puras (pontos, simetria, layout): `cd frontend && npm test`
 - Front no navegador (Playwright): `cd frontend && npx playwright install --only-shell chromium && npm run test:e2e`. A suíte sobe o próprio backend (porta 8001) e o próprio frontend (porta 5174), com banco e fotos descartáveis, e falha se as portas estiverem ocupadas; troque com `E2E_BACKEND_PORT` e `E2E_FRONTEND_PORT`. O teste com detecção real precisa de internet: baixa o runtime e o modelo do MediaPipe e um retrato de exemplo, que fica fora do repositório.
 
 ### Produção
 
-Servidor Linux com Docker: `docker-compose.prod.yml` sobe SQL Server Express, backend e Caddy (frontend compilado + proxy da API) numa porta só. Passo a passo, backup diário (`deploy/backup.sh`), restauração e troca de IP para domínio com HTTPS: [docs/DEPLOY.md](docs/DEPLOY.md). Pelo IP o acesso é HTTP: sem criptografia e sem câmera, só para teste.
+Roda na VPS da comunidade, em https://hof.comunidadedodesconto.com.br, atrás do Caddy do amazon_pay (que faz o HTTPS): `docker-compose.prod.yml` sobe PostgreSQL, backend e Caddy (frontend compilado + proxy da API), e o `docker-compose.vps.yml` liga esse Caddy à rede do amazon_pay. Passo a passo, backup diário (`deploy/backup.sh`), restauração e servidor só do HOF PRO: [docs/DEPLOY.md](docs/DEPLOY.md). O merge na `main` dispara testes e deploy automático (`.github/workflows/ci-cd.yml`, segredos em docs/DEPLOY.md); pull requests para `main` e `staging` rodam só os testes.
 
 ## O que existe
 
@@ -115,7 +113,7 @@ Servidor Linux com Docker: `docker-compose.prod.yml` sobe SQL Server Express, ba
 
 ## Decisões da agenda e do relatório mensal
 
-- Agendamento nunca é apagado: cancelar muda o status, e agendamento cancelado não ocupa o horário (reativar exige o horário livre). O conflito é por profissional. Criar, editar e mudar status travam o profissional (`select_for_update`) dentro da transação antes de checar o conflito, para dois pedidos simultâneos não duplicarem o horário no SQL Server. O SQLite ignora o bloqueio, e não há teste de concorrência real.
+- Agendamento nunca é apagado: cancelar muda o status, e agendamento cancelado não ocupa o horário (reativar exige o horário livre). O conflito é por profissional. Criar, editar e mudar status travam o profissional (`select_for_update`) dentro da transação antes de checar o conflito, para dois pedidos simultâneos não duplicarem o horário no PostgreSQL. O SQLite ignora o bloqueio, e não há teste de concorrência real.
 - Novo paciente é um "lead" (nome e telefone no próprio agendamento); "Cadastrar como paciente" cria o cadastro e vincula. Não há checagem de duplicidade com pacientes existentes.
 - Agenda semanal de 07h às 20h (a grade se estende sozinha se houver agendamento fora da faixa; cancelados ficam ocultos até marcar "Mostrar cancelados"), sem recorrência, sem lembretes e sem integração com calendário externo.
 - O relatório mensal reaproveita a consulta de `/reports/usage`; o consumo de produto inclui aplicações de pacientes com dados ocultos (estoque não expõe dado pessoal), mas a lista de pacientes não (a tela avisa).
@@ -126,7 +124,7 @@ Servidor Linux com Docker: `docker-compose.prod.yml` sobe SQL Server Express, ba
 
 - Escopo escolhido pelo responsável: histórico, retornos, financeiro e só a base do assistente; "pendências" foi escolha minha a partir da pesquisa.
 - Fica de fora de propósito: LLM, WhatsApp API, voz, bot de paciente, anamnese por link público, calculadora de dose, aniversário/NPS e programa de indicação (base LGPD, ética de publicidade e validação clínica pendentes).
-- Pagamento duplicado por clique duplo com valor parcial é indistinguível de dois pagamentos reais (sem chave de idempotência); só o saldo trava. `select_for_update` não age no SQLite: a serialização real vale no SQL Server e não foi testada lá.
+- Pagamento duplicado por clique duplo com valor parcial é indistinguível de dois pagamentos reais (sem chave de idempotência); só o saldo trava. `select_for_update` não age no SQLite: a serialização real vale no PostgreSQL e não tem teste de concorrência.
 - A base legal da HOF por dentistas está em disputa judicial (a 8ª Turma do TRF1 anulou a Resolução CFO 198/2019 em 19/08/2026; cabe recurso). Por isso o produto não usa "especialista em HOF" como rótulo nem campo obrigatório. Não substitui orientação jurídica.
 - Retenção continua 5 anos, sem purge (decisão do responsável). A pesquisa citou prazos maiores para prontuário (10 anos pelo CFO, 20 pela Lei 13.787/2018); como nada é apagado, não há conflito, mas confirme com assessoria jurídica antes de qualquer rotina de expurgo.
 
