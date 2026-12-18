@@ -64,3 +64,17 @@ def test_audit_trail_records_sensitive_access(client, auth, other_auth, patient)
     assert logs[0]["ip_address"]
     assert client.get("/api/audit", headers=other_auth).json() == []
     assert client.get("/api/audit").status_code == 401
+
+
+def test_client_ip_keeps_only_valid_addresses():
+    from types import SimpleNamespace
+
+    from api.audit import client_ip
+
+    def req(host):
+        return SimpleNamespace(client=SimpleNamespace(host=host) if host else None)
+
+    assert client_ip(req("198.51.100.7")) == "198.51.100.7"
+    assert client_ip(req("2001:db8::1")) == "2001:db8::1"
+    assert client_ip(req("testclient")) is None
+    assert client_ip(req(None)) is None

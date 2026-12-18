@@ -14,7 +14,7 @@ from apps.audit.models import AccessLog
 from apps.consent.models import Signature, Term, compute_hash
 from apps.patients.models import Patient
 
-from ..audit import log_access
+from ..audit import client_ip, log_access
 from ..deps import current_user, get_patient_or_404
 from ..orm import orm
 from ..printing import esc, page
@@ -117,7 +117,7 @@ def sign(patient_id: int, data: SignIn, request: Request, user: User = Depends(c
         term_title=term.title,
         term_content=term.content,
         image=image,
-        ip_address=request.client.host if request.client else None,
+        ip_address=client_ip(request),
         signed_at=signed_at,
         document_hash=compute_hash(
             term_kind=term.kind, term_version=term.version, term_content=term.content,

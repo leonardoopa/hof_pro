@@ -1,33 +1,38 @@
-# Sobe tudo: SQL Server + backend (Django/FastAPI) + frontend (Vite).
+# Sobe tudo: PostgreSQL + backend (Django/FastAPI) + frontend (Vite).
 #   docker compose up --build        -> http://localhost:5173
-# Em Mac Apple Silicon: Docker Desktop > Settings > General > "Use Rosetta for x86_64/amd64 emulation"
-# (a imagem do SQL Server só existe para amd64).
 #
 # Configuração: .env nesta pasta (cp .env.example .env). Sem ele, valem os padrões de desenvolvimento abaixo.
 services:
-  sqlserver:
-    image: mcr.microsoft.com/mssql/server:2022-latest
-    platform: linux/amd64
+  db:
+    image: postgres:16-alpine
     environment:
-      ACCEPT_EULA: "Y"
-      MSSQL_SA_PASSWORD: ${DB_PASSWORD:-HofPro!Dev2026}
+      POSTGRES_DB: ${DB_NAME:-hofpro}
+      POSTGRES_USER: ${DB_USER:-hofpro}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-hofpro-dev}
     ports:
-      - "127.0.0.1:1433:1433" # só a própria máquina enxerga o banco
+      - "127.0.0.1:${DB_PORT:-5432}:5432" # só a própria máquina enxerga o banco
     volumes:
-      - sqlserver_data:/var/opt/mssql
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 2s
+      timeout: 5s
+      retries: 30
 
   backend:
     build:
       context: . # raiz: requirements.txt único do projeto
       dockerfile: backend/Dockerfile
     depends_on:
-      - sqlserver
+      db:
+        condition: service_healthy
     environment:
-      DB_ENGINE: mssql
-      DB_HOST: sqlserver
+      DB_ENGINE: postgres
+      DB_HOST: db
+      DB_PORT: "5432"
       DB_NAME: ${DB_NAME:-hofpro}
-      DB_USER: sa
-      DB_PASSWORD: ${DB_PASSWORD:-HofPro!Dev2026}
+      DB_USER: ${DB_USER:-hofpro}
+      DB_PASSWORD: ${DB_PASSWORD:-hofpro-dev}
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-dev-insecure-key-change-me-0123456789abcdef}
       DJANGO_DEBUG: ${DJANGO_DEBUG:-1}
       JWT_LIFETIME_HOURS: ${JWT_LIFETIME_HOURS:-12}
@@ -57,5 +62,5 @@ services:
       - /app/node_modules # mantém o node_modules instalado na imagem
 
 volumes:
-  sqlserver_data:
+  postgres_data:
   media_data:
