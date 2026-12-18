@@ -14,3 +14,4 @@ frontend
 backend/media
 backend/staticfiles
 venv
+.env.*

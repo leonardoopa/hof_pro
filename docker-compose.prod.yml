@@ -1,41 +1,79 @@
-# Produção: SQL Server + backend + Caddy (frontend compilado e proxy da API), numa porta só.
+# Produção: PostgreSQL + backend + Caddy (frontend compilado e proxy da API), numa porta só.
 #   docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build
+# Na VPS da comunidade, atrás do Caddy do amazon_pay, entra também o docker-compose.vps.yml
+# (os scripts de deploy/ acrescentam sozinhos os arquivos de COMPOSE_EXTRA do .env.production).
 # Passo a passo, backup e atualização: docs/DEPLOY.md.
 #
 # Diferenças para o docker-compose.yml de desenvolvimento:
 # - sem --reload, sem código montado do disco e com DJANGO_DEBUG=0;
 # - senha do banco e chave do Django obrigatórias (sem valor padrão);
 # - o banco e o backend não ficam expostos: só a porta HTTP do Caddy;
-# - SQL Server na edição Express (gratuita, até 10 GB por banco), não na Developer, que não pode ir para produção.
+# - teto de memória por serviço: a VPS tem 2 GB e roda outros sistemas.
+#
+# Nome fixo do projeto: contêineres, rede e volumes (o banco e as fotos) não mudam com o nome da pasta.
+name: hofpro
+
+# Log do Docker com teto: sem ele o json-file cresce até encher o disco (a VPS não tem rotação global).
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
-  sqlserver:
-    image: mcr.microsoft.com/mssql/server:2022-latest
-    platform: linux/amd64
+  db:
+    image: postgres:16-alpine
     restart: unless-stopped
+    logging: *logging
     environment:
-      ACCEPT_EULA: "Y"
-      MSSQL_PID: ${MSSQL_PID:-Express}
-      MSSQL_SA_PASSWORD: ${DB_PASSWORD:?defina DB_PASSWORD no .env.production}
+      POSTGRES_DB: ${DB_NAME:-hofpro}
+      POSTGRES_USER: ${DB_USER:-hofpro}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?defina DB_PASSWORD no .env.production}
+    # Os padrões do PostgreSQL (128 MB de cache, 100 conexões) são para um porte que não existe aqui:
+    # o backend roda um processo só e abre poucas conexões.
+    command:
+      - postgres
+      - -c
+      - shared_buffers=48MB
+      - -c
+      - max_connections=30
+      - -c
+      - work_mem=4MB
+      - -c
+      - maintenance_work_mem=32MB
+      - -c
+      - effective_cache_size=192MB
+    mem_limit: 192m
+    memswap_limit: 320m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 5s
+      retries: 30
     volumes:
-      - sqlserver_data:/var/opt/mssql
+      - postgres_data:/var/lib/postgresql/data
 
   backend:
     build:
       context: .
       dockerfile: backend/Dockerfile
     restart: unless-stopped
+    logging: *logging
     depends_on:
-      - sqlserver
+      db:
+        condition: service_healthy
     environment:
-      DB_ENGINE: mssql
-      DB_HOST: sqlserver
+      DB_ENGINE: postgres
+      DB_HOST: db
+      DB_PORT: "5432"
       DB_NAME: ${DB_NAME:-hofpro}
-      DB_USER: sa
+      DB_USER: ${DB_USER:-hofpro}
       DB_PASSWORD: ${DB_PASSWORD:?defina DB_PASSWORD no .env.production}
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?defina DJANGO_SECRET_KEY no .env.production}
       DJANGO_DEBUG: "0"
-      DJANGO_ALLOWED_HOSTS: ${PUBLIC_HOST:?defina PUBLIC_HOST (o IP ou domínio do servidor) no .env.production},backend,localhost
+      DJANGO_ALLOWED_HOSTS: ${PUBLIC_HOST:?defina PUBLIC_HOST (domínio ou IP do servidor) no .env.production},backend,localhost
       CORS_ORIGINS: ${PUBLIC_ORIGIN:-http://${PUBLIC_HOST}}
+      CSRF_TRUSTED_ORIGINS: ${PUBLIC_ORIGIN:-http://${PUBLIC_HOST}}
       JWT_LIFETIME_HOURS: ${JWT_LIFETIME_HOURS:-12}
       MEDIA_ROOT: /data/media
     # Um processo só: o limite de tentativas de login fica em memória (ver README).
@@ -45,25 +83,37 @@ services:
              python manage.py migrate --noinput &&
              python manage.py collectstatic --noinput &&
              uvicorn config.asgi:application --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips='*'"
+    mem_limit: 320m
+    memswap_limit: 512m
     volumes:
       - media_data:/data/media
       - static_data:/app/staticfiles
+    networks:
+      default:
+        # Nome único para o Caddy achar o backend: o hof_web também entra na rede do amazon_pay (docker-compose.vps.yml).
+        aliases: [hofpro-backend]
 
-  web:
+  # Não se chama "web": o amazon_pay já tem um serviço web na rede que o hof_web compartilha na VPS.
+  hof_web:
     build:
       context: ./frontend
       dockerfile: Dockerfile.prod
     restart: unless-stopped
+    logging: *logging
     depends_on:
       - backend
     ports:
-      - "${HTTP_PORT:-80}:80"
+      # Servidor só do HOF PRO: 0.0.0.0 na porta 80. Atrás do Caddy do amazon_pay: 127.0.0.1, só para o deploy conferir.
+      - "${HTTP_BIND:-0.0.0.0}:${HTTP_PORT:-80}:80"
+    # O Caddy parte de uns 40 MB em repouso; 96 MB é o mesmo teto do Caddy do amazon_pay.
+    mem_limit: 96m
+    memswap_limit: 128m
     volumes:
       - static_data:/srv/static:ro
       - caddy_data:/data
 
 volumes:
-  sqlserver_data:
+  postgres_data:
   media_data:
   static_data:
   caddy_data:
