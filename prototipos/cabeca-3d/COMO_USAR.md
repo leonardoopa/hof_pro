@@ -4,7 +4,7 @@ Passo a passo para montar a cabeça 3D cinza de um plano do HOF PRO, com o Claud
 
 > Ilustração gerada a partir do plano. Não é previsão de resultado.
 >
-> Nunca use foto de paciente aqui. O projeto só trabalha com o plano fictício `plans/reference-demo.json` e fixtures de teste.
+> Nunca use foto de paciente aqui. O projeto só trabalha com planos fictícios (`plans/reference-demo.json`, `plans/livre-demo.json`) e fixtures de teste.
 
 ## 1. Instalar (uma vez)
 
@@ -64,8 +64,21 @@ Renderizar tudo grava `out/<nome>/` (12 imagens 768x1024, 2 vídeos 720x960, `ce
 ## 5. Rodar sem janela
 
 ```bash
-make build      # plans/reference-demo.json -> out/reference-demo (cerca de 5 s)
+make build                          # plans/reference-demo.json -> out/reference-demo (cerca de 5 s)
+make build PLANO_BUILD=livre-demo   # plans/livre-demo.json -> out/livre-demo
 ```
+
+`PLANO_BUILD=<nome>` monta `plans/<nome>.json` em `out/<nome>/`; a página abre com `?plano=<nome>`.
+
+### Plano do HOF PRO com pontos clicados (pontos livres)
+
+No HOF PRO, a profissional faz o plano no **Rosto simétrico** (o rosto de referência, sem foto de paciente), escolhe o tratamento e clica na foto onde quiser. Esses pontos chegam sem nome (`point_key` vazio) e aqui viram **pontos livres**: a posição na cabeça sai da coordenada `x`, `y` do clique, casada com os 75 pontos sugeridos do rosto de referência. Na página eles aparecem como `Ponto livre · <região>`. Pontos sugeridos (com nome) e livres podem estar no mesmo plano.
+
+1. Abra o plano no HOF PRO e salve o JSON dele (a resposta de `GET /plans/{id}` da API, formato `PlanOut`) em `plans/<nome>.json`. Confira que `photo_id` é `null`.
+2. Rode `make build PLANO_BUILD=<nome>`.
+3. Rode `make viewer` e abra `http://127.0.0.1:8765/viewer/?plano=<nome>`.
+
+Limitação: ponto livre só funciona no rosto de referência. Num plano feito sobre **foto de paciente** (`photo_id` preenchido), cada ponto livre é ignorado com o aviso "Ponto livre em foto de paciente: só o rosto de referência é suportado." (os pontos com nome continuam). Ponto livre com coordenada inválida também é ignorado, com aviso.
 
 ## 6. Ver a página de antes e depois
 
@@ -87,4 +100,5 @@ O `out/<nome>/antes.mp4` e o `depois.mp4` podem servir de vídeo de movimento pa
 | `make test-ponte` diz que a porta 9876 já está em uso | Há outro Blender com o servidor aberto. Feche-o; o teste não fecha processos que não abriu. |
 | O Claude não vê o servidor `blender` | Rode `claude` dentro desta pasta, aprove o servidor do `.mcp.json` e confira que o Blender está aberto. |
 | `/montar-cena` falha com `ModuleNotFoundError: hof3d` | O caminho `src/` não entrou no `sys.path`: o comando precisa do caminho absoluto da raiz do projeto. |
+| A página mostra "Ponto livre em foto de paciente" | O plano foi feito sobre uma foto (`photo_id` preenchido). Refaça no Rosto simétrico do HOF PRO; ponto livre em foto de paciente não é suportado. |
 | Mudei algo em `src/hof3d/` e não pegou | Rode `/montar-cena` de novo: o trecho recarrega o pacote e os módulos dele antes de montar. |

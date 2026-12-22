@@ -71,7 +71,8 @@ FORMAS = {
 
 
 def pontos() -> list[dict]:
-    """7 pontos; o sulco E fica atrás da cabeça no perfil direito; o mento tem quantidade 0."""
+    """8 pontos; o sulco E fica atrás da cabeça no perfil direito; o mento tem quantidade 0;
+    um ponto livre (clicado na foto, `point_key` vazio) na glabela."""
 
     def ponto(pid, region, region_label, side, key, label, trat, trat_label, amount, unit, color, telas):
         return {
@@ -104,6 +105,8 @@ def pontos() -> list[dict]:
               "botox", "Botox", 10.0, "U", botox, telas((0.5, 0.22), (0.44, 0.22), (0.3, 0.24))),
         ponto("glabela.C.procero.0", "glabela", "Glabela", "C", "procero", "Prócero",
               "botox", "Botox", 4.0, "U", botox, telas((0.5, 0.34), (0.42, 0.34), (0.25, 0.35))),
+        ponto("glabela.C..7", "glabela", "Glabela", "C", "", "Ponto livre · Glabela",
+              "botox", "Botox", 2.0, "U", botox, telas((0.46, 0.31), (0.39, 0.31), (0.24, 0.32))),
         ponto("malar.D.zigoma.0", "malar", "Malar", "D", "zigoma", "Zigoma",
               "bioestimulador", "Bioestimulador", 1.5, "ml", bio, telas((0.33, 0.47), (0.36, 0.46), (0.42, 0.46))),
         ponto("sulco.D.nasogeniano.0", "sulco", "Sulco nasogeniano", "D", "nasogeniano", "Sulco nasogeniano",

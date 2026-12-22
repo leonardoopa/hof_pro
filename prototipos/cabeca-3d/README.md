@@ -4,7 +4,7 @@ Protótipo local que transforma um plano facial do HOF PRO em uma cabeça 3D cin
 
 > Ilustração gerada a partir do plano. Não é previsão de resultado.
 
-Sem foto e sem dado de paciente: o projeto só usa o plano fictício `plans/reference-demo.json` e fixtures de teste. Passo a passo de uso em [`COMO_USAR.md`](COMO_USAR.md).
+Sem foto e sem dado de paciente: o projeto só usa planos fictícios (`plans/reference-demo.json`, `plans/livre-demo.json`) e fixtures de teste. Passo a passo de uso em [`COMO_USAR.md`](COMO_USAR.md).
 
 ## Início rápido
 
@@ -12,7 +12,10 @@ Sem foto e sem dado de paciente: o projeto só usa o plano fictício `plans/refe
 make env        # confere Blender, uv, node, agent-browser e o addon
 make build      # plans/reference-demo.json -> out/reference-demo
 make viewer     # http://127.0.0.1:8765/viewer/?plano=reference-demo
+make build PLANO_BUILD=livre-demo   # plano com pontos livres -> out/livre-demo (?plano=livre-demo)
 ```
+
+Pontos livres: no HOF PRO a profissional pode clicar em qualquer lugar do **Rosto simétrico** (rosto de referência) sem escolher um ponto sugerido; o ponto chega com `point_key` vazio. Aqui ele é posicionado na cabeça pela coordenada do clique (triangulação dos 75 pontos sugeridos, `src/hof3d/reference.py`) e aparece na página como `Ponto livre · <região>`. Para usar um plano seu, salve o JSON de `GET /plans/{id}` em `plans/<nome>.json` e rode `make build PLANO_BUILD=<nome>` (detalhes em [`COMO_USAR.md`](COMO_USAR.md)). Em plano com foto de paciente (`photo_id` preenchido), o ponto livre é ignorado com o aviso `ponto_livre_em_foto`.
 
 Com o Claude: abra o Blender (addon ligado), rode `claude` nesta pasta, aprove o servidor `blender` do `.mcp.json` e use `/montar-cena plans/reference-demo.json`.
 
@@ -27,7 +30,7 @@ Com o Claude: abra o Blender (addon ligado), rode `claude` nesta pasta, aprove o
 | `make test-py` | pytest dos módulos puros (`tests/`). |
 | `make test-node` | Confere o catálogo e o template 2D versionados contra o que o HOF PRO gera hoje (`tests/node/template.check.mjs`). |
 | `make test-blender` | Testes dentro do Blender (`tests_blender/`); `make test-blender FILTRO=smoke` filtra por nome. |
-| `make build` | Monta e renderiza `plans/reference-demo.json` em `out/reference-demo/` (imagens, vídeos, `cena.blend`, `manifest.json`). |
+| `make build` | Monta e renderiza `plans/$(PLANO_BUILD).json` em `out/$(PLANO_BUILD)/` (imagens, vídeos, `cena.blend`, `manifest.json`); padrão `PLANO_BUILD=reference-demo`, ex.: `make build PLANO_BUILD=livre-demo`. |
 | `make viewer` | Sobe a página local em `http://127.0.0.1:8765/viewer/`. Outra porta: `make viewer PORTA=8766`. |
 | `make test-viewer` | Teste de ponta a ponta da página com agent-browser (`PLANO=pasta`; outra porta: `HOF3D_PORTA=8766 make test-viewer`). |
 | `make test-ponte` | Abre o Blender com janela, espera o servidor MCP na porta 9876, roda `scripts/bridge_smoke.py` (espera `points: 75`) e fecha o Blender que abriu. |
@@ -40,10 +43,11 @@ Com o Claude: abra o Blender (addon ligado), rode `claude` nesta pasta, aprove o
 COMO_USAR.md                   passo a passo com o Claude e o Blender
 Makefile
 pyproject.toml                 pytest (pythonpath = src)
-plans/                         reference-demo.json e planos de teste (plans/tests/)
+plans/                         reference-demo.json, livre-demo.json e planos de teste (plans/tests/)
 src/hof3d/                     pacote Python: build_scene e render_all
   catalog, plan, effects,      módulos puros (sem bpy)
-  geometry, expressions
+  geometry, expressions,
+  reference                    (reference: ponto livre da foto de referência -> template 2D)
   head, shapes, scene, render  módulos com bpy (rodam só dentro do Blender)
 scripts/                       build.py, bake_template3d.py, export_catalog.mjs, gen_template2d.mjs,
                                check_env.sh, serve.py, bridge_smoke.py, test_ponte.sh

@@ -10,6 +10,9 @@ BLENDER_BATCH = $(BLENDER) -b --factory-startup --python-exit-code 1
 FILTRO ?=
 # Pasta do manifest que o visualizador e o teste de ponta a ponta usam.
 PLANO ?= fixtures/demo
+# Plano que o make build monta: plans/$(PLANO_BUILD).json -> out/$(PLANO_BUILD)
+# (ex.: make build PLANO_BUILD=livre-demo).
+PLANO_BUILD ?= reference-demo
 # Porta do servidor da página: make viewer PORTA=8766 (o teste usa HOF3D_PORTA=8766 make test-viewer).
 PORTA ?= 8765
 
@@ -36,7 +39,7 @@ test-blender:
 	$(BLENDER_BATCH) -P tests_blender/run.py -- $(FILTRO)
 
 build:
-	$(BLENDER_BATCH) -P scripts/build.py -- --plan plans/reference-demo.json --out out/reference-demo
+	$(BLENDER_BATCH) -P scripts/build.py -- --plan plans/$(PLANO_BUILD).json --out out/$(PLANO_BUILD)
 
 viewer:
 	python3 scripts/serve.py $(PORTA)

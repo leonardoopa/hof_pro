@@ -18,7 +18,7 @@ from mathutils import Vector
 from mathutils.kdtree import KDTree
 
 from hof3d import catalog as catalogo
-from hof3d import geometry, head, plan, shapes
+from hof3d import geometry, head, plan, reference, shapes
 
 COLECAO = "HOF"
 COLECAO_MARCADORES = "HOF_Marcadores"
@@ -137,14 +137,29 @@ def point_id(p):
     return "%s.%s.%s.%d" % (p.region, p.side, p.point_key, p.index)
 
 
+def _grupo(p, points3d):
+    """Chave de agrupamento dos marcadores: pontos repetidos no mesmo lugar ficam lado a lado.
+
+    Ponto com nome agrupa pela chave do template. Ponto livre tem chave própria
+    (`plan.key3d`), então agrupa pela região, lado e posição 3D arredondada.
+    """
+    chave = plan.key3d(p)
+    if not p.free:
+        return chave
+    info = points3d.get(chave)
+    if info is None:
+        return chave
+    return (p.region, p.side, "#livre", tuple(round(c, 3) for c in info["position"]))
+
+
 def marker_positions(points, points3d):
-    """Posição de cada marcador (None se o ponto não estiver no template 3D)."""
+    """Posição de cada marcador (None se o ponto não estiver nos pontos 3D)."""
     grupos = {}
     for i, p in enumerate(points):
-        grupos.setdefault((p.region, p.side, p.point_key), []).append(i)
+        grupos.setdefault(_grupo(p, points3d), []).append(i)
     posicoes = [None] * len(points)
-    for chave, indices in grupos.items():
-        info = points3d.get(chave)
+    for indices in grupos.values():
+        info = points3d.get(plan.key3d(points[indices[0]]))
         if info is None:
             continue
         pos = Vector(info["position"])
@@ -322,6 +337,52 @@ def load_points(plan_path):
     return plano, pontos, avisos, cat
 
 
+def locate_free_points(obj, points, warnings=None) -> dict:
+    """Posição 3D dos pontos livres: {plan.key3d(p): {"position", "normal"}}.
+
+    Cada ponto livre vai da foto de referência para o template canônico 2D
+    (`reference.to_canonical`) e dali para a superfície da cabeça com o mesmo raio
+    dos pontos do template (`head.bake_points` com `geometry.canonical_image_map()`).
+    Ponto com coordenada não finita é ignorado; se `warnings` for uma lista, recebe
+    o aviso `coordenada_invalida`.
+    """
+    livres = [p for p in points if p.free]
+    if not livres:
+        return {}
+    pares = reference.load_pairs()
+    triangulos = reference.delaunay(pares.src)
+    chaves, pontos2d = [], []
+    for p in livres:
+        try:
+            cx, cy = reference.to_canonical(p.x, p.y, pares, triangulos)
+        except ValueError:
+            if warnings is not None:
+                warnings.append({
+                    "code": "coordenada_invalida",
+                    "message": "Ponto livre de %s com coordenada inválida; ele foi ignorado." % p.region,
+                    "region": p.region,
+                    "point_key": "",
+                })
+            continue
+        chaves.append(plan.key3d(p))
+        pontos2d.append({"region": p.region, "side": p.side, "point_key": p.point_key, "x": cx, "y": cy})
+    if not pontos2d:
+        return {}
+    assados = head.bake_points(obj, pontos2d, geometry.canonical_image_map())
+    return {k: {"position": a["position"], "normal": a["normal"]} for k, a in zip(chaves, assados)}
+
+
+def plan_points3d(obj, points, warnings=None):
+    """Pontos 3D do plano: template mais os livres posicionados na cabeça.
+
+    Devolve (pontos com posição, dicionário por `plan.key3d`). O ponto livre que não
+    pôde ser posicionado sai da lista (com aviso em `warnings`).
+    """
+    p3d = dict(geometry.load_points3d())
+    p3d.update(locate_free_points(obj, points, warnings))
+    return [p for p in points if plan.key3d(p) in p3d], p3d
+
+
 def plan_digest(plan_path) -> str:
     """sha256 dos bytes do arquivo do plano: muda quando o plano é editado no mesmo caminho."""
     return hashlib.sha256(Path(plan_path).read_bytes()).hexdigest()
@@ -333,7 +394,7 @@ def build_scene(plan_path, reset: bool = True) -> dict:
         clear_scene()
     _, pontos, avisos, cat = load_points(plan_path)
     obj = head.build_head(COLECAO)
-    p3d = geometry.load_points3d()
+    pontos, p3d = plan_points3d(obj, pontos, avisos)
     resumo = shapes.apply_plan(obj, pontos, p3d, cat)
     add_markers(pontos, p3d, cat)
     add_cameras(obj, p3d)
