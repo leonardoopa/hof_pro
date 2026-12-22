@@ -10,6 +10,8 @@ BLENDER_BATCH = $(BLENDER) -b --factory-startup --python-exit-code 1
 FILTRO ?=
 # Pasta do manifest que o visualizador e o teste de ponta a ponta usam.
 PLANO ?= fixtures/demo
+# Porta do servidor da página: make viewer PORTA=8766 (o teste usa HOF3D_PORTA=8766 make test-viewer).
+PORTA ?= 8765
 
 .PHONY: env catalog bake test test-py test-node test-blender build viewer test-viewer test-ponte
 
@@ -37,7 +39,7 @@ build:
 	$(BLENDER_BATCH) -P scripts/build.py -- --plan plans/reference-demo.json --out out/reference-demo
 
 viewer:
-	python3 scripts/serve.py 8765
+	python3 scripts/serve.py $(PORTA)
 
 test-viewer:
 	bash viewer/tests/e2e.sh $(PLANO)
