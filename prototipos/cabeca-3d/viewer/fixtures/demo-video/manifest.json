@@ -245,6 +245,56 @@
       }
     },
     {
+      "id": "glabela.C..7",
+      "region": "glabela",
+      "region_label": "Glabela",
+      "side": "C",
+      "point_key": "",
+      "label": "Ponto livre · Glabela",
+      "treatment": "botox",
+      "treatment_label": "Botox",
+      "amount": 2.0,
+      "unit": "U",
+      "color": "#8b74a6",
+      "position": [
+        0.0,
+        -8.0,
+        0.0
+      ],
+      "screen": {
+        "antes_frente.png": {
+          "x": 0.46,
+          "y": 0.31,
+          "visible": true
+        },
+        "antes_34d.png": {
+          "x": 0.39,
+          "y": 0.31,
+          "visible": true
+        },
+        "antes_perfil_d.png": {
+          "x": 0.24,
+          "y": 0.32,
+          "visible": true
+        },
+        "depois_frente.png": {
+          "x": 0.46,
+          "y": 0.31,
+          "visible": true
+        },
+        "depois_34d.png": {
+          "x": 0.39,
+          "y": 0.31,
+          "visible": true
+        },
+        "depois_perfil_d.png": {
+          "x": 0.24,
+          "y": 0.32,
+          "visible": true
+        }
+      }
+    },
+    {
       "id": "malar.D.zigoma.0",
       "region": "malar",
       "region_label": "Malar",

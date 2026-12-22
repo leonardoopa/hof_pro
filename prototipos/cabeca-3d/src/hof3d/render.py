@@ -15,7 +15,7 @@ from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
 import hof3d
-from hof3d import head, scene
+from hof3d import head, plan, scene
 
 AVISO = "Ilustração gerada a partir do plano. Não é previsão de resultado."
 FASES = ("antes", "depois")
@@ -161,6 +161,8 @@ def render_all(out_dir, plan_path, still_samples: int = 8, video: bool = True) -
         scene.build_scene(plan_path)
     plano, pontos, avisos, cat = scene.load_points(plan_path)
     obj = _cabeca()
+    # Mesmo cálculo da montagem: template mais pontos livres, com os mesmos avisos.
+    pontos, p3d = scene.plan_points3d(obj, pontos, avisos)
     marcadores = scene.markers()
     cena.display.render_aa = _aa(still_samples)
     _resolucao(*IMAGEM)
@@ -204,20 +206,24 @@ def render_all(out_dir, plan_path, still_samples: int = 8, video: bool = True) -
     scene.show_markers(True)
     bpy.ops.wm.save_as_mainfile(filepath=str(pasta / "cena.blend"), copy=True)
 
-    p3d = scene.geometry.load_points3d()
     saida_pontos = []
     for p in pontos:
         pid = scene.point_id(p)
         reg = cat.region(p.region) or {}
         trat = cat.treatment(p.treatment)
-        info = p3d.get((p.region, p.side, p.point_key))
+        info = p3d.get(plan.key3d(p))
+        rotulo_regiao = reg.get("label", p.region)
+        if p.free:
+            rotulo = "Ponto livre · %s" % rotulo_regiao
+        else:
+            rotulo = cat.point_label(p.region, p.point_key) or p.point_key
         saida_pontos.append({
             "id": pid,
             "region": p.region,
-            "region_label": reg.get("label", p.region),
+            "region_label": rotulo_regiao,
             "side": p.side,
             "point_key": p.point_key,
-            "label": cat.point_label(p.region, p.point_key) or p.point_key,
+            "label": rotulo,
             "treatment": p.treatment,
             "treatment_label": trat["label"] if trat else p.treatment,
             "amount": p.amount,
