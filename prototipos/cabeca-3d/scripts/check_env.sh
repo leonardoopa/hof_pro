@@ -61,7 +61,7 @@ fi
 if [ -f "$ADDONS_DIR/$ADDON_ARQUIVO" ]; then
   ok "addon MCP for Blender: $ADDONS_DIR/$ADDON_ARQUIVO"
 else
-  falta "addon MCP for Blender em $ADDONS_DIR/$ADDON_ARQUIVO" "Instale com: uvx mcp-for-blender install-addon --addons-dir \"$ADDONS_DIR\""
+  falta "addon MCP for Blender em $ADDONS_DIR/$ADDON_ARQUIVO" "Instale com: uvx mcp-for-blender==2.7.0 install-addon --addons-dir \"$ADDONS_DIR\""
 fi
 
 if [ "$faltando" -ne 0 ]; then

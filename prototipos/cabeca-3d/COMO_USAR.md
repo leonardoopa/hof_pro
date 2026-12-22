@@ -9,7 +9,7 @@ Passo a passo para montar a cabeça 3D cinza de um plano do HOF PRO, com o Claud
 ## 1. Instalar (uma vez)
 
 ```bash
-brew install --cask blender && brew install uv && npm install -g agent-browser && agent-browser install && uvx mcp-for-blender install-addon
+brew install --cask blender && brew install uv && npm install -g agent-browser && agent-browser install && uvx mcp-for-blender==2.7.0 install-addon
 make env        # confere tudo e diz o que falta
 ```
 
@@ -41,7 +41,7 @@ cd ~/Desktop/dev/hof_pro_3d
 claude
 ```
 
-Na primeira vez, o Claude Code pergunta se confia no servidor `blender` do `.mcp.json`: aprove. O servidor roda com `uvx mcp-for-blender` e a telemetria desligada. A configuração vale só para esta pasta; nada é alterado no Claude Code global.
+Na primeira vez, o Claude Code pergunta se confia no servidor `blender` do `.mcp.json`: aprove. O servidor roda com `uvx mcp-for-blender==2.7.0` e a telemetria desligada. A configuração vale só para esta pasta; nada é alterado no Claude Code global.
 
 O servidor oferece várias ferramentas (inclusive de geração em nuvem, como `generate_3d` e `render_cloud`). Este projeto só precisa de `get_scene_info`, `execute_blender_code` e `look`. Não envie nada de paciente para serviços externos.
 
