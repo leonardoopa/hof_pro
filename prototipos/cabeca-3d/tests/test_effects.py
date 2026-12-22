@@ -61,7 +61,9 @@ def test_raio_do_volume():
 
 def test_toxina():
     assert toxin_attenuation(0) == 0
-    assert toxin_attenuation(4) == pytest.approx(0.49)
+    # min(0,85, 0,35 + 0,08 * U): 2 U -> 0,51; 4 U -> 0,67.
+    assert toxin_attenuation(2) == pytest.approx(0.51)
+    assert toxin_attenuation(4) == pytest.approx(0.67)
     assert toxin_attenuation(100) == 0.85
     assert toxin_attenuation(-3) == 0
 

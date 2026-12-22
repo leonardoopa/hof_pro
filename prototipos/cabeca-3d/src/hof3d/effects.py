@@ -61,4 +61,4 @@ def toxin_attenuation(units: float) -> float:
     """Fração (0 a 0,85) em que a toxina atenua a expressão; 0 sem dose."""
     if units <= 0:
         return 0.0
-    return min(0.85, 0.25 + 0.06 * units)
+    return min(0.85, 0.35 + 0.08 * units)

@@ -90,7 +90,7 @@ def _expressao(obj, co, nome):
     """Deslocamento (n, 3) da expressão: soma das alças."""
     desl = np.zeros_like(co)
     for alca in EXPRESSIONS[nome]:
-        centro = np.asarray(head.landmark(obj, alca.landmark), dtype=np.float64)
+        centro = np.asarray(head.landmark(obj, alca.landmark), dtype=np.float64) + np.asarray(alca.shift, dtype=np.float64)
         peso = _falloff(np.linalg.norm(co - centro, axis=1), alca.radius)
         desl += peso[:, None] * np.asarray(alca.offset, dtype=np.float64)
     return desl

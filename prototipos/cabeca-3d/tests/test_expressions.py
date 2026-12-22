@@ -2,7 +2,8 @@
 import os
 import re
 
-from hof3d.expressions import EXPRESSIONS, Handle
+from hof3d.expressions import _PARES, EXPRESSIONS, Handle
+from hof3d.geometry import OBJ_PADRAO, read_obj
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TEMPLATE_JS = os.path.join(RAIZ, "vendor", "hof_pro", "template.js")
@@ -33,23 +34,32 @@ def test_chaves_e_alcas_minimas():
         assert all(h.radius > 0 for h in alcas)
 
 
+def _pares():
+    """Pares D -> E do SIDES mais os pares extras do módulo (espelhos no mesh canônico)."""
+    return {**_pares_sides(), **_PARES}
+
+
+def test_pares_extras_sao_espelhos_no_mesh():
+    verts, _ = read_obj(OBJ_PADRAO)
+    for d, e in _PARES.items():
+        vd, ve = verts[d], verts[e]
+        assert abs(vd[0] + ve[0]) < 0.02 and abs(vd[1] - ve[1]) < 0.02 and abs(vd[2] - ve[2]) < 0.02, (d, e, vd, ve)
+        assert vd[0] < 0, "landmark %d não está no lado D (-X)" % d
+
+
 def test_expressoes_espelhadas():
-    d_para_e = _pares_sides()
+    d_para_e = _pares()
     e_para_d = {e: d for d, e in d_para_e.items()}
     assert d_para_e[107] == 336 and d_para_e[61] == 291 and d_para_e[50] == 280
     for nome, alcas in EXPRESSIONS.items():
-        por_landmark = {h.landmark: h for h in alcas}
         for h in alcas:
             if h.landmark in d_para_e or h.landmark in e_para_d:
                 par = d_para_e.get(h.landmark, e_para_d.get(h.landmark))
-                assert par in por_landmark, "%s: alça %d sem o par %d" % (nome, h.landmark, par)
-                outro = por_landmark[par]
-                assert outro.radius == h.radius, "%s: raio diferente em %d/%d" % (nome, h.landmark, par)
-                assert outro.offset[0] == -h.offset[0], "%s: x não espelhado em %d/%d" % (nome, h.landmark, par)
-                assert outro.offset[1:] == h.offset[1:], "%s: y/z diferentes em %d/%d" % (nome, h.landmark, par)
+                esperado = Handle(par, h.radius, (-h.offset[0], *h.offset[1:]), (-h.shift[0], *h.shift[1:]))
+                assert esperado in alcas, "%s: alça %s sem o espelho %s" % (nome, h, esperado)
             else:
-                # Alça da linha média: não pode empurrar para um dos lados.
-                assert h.offset[0] == 0, "%s: alça central %d com x != 0" % (nome, h.landmark)
+                # Alça da linha média: não pode empurrar nem estar deslocada para um dos lados.
+                assert h.offset[0] == 0 and h.shift[0] == 0, "%s: alça central %s fora do meio" % (nome, h)
 
 
 def test_direcoes():
