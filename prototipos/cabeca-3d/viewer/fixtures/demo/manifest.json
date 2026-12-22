@@ -443,6 +443,56 @@
           "visible": true
         }
       }
+    },
+    {
+      "id": "mento.C.pogonio.0",
+      "region": "mento",
+      "region_label": "Mento",
+      "side": "C",
+      "point_key": "pogonio",
+      "label": "Pogônio",
+      "treatment": "acido_hialuronico",
+      "treatment_label": "Ácido hialurônico",
+      "amount": 0.0,
+      "unit": "ml",
+      "color": "#c27b8e",
+      "position": [
+        0.0,
+        -8.0,
+        0.0
+      ],
+      "screen": {
+        "antes_frente.png": {
+          "x": 0.5,
+          "y": 0.76,
+          "visible": true
+        },
+        "antes_34d.png": {
+          "x": 0.44,
+          "y": 0.76,
+          "visible": true
+        },
+        "antes_perfil_d.png": {
+          "x": 0.27,
+          "y": 0.76,
+          "visible": true
+        },
+        "depois_frente.png": {
+          "x": 0.5,
+          "y": 0.76,
+          "visible": true
+        },
+        "depois_34d.png": {
+          "x": 0.44,
+          "y": 0.76,
+          "visible": true
+        },
+        "depois_perfil_d.png": {
+          "x": 0.27,
+          "y": 0.76,
+          "visible": true
+        }
+      }
     }
   ],
   "warnings": [
