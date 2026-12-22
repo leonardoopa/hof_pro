@@ -1,0 +1,557 @@
+{
+  "version": 1,
+  "plan": {
+    "source": "viewer/fixtures/demo",
+    "id": 1,
+    "title": "Demonstração"
+  },
+  "generated_at": "2026-12-22T18:00:00Z",
+  "tools": {
+    "blender": "fixture",
+    "hof3d": "0.1.0"
+  },
+  "disclaimer": "Ilustração gerada a partir do plano. Não é previsão de resultado.",
+  "views": [
+    "frente",
+    "34d",
+    "perfil_d"
+  ],
+  "expressions": [
+    "franzir",
+    "surpresa",
+    "sorriso"
+  ],
+  "images": [
+    {
+      "file": "antes_frente.png",
+      "phase": "antes",
+      "kind": "neutro",
+      "view": "frente",
+      "width": 768,
+      "height": 1024
+    },
+    {
+      "file": "antes_34d.png",
+      "phase": "antes",
+      "kind": "neutro",
+      "view": "34d",
+      "width": 768,
+      "height": 1024
+    },
+    {
+      "file": "antes_perfil_d.png",
+      "phase": "antes",
+      "kind": "neutro",
+      "view": "perfil_d",
+      "width": 768,
+      "height": 1024
+    },
+    {
+      "file": "antes_franzir.png",
+      "phase": "antes",
+      "kind": "expressao",
+      "expression": "franzir",
+      "view": "frente",
+      "width": 768,
+      "height": 1024
+    },
+    {
+      "file": "antes_surpresa.png",
+      "phase": "antes",
+      "kind": "expressao",
+      "expression": "surpresa",
+      "view": "frente",
+      "width": 768,
+      "height": 1024
+    },
+    {
+      "file": "antes_sorriso.png",
+      "phase": "antes",
+      "kind": "expressao",
+      "expression": "sorriso",
+      "view": "frente",
+      "width": 768,
+      "height": 1024
+    },
+    {
+      "file": "depois_frente.png",
+      "phase": "depois",
+      "kind": "neutro",
+      "view": "frente",
+      "width": 768,
+      "height": 1024
+    },
+    {
+      "file": "depois_34d.png",
+      "phase": "depois",
+      "kind": "neutro",
+      "view": "34d",
+      "width": 768,
+      "height": 1024
+    },
+    {
+      "file": "depois_perfil_d.png",
+      "phase": "depois",
+      "kind": "neutro",
+      "view": "perfil_d",
+      "width": 768,
+      "height": 1024
+    },
+    {
+      "file": "depois_franzir.png",
+      "phase": "depois",
+      "kind": "expressao",
+      "expression": "franzir",
+      "view": "frente",
+      "width": 768,
+      "height": 1024
+    },
+    {
+      "file": "depois_surpresa.png",
+      "phase": "depois",
+      "kind": "expressao",
+      "expression": "surpresa",
+      "view": "frente",
+      "width": 768,
+      "height": 1024
+    },
+    {
+      "file": "depois_sorriso.png",
+      "phase": "depois",
+      "kind": "expressao",
+      "expression": "sorriso",
+      "view": "frente",
+      "width": 768,
+      "height": 1024
+    }
+  ],
+  "videos": [
+    {
+      "file": "antes.mp4",
+      "phase": "antes",
+      "fps": 24,
+      "frames": 174,
+      "width": 720,
+      "height": 960
+    },
+    {
+      "file": "depois.mp4",
+      "phase": "depois",
+      "fps": 24,
+      "frames": 174,
+      "width": 720,
+      "height": 960
+    }
+  ],
+  "points": [
+    {
+      "id": "testa.C.frontal.0",
+      "region": "testa",
+      "region_label": "Testa",
+      "side": "C",
+      "point_key": "frontal",
+      "label": "Frontal",
+      "treatment": "botox",
+      "treatment_label": "Botox",
+      "amount": 10.0,
+      "unit": "U",
+      "color": "#8b74a6",
+      "position": [
+        0.0,
+        -8.0,
+        0.0
+      ],
+      "screen": {
+        "antes_frente.png": {
+          "x": 0.5,
+          "y": 0.22,
+          "visible": true
+        },
+        "antes_34d.png": {
+          "x": 0.44,
+          "y": 0.22,
+          "visible": true
+        },
+        "antes_perfil_d.png": {
+          "x": 0.3,
+          "y": 0.24,
+          "visible": true
+        },
+        "depois_frente.png": {
+          "x": 0.5,
+          "y": 0.22,
+          "visible": true
+        },
+        "depois_34d.png": {
+          "x": 0.44,
+          "y": 0.22,
+          "visible": true
+        },
+        "depois_perfil_d.png": {
+          "x": 0.3,
+          "y": 0.24,
+          "visible": true
+        }
+      }
+    },
+    {
+      "id": "glabela.C.procero.0",
+      "region": "glabela",
+      "region_label": "Glabela",
+      "side": "C",
+      "point_key": "procero",
+      "label": "Prócero",
+      "treatment": "botox",
+      "treatment_label": "Botox",
+      "amount": 4.0,
+      "unit": "U",
+      "color": "#8b74a6",
+      "position": [
+        0.0,
+        -8.0,
+        0.0
+      ],
+      "screen": {
+        "antes_frente.png": {
+          "x": 0.5,
+          "y": 0.34,
+          "visible": true
+        },
+        "antes_34d.png": {
+          "x": 0.42,
+          "y": 0.34,
+          "visible": true
+        },
+        "antes_perfil_d.png": {
+          "x": 0.25,
+          "y": 0.35,
+          "visible": true
+        },
+        "depois_frente.png": {
+          "x": 0.5,
+          "y": 0.34,
+          "visible": true
+        },
+        "depois_34d.png": {
+          "x": 0.42,
+          "y": 0.34,
+          "visible": true
+        },
+        "depois_perfil_d.png": {
+          "x": 0.25,
+          "y": 0.35,
+          "visible": true
+        }
+      }
+    },
+    {
+      "id": "glabela.C..7",
+      "region": "glabela",
+      "region_label": "Glabela",
+      "side": "C",
+      "point_key": "",
+      "label": "Ponto livre · Glabela",
+      "treatment": "botox",
+      "treatment_label": "Botox",
+      "amount": 2.0,
+      "unit": "U",
+      "color": "#8b74a6",
+      "position": [
+        0.0,
+        -8.0,
+        0.0
+      ],
+      "screen": {
+        "antes_frente.png": {
+          "x": 0.46,
+          "y": 0.31,
+          "visible": true
+        },
+        "antes_34d.png": {
+          "x": 0.39,
+          "y": 0.31,
+          "visible": true
+        },
+        "antes_perfil_d.png": {
+          "x": 0.24,
+          "y": 0.32,
+          "visible": true
+        },
+        "depois_frente.png": {
+          "x": 0.46,
+          "y": 0.31,
+          "visible": true
+        },
+        "depois_34d.png": {
+          "x": 0.39,
+          "y": 0.31,
+          "visible": true
+        },
+        "depois_perfil_d.png": {
+          "x": 0.24,
+          "y": 0.32,
+          "visible": true
+        }
+      }
+    },
+    {
+      "id": "malar.D.zigoma.0",
+      "region": "malar",
+      "region_label": "Malar",
+      "side": "D",
+      "point_key": "zigoma",
+      "label": "Zigoma",
+      "treatment": "bioestimulador",
+      "treatment_label": "Bioestimulador",
+      "amount": 1.5,
+      "unit": "ml",
+      "color": "#5f8f86",
+      "position": [
+        0.0,
+        -8.0,
+        0.0
+      ],
+      "screen": {
+        "antes_frente.png": {
+          "x": 0.33,
+          "y": 0.47,
+          "visible": true
+        },
+        "antes_34d.png": {
+          "x": 0.36,
+          "y": 0.46,
+          "visible": true
+        },
+        "antes_perfil_d.png": {
+          "x": 0.42,
+          "y": 0.46,
+          "visible": true
+        },
+        "depois_frente.png": {
+          "x": 0.33,
+          "y": 0.47,
+          "visible": true
+        },
+        "depois_34d.png": {
+          "x": 0.36,
+          "y": 0.46,
+          "visible": true
+        },
+        "depois_perfil_d.png": {
+          "x": 0.42,
+          "y": 0.46,
+          "visible": true
+        }
+      }
+    },
+    {
+      "id": "sulco.D.nasogeniano.0",
+      "region": "sulco",
+      "region_label": "Sulco nasogeniano",
+      "side": "D",
+      "point_key": "nasogeniano",
+      "label": "Sulco nasogeniano",
+      "treatment": "acido_hialuronico",
+      "treatment_label": "Ácido hialurônico",
+      "amount": 1.0,
+      "unit": "ml",
+      "color": "#c27b8e",
+      "position": [
+        0.0,
+        -8.0,
+        0.0
+      ],
+      "screen": {
+        "antes_frente.png": {
+          "x": 0.41,
+          "y": 0.58,
+          "visible": true
+        },
+        "antes_34d.png": {
+          "x": 0.38,
+          "y": 0.58,
+          "visible": true
+        },
+        "antes_perfil_d.png": {
+          "x": 0.3,
+          "y": 0.58,
+          "visible": true
+        },
+        "depois_frente.png": {
+          "x": 0.41,
+          "y": 0.58,
+          "visible": true
+        },
+        "depois_34d.png": {
+          "x": 0.38,
+          "y": 0.58,
+          "visible": true
+        },
+        "depois_perfil_d.png": {
+          "x": 0.3,
+          "y": 0.58,
+          "visible": true
+        }
+      }
+    },
+    {
+      "id": "sulco.E.nasogeniano.0",
+      "region": "sulco",
+      "region_label": "Sulco nasogeniano",
+      "side": "E",
+      "point_key": "nasogeniano",
+      "label": "Sulco nasogeniano",
+      "treatment": "acido_hialuronico",
+      "treatment_label": "Ácido hialurônico",
+      "amount": 1.0,
+      "unit": "ml",
+      "color": "#c27b8e",
+      "position": [
+        0.0,
+        -8.0,
+        0.0
+      ],
+      "screen": {
+        "antes_frente.png": {
+          "x": 0.59,
+          "y": 0.58,
+          "visible": true
+        },
+        "antes_34d.png": {
+          "x": 0.56,
+          "y": 0.58,
+          "visible": true
+        },
+        "antes_perfil_d.png": {
+          "x": 0.36,
+          "y": 0.58,
+          "visible": false
+        },
+        "depois_frente.png": {
+          "x": 0.59,
+          "y": 0.58,
+          "visible": true
+        },
+        "depois_34d.png": {
+          "x": 0.56,
+          "y": 0.58,
+          "visible": true
+        },
+        "depois_perfil_d.png": {
+          "x": 0.36,
+          "y": 0.58,
+          "visible": false
+        }
+      }
+    },
+    {
+      "id": "labios.C.labio_superior.0",
+      "region": "labios",
+      "region_label": "Lábios",
+      "side": "C",
+      "point_key": "labio_superior",
+      "label": "Lábio superior",
+      "treatment": "acido_hialuronico",
+      "treatment_label": "Ácido hialurônico",
+      "amount": 0.5,
+      "unit": "ml",
+      "color": "#c27b8e",
+      "position": [
+        0.0,
+        -8.0,
+        0.0
+      ],
+      "screen": {
+        "antes_frente.png": {
+          "x": 0.5,
+          "y": 0.65,
+          "visible": true
+        },
+        "antes_34d.png": {
+          "x": 0.43,
+          "y": 0.65,
+          "visible": true
+        },
+        "antes_perfil_d.png": {
+          "x": 0.22,
+          "y": 0.65,
+          "visible": true
+        },
+        "depois_frente.png": {
+          "x": 0.5,
+          "y": 0.65,
+          "visible": true
+        },
+        "depois_34d.png": {
+          "x": 0.43,
+          "y": 0.65,
+          "visible": true
+        },
+        "depois_perfil_d.png": {
+          "x": 0.22,
+          "y": 0.65,
+          "visible": true
+        }
+      }
+    },
+    {
+      "id": "mento.C.pogonio.0",
+      "region": "mento",
+      "region_label": "Mento",
+      "side": "C",
+      "point_key": "pogonio",
+      "label": "Pogônio",
+      "treatment": "acido_hialuronico",
+      "treatment_label": "Ácido hialurônico",
+      "amount": 0.0,
+      "unit": "ml",
+      "color": "#c27b8e",
+      "position": [
+        0.0,
+        -8.0,
+        0.0
+      ],
+      "screen": {
+        "antes_frente.png": {
+          "x": 0.5,
+          "y": 0.76,
+          "visible": true
+        },
+        "antes_34d.png": {
+          "x": 0.44,
+          "y": 0.76,
+          "visible": true
+        },
+        "antes_perfil_d.png": {
+          "x": 0.27,
+          "y": 0.76,
+          "visible": true
+        },
+        "depois_frente.png": {
+          "x": 0.5,
+          "y": 0.76,
+          "visible": true
+        },
+        "depois_34d.png": {
+          "x": 0.44,
+          "y": 0.76,
+          "visible": true
+        },
+        "depois_perfil_d.png": {
+          "x": 0.27,
+          "y": 0.76,
+          "visible": true
+        }
+      }
+    }
+  ],
+  "warnings": [
+    {
+      "code": "ponto_sem_casamento",
+      "message": "Ponto nariz.xyz (C) não existe no template.",
+      "region": "nariz",
+      "point_key": "xyz"
+    }
+  ],
+  "blend": "cena.blend"
+}
