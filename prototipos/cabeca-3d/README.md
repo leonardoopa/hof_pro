@@ -1,5 +1,7 @@
 # HOF PRO 3D
 
+> Protótipo isolado em `prototipos/cabeca-3d/`: não faz parte do app, não entra no build nem no deploy do HOF PRO. Rode tudo a partir desta pasta.
+
 Protótipo local que transforma um plano facial do HOF PRO em uma cabeça 3D cinza (clay render) no Blender 5.3.1: pontos, volume, efeito de toxina, três vistas, três expressões e antes e depois em imagens, vídeo e uma página local. O Claude Code conduz o Blender pelo MCP.
 
 > Ilustração gerada a partir do plano. Não é previsão de resultado.
