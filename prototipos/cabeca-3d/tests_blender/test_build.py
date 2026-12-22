@@ -115,3 +115,40 @@ def test_reset_nao_apaga_do_usuario():
     # O reset não deixa cópias da cabeça nem dos marcadores.
     assert len(bpy.data.collections[scene.COLECAO_MARCADORES].objects) == 75
     assert [o.name for o in bpy.data.objects if o.name.startswith("Cabeca")] == ["Cabeca"]
+
+
+def test_render_reconstroi_quando_o_plano_muda():
+    """Plano editado no mesmo caminho: render_all remonta a cena em vez de usar a antiga."""
+    import numpy as np
+
+    from hof3d import geometry, shapes
+
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    pasta = tempfile.mkdtemp(prefix="hof3d_plano_editado_")
+    caminho = os.path.join(pasta, "plano.json")
+    with open(DEMO, encoding="utf-8") as f:
+        plano = json.load(f)
+    with open(caminho, "w", encoding="utf-8") as f:
+        json.dump(plano, f, ensure_ascii=False)
+    hof3d.build_scene(caminho)
+
+    labio = geometry.load_points3d()[("boca", "C", "vermelhao_superior")]["position"]
+    cabeca = bpy.data.objects["Cabeca"]
+
+    def volume_no_labio():
+        base = np.array([v.co for v in cabeca.data.shape_keys.key_blocks["Basis"].data])
+        perto = np.linalg.norm(base - np.asarray(labio), axis=1) < 0.3
+        return float(np.linalg.norm(shapes.vertex_displacement(cabeca, "volume"), axis=1)[perto].max())
+
+    antes = volume_no_labio()
+    assert antes > 0.1, antes
+    for p in plano["points"]:
+        if p["region"] == "boca":
+            p["amount"] = 0.0
+    with open(caminho, "w", encoding="utf-8") as f:
+        json.dump(plano, f, ensure_ascii=False)
+
+    hof3d.render_all(os.path.join(pasta, "out"), caminho, video=False)
+    cabeca = bpy.data.objects["Cabeca"]
+    depois = volume_no_labio()
+    assert depois < 0.005, (antes, depois)
