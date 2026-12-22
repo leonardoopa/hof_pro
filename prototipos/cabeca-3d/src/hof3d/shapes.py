@@ -66,7 +66,7 @@ def _posicao(points3d, p):
     return None if info is None else np.asarray(info["position"], dtype=np.float64)
 
 
-def _volume(co, normais, points, points3d, catalog):
+def _volume(co, points, points3d, catalog):
     """Deslocamento escalar (cm) ao longo da normal em cada vértice, com teto."""
     soma = np.zeros(len(co))
     usados = 0
@@ -143,7 +143,7 @@ def apply_plan(obj, points, points3d, catalog) -> dict:
 
     obj.shape_key_add(name="Basis", from_mix=False)
 
-    volume, pontos_volume = _volume(co, normais, points, points3d, catalog)
+    volume, pontos_volume = _volume(co, points, points3d, catalog)
     _gravar(obj, "volume", co + normais * volume[:, None])
 
     atenuacao, pontos_toxina = _atenuacao(co, points, points3d)

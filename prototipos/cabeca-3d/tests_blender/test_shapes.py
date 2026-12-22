@@ -6,7 +6,7 @@ import bpy
 import numpy as np
 
 from hof3d import catalog as catalogo
-from hof3d import geometry, head, plan, shapes
+from hof3d import effects, geometry, head, plan, shapes
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEMO = os.path.join(RAIZ, "plans", "reference-demo.json")
@@ -64,6 +64,17 @@ def test_volume_no_labio():
     testa = _perto(obj, p3d[("testa", "C", "frontal_central")]["position"], 0.5)
     assert vol[labio].max() > 0.1, vol[labio].max()
     assert vol[testa].max() < 0.005, vol[testa].max()
+
+
+def test_malar_nao_invade_sulco_nem_labio():
+    """O volume do malar (raio largo fora da boca) não chega ao sulco nasolabial nem à comissura."""
+    obj, _, p3d = _montar(plan.load_plan(DEMO))
+    vol = _modulo(obj, "volume")
+    malar = _perto(obj, p3d[("malar", "D", "medial")]["position"], 0.5)
+    assert vol[malar].max() > 0.2, vol[malar].max()
+    for chave in (("nasolabial", "D", "sulco"), ("boca", "C", "comissura_d")):
+        perto = _perto(obj, p3d[chave]["position"], 0.3)
+        assert vol[perto].max() < 0.005, (chave, vol[perto].max())
 
 
 def _normais_triangulos(co, tris):
@@ -149,3 +160,11 @@ def test_reaplicar_substitui():
     shapes.apply_plan(obj, pontos, geometry.load_points3d(), cat)
     assert [k.name for k in obj.data.shape_keys.key_blocks] == CHAVES
     assert np.allclose(shapes.vertex_displacement(obj, "volume"), primeiro)
+
+
+def test_falloff_vetorizado_igual_ao_puro():
+    """`shapes._falloff` (numpy) dá o mesmo que `effects.falloff` (escalar)."""
+    for r in (0.0, 0.5, 1.0, 2.37):
+        d = np.array([0.0, 0.1, 0.3, 0.49, 0.5, 0.99, 1.0, 1.5, 2.0, 2.36, 2.37, 5.0])
+        esperado = np.array([effects.falloff(float(x), r) for x in d])
+        assert np.allclose(shapes._falloff(d, r), esperado, rtol=0, atol=1e-12), r
