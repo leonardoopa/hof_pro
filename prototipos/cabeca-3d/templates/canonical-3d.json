@@ -1,0 +1,1129 @@
+{
+  "points": [
+    {
+      "region": "testa",
+      "side": "C",
+      "point_key": "frontal_lateral_d",
+      "position": [
+        -5.03445,
+        -3.09352,
+        6.41928
+      ],
+      "normal": [
+        -0.69509,
+        -0.67866,
+        0.23723
+      ]
+    },
+    {
+      "region": "testa",
+      "side": "C",
+      "point_key": "frontal_medial_d",
+      "position": [
+        -2.51723,
+        -4.63056,
+        6.63127
+      ],
+      "normal": [
+        -0.28156,
+        -0.91211,
+        0.29797
+      ]
+    },
+    {
+      "region": "testa",
+      "side": "C",
+      "point_key": "frontal_central",
+      "position": [
+        0.0,
+        -4.90054,
+        6.84325
+      ],
+      "normal": [
+        0.01143,
+        -0.95714,
+        0.2894
+      ]
+    },
+    {
+      "region": "testa",
+      "side": "C",
+      "point_key": "frontal_medial_e",
+      "position": [
+        2.51723,
+        -4.63055,
+        6.63127
+      ],
+      "normal": [
+        0.28156,
+        -0.91211,
+        0.29797
+      ]
+    },
+    {
+      "region": "testa",
+      "side": "C",
+      "point_key": "frontal_lateral_e",
+      "position": [
+        5.03445,
+        -3.09351,
+        6.41928
+      ],
+      "normal": [
+        0.69509,
+        -0.67866,
+        0.23723
+      ]
+    },
+    {
+      "region": "glabela",
+      "side": "C",
+      "point_key": "procero",
+      "position": [
+        0.0,
+        -5.21925,
+        4.01904
+      ],
+      "normal": [
+        -0.063,
+        -0.98068,
+        -0.1852
+      ]
+    },
+    {
+      "region": "glabela",
+      "side": "C",
+      "point_key": "corrugador_medial_d",
+      "position": [
+        -1.39563,
+        -5.19545,
+        5.22394
+      ],
+      "normal": [
+        -0.09113,
+        -0.98445,
+        0.15019
+      ]
+    },
+    {
+      "region": "glabela",
+      "side": "C",
+      "point_key": "corrugador_medial_e",
+      "position": [
+        1.39563,
+        -5.19545,
+        5.22394
+      ],
+      "normal": [
+        0.09113,
+        -0.98445,
+        0.15019
+      ]
+    },
+    {
+      "region": "glabela",
+      "side": "C",
+      "point_key": "corrugador_lateral_d",
+      "position": [
+        -3.15115,
+        -4.74866,
+        5.37446
+      ],
+      "normal": [
+        -0.37589,
+        -0.91268,
+        0.16038
+      ]
+    },
+    {
+      "region": "glabela",
+      "side": "C",
+      "point_key": "corrugador_lateral_e",
+      "position": [
+        3.15115,
+        -4.74866,
+        5.37446
+      ],
+      "normal": [
+        0.37589,
+        -0.91268,
+        0.16038
+      ]
+    },
+    {
+      "region": "nariz",
+      "side": "C",
+      "point_key": "radix",
+      "position": [
+        0.0,
+        -5.22491,
+        3.27103
+      ],
+      "normal": [
+        0.20702,
+        -0.94356,
+        0.25854
+      ]
+    },
+    {
+      "region": "nariz",
+      "side": "C",
+      "point_key": "dorso",
+      "position": [
+        0.0,
+        -6.71886,
+        1.05941
+      ],
+      "normal": [
+        -0.12091,
+        -0.83134,
+        0.54246
+      ]
+    },
+    {
+      "region": "nariz",
+      "side": "C",
+      "point_key": "ponta",
+      "position": [
+        0.0,
+        -7.48788,
+        -0.79502
+      ],
+      "normal": [
+        0.06228,
+        -0.98614,
+        -0.15376
+      ]
+    },
+    {
+      "region": "nariz",
+      "side": "C",
+      "point_key": "columela",
+      "position": [
+        0.0,
+        -6.30964,
+        -1.90651
+      ],
+      "normal": [
+        0.09164,
+        -0.53463,
+        -0.8401
+      ]
+    },
+    {
+      "region": "nariz",
+      "side": "C",
+      "point_key": "nasal_d",
+      "position": [
+        -0.68863,
+        -5.75538,
+        1.71319
+      ],
+      "normal": [
+        -0.78356,
+        -0.50499,
+        0.36195
+      ]
+    },
+    {
+      "region": "nariz",
+      "side": "C",
+      "point_key": "nasal_e",
+      "position": [
+        0.68863,
+        -5.75537,
+        1.71319
+      ],
+      "normal": [
+        0.78356,
+        -0.50499,
+        0.36195
+      ]
+    },
+    {
+      "region": "temporas",
+      "side": "D",
+      "point_key": "tempora",
+      "position": [
+        -6.68187,
+        -1.00689,
+        3.74641
+      ],
+      "normal": [
+        -0.89089,
+        -0.45415,
+        0.00864
+      ]
+    },
+    {
+      "region": "periorbital",
+      "side": "D",
+      "point_key": "superior",
+      "position": [
+        -5.69969,
+        -2.59468,
+        3.4127
+      ],
+      "normal": [
+        -0.73886,
+        -0.63536,
+        -0.22452
+      ]
+    },
+    {
+      "region": "periorbital",
+      "side": "D",
+      "point_key": "medio",
+      "position": [
+        -5.92962,
+        -2.11668,
+        2.52944
+      ],
+      "normal": [
+        -0.69874,
+        -0.71032,
+        -0.0849
+      ]
+    },
+    {
+      "region": "periorbital",
+      "side": "D",
+      "point_key": "inferior",
+      "position": [
+        -5.69969,
+        -2.38059,
+        1.64619
+      ],
+      "normal": [
+        -0.6434,
+        -0.75467,
+        0.12846
+      ]
+    },
+    {
+      "region": "olheiras",
+      "side": "D",
+      "point_key": "sulco_lacrimal",
+      "position": [
+        -2.78096,
+        -3.842,
+        1.65652
+      ],
+      "normal": [
+        -0.20595,
+        -0.97729,
+        0.04994
+      ]
+    },
+    {
+      "region": "zigomatico",
+      "side": "D",
+      "point_key": "arco",
+      "position": [
+        -6.97441,
+        -0.54529,
+        0.67313
+      ],
+      "normal": [
+        -0.93487,
+        -0.35302,
+        -0.03745
+      ]
+    },
+    {
+      "region": "zigomatico",
+      "side": "D",
+      "point_key": "eminencia",
+      "position": [
+        -5.61534,
+        -2.60439,
+        0.11778
+      ],
+      "normal": [
+        -0.72254,
+        -0.69075,
+        0.02811
+      ]
+    },
+    {
+      "region": "malar",
+      "side": "D",
+      "point_key": "lateral",
+      "position": [
+        -4.31286,
+        -3.68029,
+        -0.32377
+      ],
+      "normal": [
+        -0.46795,
+        -0.8797,
+        0.0846
+      ]
+    },
+    {
+      "region": "malar",
+      "side": "D",
+      "point_key": "medial",
+      "position": [
+        -3.38183,
+        -4.01595,
+        0.26528
+      ],
+      "normal": [
+        -0.3549,
+        -0.91498,
+        0.192
+      ]
+    },
+    {
+      "region": "submalar",
+      "side": "D",
+      "point_key": "depressao",
+      "position": [
+        -4.81869,
+        -3.22973,
+        -2.23894
+      ],
+      "normal": [
+        -0.68511,
+        -0.72043,
+        -0.10775
+      ]
+    },
+    {
+      "region": "nasolabial",
+      "side": "D",
+      "point_key": "sulco",
+      "position": [
+        -2.76766,
+        -4.58932,
+        -2.82867
+      ],
+      "normal": [
+        -0.54064,
+        -0.84097,
+        0.02186
+      ]
+    },
+    {
+      "region": "gengival",
+      "side": "D",
+      "point_key": "llsan",
+      "position": [
+        -1.90247,
+        -4.84111,
+        -0.79458
+      ],
+      "normal": [
+        -0.53737,
+        -0.83224,
+        0.1364
+      ]
+    },
+    {
+      "region": "marionete",
+      "side": "D",
+      "point_key": "superior",
+      "position": [
+        -2.62218,
+        -4.2016,
+        -5.26457
+      ],
+      "normal": [
+        -0.51701,
+        -0.85285,
+        -0.07309
+      ]
+    },
+    {
+      "region": "marionete",
+      "side": "D",
+      "point_key": "inferior",
+      "position": [
+        -2.83343,
+        -3.98722,
+        -6.43795
+      ],
+      "normal": [
+        -0.52154,
+        -0.85181,
+        -0.04906
+      ]
+    },
+    {
+      "region": "dao",
+      "side": "D",
+      "point_key": "dao",
+      "position": [
+        -3.66575,
+        -3.16043,
+        -7.08049
+      ],
+      "normal": [
+        -0.73005,
+        -0.63391,
+        -0.25532
+      ]
+    },
+    {
+      "region": "prejowl",
+      "side": "D",
+      "point_key": "sulco",
+      "position": [
+        -2.30898,
+        -3.77185,
+        -8.70922
+      ],
+      "normal": [
+        -0.6369,
+        -0.5826,
+        -0.50492
+      ]
+    },
+    {
+      "region": "mandibula",
+      "side": "D",
+      "point_key": "angulo",
+      "position": [
+        -6.18319,
+        -0.50339,
+        -4.43534
+      ],
+      "normal": [
+        -0.88919,
+        -0.39063,
+        -0.23822
+      ]
+    },
+    {
+      "region": "mandibula",
+      "side": "D",
+      "point_key": "corpo",
+      "position": [
+        -5.48067,
+        -0.87574,
+        -6.04698
+      ],
+      "normal": [
+        -0.86688,
+        -0.35984,
+        -0.34502
+      ]
+    },
+    {
+      "region": "masseter",
+      "side": "D",
+      "point_key": "superior",
+      "position": [
+        -6.25218,
+        -1.33794,
+        -2.52259
+      ],
+      "normal": [
+        -0.87742,
+        -0.45618,
+        -0.14843
+      ]
+    },
+    {
+      "region": "masseter",
+      "side": "D",
+      "point_key": "inferior_anterior",
+      "position": [
+        -5.84566,
+        -1.48082,
+        -3.83978
+      ],
+      "normal": [
+        -0.84357,
+        -0.47101,
+        -0.25796
+      ]
+    },
+    {
+      "region": "masseter",
+      "side": "D",
+      "point_key": "inferior_posterior",
+      "position": [
+        -6.53544,
+        -0.0132,
+        -3.83978
+      ],
+      "normal": [
+        -0.91971,
+        -0.28871,
+        -0.26603
+      ]
+    },
+    {
+      "region": "platisma",
+      "side": "D",
+      "point_key": "borda_anterior",
+      "position": [
+        -3.21065,
+        -2.40199,
+        -8.97491
+      ],
+      "normal": [
+        -0.71226,
+        -0.45291,
+        -0.53624
+      ]
+    },
+    {
+      "region": "platisma",
+      "side": "D",
+      "point_key": "borda_posterior",
+      "position": [
+        -4.93199,
+        -0.59291,
+        -7.62022
+      ],
+      "normal": [
+        -0.85157,
+        -0.45196,
+        -0.26564
+      ]
+    },
+    {
+      "region": "platisma",
+      "side": "D",
+      "point_key": "banda",
+      "position": [
+        -1.76586,
+        -0.28769,
+        -10.63994
+      ],
+      "normal": [
+        -0.3349,
+        -0.8037,
+        -0.49184
+      ]
+    },
+    {
+      "region": "boca",
+      "side": "C",
+      "point_key": "arco_cupido_d",
+      "position": [
+        -0.71145,
+        -5.80729,
+        -3.32936
+      ],
+      "normal": [
+        -0.32076,
+        -0.943,
+        -0.08867
+      ]
+    },
+    {
+      "region": "boca",
+      "side": "C",
+      "point_key": "comissura_d",
+      "position": [
+        -2.45621,
+        -4.32164,
+        -4.34262
+      ],
+      "normal": [
+        -0.13671,
+        -0.99048,
+        -0.01608
+      ]
+    },
+    {
+      "region": "boca",
+      "side": "C",
+      "point_key": "perioral_d",
+      "position": [
+        -1.47372,
+        -5.40785,
+        -2.91995
+      ],
+      "normal": [
+        -0.51888,
+        -0.85032,
+        0.08789
+      ]
+    },
+    {
+      "region": "temporas",
+      "side": "E",
+      "point_key": "tempora",
+      "position": [
+        6.68187,
+        -1.00689,
+        3.74641
+      ],
+      "normal": [
+        0.89088,
+        -0.45415,
+        0.00864
+      ]
+    },
+    {
+      "region": "periorbital",
+      "side": "E",
+      "point_key": "superior",
+      "position": [
+        5.69969,
+        -2.59468,
+        3.4127
+      ],
+      "normal": [
+        0.73886,
+        -0.63536,
+        -0.22452
+      ]
+    },
+    {
+      "region": "periorbital",
+      "side": "E",
+      "point_key": "medio",
+      "position": [
+        5.92962,
+        -2.11668,
+        2.52944
+      ],
+      "normal": [
+        0.69874,
+        -0.71032,
+        -0.0849
+      ]
+    },
+    {
+      "region": "periorbital",
+      "side": "E",
+      "point_key": "inferior",
+      "position": [
+        5.69969,
+        -2.38058,
+        1.64619
+      ],
+      "normal": [
+        0.6434,
+        -0.75468,
+        0.12846
+      ]
+    },
+    {
+      "region": "olheiras",
+      "side": "E",
+      "point_key": "sulco_lacrimal",
+      "position": [
+        2.78096,
+        -3.842,
+        1.65652
+      ],
+      "normal": [
+        0.20596,
+        -0.97729,
+        0.04994
+      ]
+    },
+    {
+      "region": "zigomatico",
+      "side": "E",
+      "point_key": "arco",
+      "position": [
+        6.97441,
+        -0.54529,
+        0.67313
+      ],
+      "normal": [
+        0.93487,
+        -0.35302,
+        -0.03745
+      ]
+    },
+    {
+      "region": "zigomatico",
+      "side": "E",
+      "point_key": "eminencia",
+      "position": [
+        5.61534,
+        -2.6044,
+        0.11778
+      ],
+      "normal": [
+        0.72254,
+        -0.69075,
+        0.02811
+      ]
+    },
+    {
+      "region": "malar",
+      "side": "E",
+      "point_key": "lateral",
+      "position": [
+        4.31286,
+        -3.6803,
+        -0.32377
+      ],
+      "normal": [
+        0.46795,
+        -0.8797,
+        0.0846
+      ]
+    },
+    {
+      "region": "malar",
+      "side": "E",
+      "point_key": "medial",
+      "position": [
+        3.38183,
+        -4.01595,
+        0.26528
+      ],
+      "normal": [
+        0.3549,
+        -0.91498,
+        0.192
+      ]
+    },
+    {
+      "region": "submalar",
+      "side": "E",
+      "point_key": "depressao",
+      "position": [
+        4.81869,
+        -3.22973,
+        -2.23894
+      ],
+      "normal": [
+        0.68511,
+        -0.72043,
+        -0.10775
+      ]
+    },
+    {
+      "region": "nasolabial",
+      "side": "E",
+      "point_key": "sulco",
+      "position": [
+        2.76766,
+        -4.58932,
+        -2.82867
+      ],
+      "normal": [
+        0.54064,
+        -0.84097,
+        0.02186
+      ]
+    },
+    {
+      "region": "gengival",
+      "side": "E",
+      "point_key": "llsan",
+      "position": [
+        1.90247,
+        -4.84111,
+        -0.79458
+      ],
+      "normal": [
+        0.53737,
+        -0.83224,
+        0.1364
+      ]
+    },
+    {
+      "region": "marionete",
+      "side": "E",
+      "point_key": "superior",
+      "position": [
+        2.62218,
+        -4.2016,
+        -5.26457
+      ],
+      "normal": [
+        0.51701,
+        -0.85286,
+        -0.07309
+      ]
+    },
+    {
+      "region": "marionete",
+      "side": "E",
+      "point_key": "inferior",
+      "position": [
+        2.83343,
+        -3.98722,
+        -6.43795
+      ],
+      "normal": [
+        0.52154,
+        -0.85181,
+        -0.04906
+      ]
+    },
+    {
+      "region": "dao",
+      "side": "E",
+      "point_key": "dao",
+      "position": [
+        3.66575,
+        -3.16043,
+        -7.08049
+      ],
+      "normal": [
+        0.73005,
+        -0.63391,
+        -0.25532
+      ]
+    },
+    {
+      "region": "prejowl",
+      "side": "E",
+      "point_key": "sulco",
+      "position": [
+        2.30898,
+        -3.77185,
+        -8.70922
+      ],
+      "normal": [
+        0.63689,
+        -0.5826,
+        -0.50492
+      ]
+    },
+    {
+      "region": "mandibula",
+      "side": "E",
+      "point_key": "angulo",
+      "position": [
+        6.18319,
+        -0.5034,
+        -4.43534
+      ],
+      "normal": [
+        0.88919,
+        -0.39063,
+        -0.23822
+      ]
+    },
+    {
+      "region": "mandibula",
+      "side": "E",
+      "point_key": "corpo",
+      "position": [
+        5.48067,
+        -0.87574,
+        -6.04698
+      ],
+      "normal": [
+        0.86688,
+        -0.35984,
+        -0.34502
+      ]
+    },
+    {
+      "region": "masseter",
+      "side": "E",
+      "point_key": "superior",
+      "position": [
+        6.25218,
+        -1.33794,
+        -2.52259
+      ],
+      "normal": [
+        0.87742,
+        -0.45618,
+        -0.14843
+      ]
+    },
+    {
+      "region": "masseter",
+      "side": "E",
+      "point_key": "inferior_anterior",
+      "position": [
+        5.84566,
+        -1.48081,
+        -3.83978
+      ],
+      "normal": [
+        0.84357,
+        -0.47101,
+        -0.25796
+      ]
+    },
+    {
+      "region": "masseter",
+      "side": "E",
+      "point_key": "inferior_posterior",
+      "position": [
+        6.53544,
+        -0.01319,
+        -3.83978
+      ],
+      "normal": [
+        0.91971,
+        -0.28871,
+        -0.26603
+      ]
+    },
+    {
+      "region": "platisma",
+      "side": "E",
+      "point_key": "borda_anterior",
+      "position": [
+        3.21065,
+        -2.40219,
+        -8.97491
+      ],
+      "normal": [
+        0.71226,
+        -0.45291,
+        -0.53624
+      ]
+    },
+    {
+      "region": "platisma",
+      "side": "E",
+      "point_key": "borda_posterior",
+      "position": [
+        4.93199,
+        -0.59217,
+        -7.62022
+      ],
+      "normal": [
+        0.85157,
+        -0.45196,
+        -0.26564
+      ]
+    },
+    {
+      "region": "platisma",
+      "side": "E",
+      "point_key": "banda",
+      "position": [
+        1.76586,
+        -0.28748,
+        -10.63994
+      ],
+      "normal": [
+        0.3349,
+        -0.8037,
+        -0.49184
+      ]
+    },
+    {
+      "region": "boca",
+      "side": "C",
+      "point_key": "arco_cupido_e",
+      "position": [
+        0.71145,
+        -5.8073,
+        -3.32936
+      ],
+      "normal": [
+        0.32076,
+        -0.943,
+        -0.08867
+      ]
+    },
+    {
+      "region": "boca",
+      "side": "C",
+      "point_key": "comissura_e",
+      "position": [
+        2.45621,
+        -4.32164,
+        -4.34262
+      ],
+      "normal": [
+        0.13671,
+        -0.99048,
+        -0.01607
+      ]
+    },
+    {
+      "region": "boca",
+      "side": "C",
+      "point_key": "perioral_e",
+      "position": [
+        1.47372,
+        -5.40786,
+        -2.91995
+      ],
+      "normal": [
+        0.51888,
+        -0.85032,
+        0.08789
+      ]
+    },
+    {
+      "region": "boca",
+      "side": "C",
+      "point_key": "vermelhao_superior",
+      "position": [
+        0.0,
+        -5.82228,
+        -3.67102
+      ],
+      "normal": [
+        -0.03186,
+        -0.81373,
+        -0.58036
+      ]
+    },
+    {
+      "region": "boca",
+      "side": "C",
+      "point_key": "vermelhao_inferior",
+      "position": [
+        0.0,
+        -5.55698,
+        -4.9949
+      ],
+      "normal": [
+        -0.03457,
+        -0.9994,
+        -0.00288
+      ]
+    },
+    {
+      "region": "mento",
+      "side": "C",
+      "point_key": "pogonio",
+      "position": [
+        0.0,
+        -5.08846,
+        -7.86884
+      ],
+      "normal": [
+        -0.03635,
+        -0.99242,
+        -0.11739
+      ]
+    },
+    {
+      "region": "mento",
+      "side": "C",
+      "point_key": "mentual_d",
+      "position": [
+        -0.65685,
+        -4.90998,
+        -8.29109
+      ],
+      "normal": [
+        -0.2008,
+        -0.9417,
+        -0.26996
+      ]
+    },
+    {
+      "region": "mento",
+      "side": "C",
+      "point_key": "mentual_e",
+      "position": [
+        0.65685,
+        -4.90999,
+        -8.29109
+      ],
+      "normal": [
+        0.20081,
+        -0.9417,
+        -0.26996
+      ]
+    }
+  ]
+}
