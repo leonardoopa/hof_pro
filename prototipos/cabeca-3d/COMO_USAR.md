@@ -39,7 +39,7 @@ Se a aba não aparece ou a porta 9876 não abre, o addon não está ligado: volt
 ## 3. Abrir o Claude Code nesta pasta
 
 ```bash
-cd ~/Desktop/dev/hof_pro_3d
+cd prototipos/cabeca-3d   # a partir da raiz do repositório hof_pro
 claude
 ```
 
