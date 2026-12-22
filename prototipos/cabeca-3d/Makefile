@@ -37,7 +37,7 @@ build:
 	$(BLENDER_BATCH) -P scripts/build.py -- --plan plans/reference-demo.json --out out/reference-demo
 
 viewer:
-	python3 -m http.server 8765
+	python3 scripts/serve.py 8765
 
 test-viewer:
 	bash viewer/tests/e2e.sh $(PLANO)
