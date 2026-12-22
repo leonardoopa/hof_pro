@@ -7,6 +7,9 @@ Só biblioteca padrão (zlib, struct). Rode a partir de qualquer pasta:
 As imagens são uma silhueta oval em tons de cinza, só para a página ter
 o que mostrar. Os vídeos do manifest apontam para arquivos que não existem,
 de propósito: a página tem que mostrar "Vídeo indisponível".
+
+Também monta demo-video/ (mesmo manifest, vídeos de verdade). Os MP4 dessa
+pasta saem do Blender: viewer/fixtures/make_video_fixture.py.
 """
 
 import json
@@ -144,16 +147,29 @@ def manifest() -> dict:
     }
 
 
-def main() -> None:
-    DESTINO.mkdir(parents=True, exist_ok=True)
-    dados = manifest()
+def gravar(destino: Path, dados: dict) -> None:
+    destino.mkdir(parents=True, exist_ok=True)
     for img in dados["images"]:
         forma = FORMAS[img["view"]]
         fundo = 236 if img["phase"] == "antes" else 230
-        (DESTINO / img["file"]).write_bytes(png_cinza(LARGURA, ALTURA, silhueta(*forma, fundo)))
+        (destino / img["file"]).write_bytes(png_cinza(LARGURA, ALTURA, silhueta(*forma, fundo)))
     texto = json.dumps(dados, ensure_ascii=False, indent=2) + "\n"
-    (DESTINO / "manifest.json").write_text(texto, encoding="utf-8")
-    print(f"fixture gerada em {DESTINO} ({len(dados['images'])} imagens)")
+    (destino / "manifest.json").write_text(texto, encoding="utf-8")
+    print(f"fixture gerada em {destino} ({len(dados['images'])} imagens)")
+
+
+def manifest_com_video() -> dict:
+    """Mesma fixture, com vídeos reais de 64x64 e 72 quadros (make_video_fixture.py, no Blender)."""
+    dados = manifest()
+    dados["plan"]["source"] = "viewer/fixtures/demo-video"
+    for v in dados["videos"]:
+        v.update({"frames": 72, "width": 64, "height": 64})
+    return dados
+
+
+def main() -> None:
+    gravar(DESTINO, manifest())
+    gravar(DESTINO.parent / "demo-video", manifest_com_video())
 
 
 if __name__ == "__main__":
