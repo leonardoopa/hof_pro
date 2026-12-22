@@ -46,10 +46,17 @@ def test_ganho_por_produto():
 
 
 def test_raio_do_volume():
-    assert volume_radius("malar", 0) == pytest.approx(0.9)
-    assert volume_radius("malar", 1) == pytest.approx(1.5)
-    assert volume_radius("boca", 1) == pytest.approx(1.5 * 0.8)
+    # Fora da boca: 1,6 + 0,9 * sqrt(ml), largo o bastante para ler como plenitude.
+    assert volume_radius("malar", 0) == pytest.approx(1.6)
+    assert volume_radius("malar", 1) == pytest.approx(2.5)
+    assert volume_radius("mento", 4) == pytest.approx(3.4)
+    assert volume_radius("zigomatico", 0.25) == pytest.approx(2.05)
+    # Boca: mais contida, 0,8 * (0,9 + 0,6 * sqrt(ml)).
+    assert volume_radius("boca", 0) == pytest.approx(0.72)
+    assert volume_radius("boca", 1) == pytest.approx(1.2)
+    assert volume_radius("boca", 4) == pytest.approx(1.68)
     assert volume_radius("malar", 0.5) > volume_radius("malar", 0.1)
+    assert volume_radius("malar", -1) == pytest.approx(1.6)
 
 
 def test_toxina():
