@@ -35,7 +35,7 @@ Com o Claude: abra o Blender (addon ligado), rode `claude` nesta pasta, aprove o
 ## Estrutura
 
 ```text
-.mcp.json                      servidor MCP "blender" do projeto (uvx mcp-for-blender, telemetria desligada)
+.mcp.json                      servidor MCP "blender" do projeto (uvx mcp-for-blender==2.7.0, telemetria desligada)
 .claude/commands/montar-cena.md  comando /montar-cena [plano]
 COMO_USAR.md                   passo a passo com o Claude e o Blender
 Makefile
@@ -57,8 +57,8 @@ out/                           saídas geradas (fora do git)
 
 ## Ponte com o Claude
 
-- Servidor: `uvx mcp-for-blender`, configurado só no `.mcp.json` desta pasta, com `DISABLE_TELEMETRY=true`. Nada é alterado na configuração global do Claude Code.
-- Addon do Blender: módulo `blender_mcp`, instalado em `~/Library/Application Support/Blender/5.3/scripts/addons/blender_mcp.py` por `uvx mcp-for-blender install-addon`. Precisa estar ligado nas preferências (ver `COMO_USAR.md`). O servidor do addon escuta em `localhost:9876`.
+- Servidor: `uvx mcp-for-blender==2.7.0`, configurado só no `.mcp.json` desta pasta, com `DISABLE_TELEMETRY=true`. Nada é alterado na configuração global do Claude Code.
+- Addon do Blender: módulo `blender_mcp`, instalado em `~/Library/Application Support/Blender/5.3/scripts/addons/blender_mcp.py` por `uvx mcp-for-blender==2.7.0 install-addon`. Precisa estar ligado nas preferências (ver `COMO_USAR.md`). O servidor do addon escuta em `localhost:9876`.
 - `scripts/bridge_smoke.py` fala direto com esse socket (um JSON por envio, resposta lida até formar JSON válido) e monta o plano pelo mesmo trecho que o `/montar-cena` manda pelo `execute_blender_code`.
 
 ## Licenças
