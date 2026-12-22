@@ -3,7 +3,16 @@ import math
 
 import pytest
 
-from hof3d.reference import Pairs, _no_circulo, delaunay, load_pairs, model_template, to_canonical
+from hof3d.reference import (
+    Pairs,
+    _baricentricas,
+    _fecho_convexo,
+    _no_circulo,
+    delaunay,
+    load_pairs,
+    model_template,
+    to_canonical,
+)
 
 
 @pytest.fixture(scope="module")
@@ -103,14 +112,61 @@ def test_fora_da_area_finito(pares, triangulos, ponto):
     assert math.isfinite(x) and math.isfinite(y)
 
 
-def test_fora_da_area_fica_perto_da_cabeca(pares, triangulos):
-    # Testa e pescoço: a extrapolação tem de ficar perto do template, não disparar.
-    xs = [p[0] for p in pares.dst]
-    ys = [p[1] for p in pares.dst]
-    for ponto in [(0.5, 0.05), (0.5, 0.98)]:
-        x, y = to_canonical(*ponto, pares, triangulos)
-        assert min(xs) - 0.5 < x < max(xs) + 0.5
-        assert min(ys) - 0.7 < y < max(ys) + 0.7
+def _dentro_da_triangulacao(x, y, pares, triangulos):
+    for t in triangulos:
+        bary = _baricentricas(x, y, *(pares.src[i] for i in t))
+        if bary is not None and min(bary) >= -1e-9:
+            return True
+    return False
+
+
+def test_fora_da_area_x_no_centro(pares, triangulos):
+    # Acima da testa o x continua na linha média do template (média de frontal_central e procero).
+    linhas = model_template()
+    centrais = [pares.dst[i][0] for i, l in enumerate(linhas) if l["point_key"] in ("frontal_central", "procero")]
+    assert len(centrais) == 2
+    meio = sum(centrais) / 2
+    assert abs(meio - 0.5) < 0.01
+    x, _ = to_canonical(0.5, 0.05, pares, triangulos)
+    assert abs(x - 0.5) < 0.1
+    assert abs(x - meio) < 0.1
+
+
+def test_fora_da_area_monotono(pares, triangulos):
+    # Os três pontos estão acima da fileira da testa (fora do fecho); subir na foto sobe no template.
+    pontos = [(0.5, 0.10), (0.5, 0.20), (0.5, 0.30)]
+    assert not any(_dentro_da_triangulacao(x, y, pares, triangulos) for x, y in pontos)
+    ys = [to_canonical(x, y, pares, triangulos)[1] for x, y in pontos]
+    assert ys[0] < ys[1] < ys[2]
+    # Descendo além do queixo (pescoço), o y também cresce de forma monótona.
+    pescoco = [(0.5, 0.95), (0.5, 0.98), (0.5, 1.2)]
+    assert not any(_dentro_da_triangulacao(x, y, pares, triangulos) for x, y in pescoco)
+    ys = [to_canonical(x, y, pares, triangulos)[1] for x, y in pescoco]
+    assert ys[0] < ys[1] < ys[2]
+
+
+def test_fora_da_area_continuo(pares, triangulos):
+    # Um ponto logo dentro e outro logo fora do fecho, a 1e-4 um do outro, caem a menos de 0,01.
+    fecho = _fecho_convexo(pares.src)
+    assert len(fecho) >= 3
+    folga = 5e-5
+    verificados = 0
+    for k in range(len(fecho)):
+        a, b = fecho[k], fecho[(k + 1) % len(fecho)]
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        norma = math.hypot(dx, dy)
+        nx, ny = dy / norma, -dx / norma  # normal para fora (fecho em sentido anti-horário)
+        for t in (0.1, 0.25, 0.5, 0.75, 0.9):
+            mx, my = a[0] + dx * t, a[1] + dy * t
+            dentro = (mx - nx * folga, my - ny * folga)
+            fora = (mx + nx * folga, my + ny * folga)
+            assert _dentro_da_triangulacao(*dentro, pares, triangulos)
+            assert not _dentro_da_triangulacao(*fora, pares, triangulos)
+            xd, yd = to_canonical(*dentro, pares, triangulos)
+            xf, yf = to_canonical(*fora, pares, triangulos)
+            assert math.hypot(xd - xf, yd - yf) < 0.01, (a, b, t)
+            verificados += 1
+    assert verificados == 5 * len(fecho)
 
 
 def test_linha_media_fica_no_meio_na_area_util(pares, triangulos):
