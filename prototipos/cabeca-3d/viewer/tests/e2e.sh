@@ -152,12 +152,16 @@ checar "passar o mouse num item destaca o marcador" \
 
 if [ "$PLANO" = "fixtures/demo" ]; then
   echo "== checagens da fixture"
-  checar "fixture: 7 itens na lista de pontos (1 sem quantidade)" \
-    "const n = document.querySelectorAll('[data-testid=lista-pontos] li[data-point-id]').length; const z = document.querySelectorAll('[data-testid=pontos-sem-quantidade] li[data-point-id]').length; return (n === 7 && z === 1) || 'itens: ' + n + ', zerados: ' + z;"
+  checar "fixture: 8 itens na lista de pontos (1 sem quantidade)" \
+    "const n = document.querySelectorAll('[data-testid=lista-pontos] li[data-point-id]').length; const z = document.querySelectorAll('[data-testid=pontos-sem-quantidade] li[data-point-id]').length; return (n === 8 && z === 1) || 'itens: ' + n + ', zerados: ' + z;"
+  checar "fixture: ponto livre na lista como 'Ponto livre · Glabela'" \
+    "const li = document.querySelector('[data-testid=lista-pontos] li[data-point-id=\"glabela.C..7\"]'); const t = li ? li.querySelector('strong').textContent.trim() : ''; return t === 'Ponto livre · Glabela' || 'lista: ' + JSON.stringify(t);"
+  checar "fixture: title do marcador do ponto livre começa com 'Ponto livre · Glabela · '" \
+    "const ms = [...document.querySelectorAll('[data-testid=marcador][data-point-id=\"glabela.C..7\"]')]; return (ms.length > 0 && ms.every(e => e.title.startsWith('Ponto livre · Glabela · '))) || 'titles: ' + ms.map(e => e.title).join(' | ');"
   checar "fixture: mento (amount 0) sem marcador por padrão" \
     "const n = document.querySelectorAll('[data-testid=marcador][data-point-id=\"mento.C.pogonio.0\"]').length; return n === 0 || 'marcadores do mento: ' + n;"
   checar "fixture: sulco E escondido não tem marcador em perfil_d" \
-    "const box = document.querySelector('[data-testid=comparar-perfil_d]'); const n = box.querySelectorAll('[data-testid=marcador][data-point-id=\"sulco.E.nasogeniano.0\"]').length; const outros = box.querySelectorAll('[data-testid=marcador]').length; return (n === 0 && outros === 10) || 'sulco E: ' + n + ', total: ' + outros;"
+    "const box = document.querySelector('[data-testid=comparar-perfil_d]'); const n = box.querySelectorAll('[data-testid=marcador][data-point-id=\"sulco.E.nasogeniano.0\"]').length; const outros = box.querySelectorAll('[data-testid=marcador]').length; return (n === 0 && outros === 12) || 'sulco E: ' + n + ', total: ' + outros;"
   checar "fixture: title com vírgula decimal" \
     "const el = document.querySelector('[data-testid=marcador][data-point-id=\"labios.C.labio_superior.0\"]'); return (el && el.title === 'Lábio superior · Ácido hialurônico 0,5 ml' && el.getAttribute('aria-label') === el.title) || 'title: ' + (el && el.title);"
   checar "fixture: 1 aviso" \

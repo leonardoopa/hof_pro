@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from hof3d import effects, head
+from hof3d import effects, head, plan
 from hof3d.expressions import EXPRESSIONS
 
 NOMES_EXPRESSOES = ("franzir", "surpresa", "sorriso")
@@ -62,7 +62,7 @@ def _normais_suaves(malha, normais, passadas=SUAVIZACAO_NORMAIS):
 
 
 def _posicao(points3d, p):
-    info = points3d.get((p.region, p.side, p.point_key))
+    info = points3d.get(plan.key3d(p))
     return None if info is None else np.asarray(info["position"], dtype=np.float64)
 
 
@@ -123,7 +123,8 @@ def _gravar(obj, nome, coords):
 def apply_plan(obj, points, points3d, catalog) -> dict:
     """Cria (ou recria) as shape keys do plano na cabeça. Devolve um resumo.
 
-    `points` são os `PlanPoint` casados; `points3d` vem de `geometry.load_points3d()`.
+    `points` são os `PlanPoint` casados; `points3d` vem de `geometry.load_points3d()` (mais os
+    pontos livres de `scene.locate_free_points`), por `plan.key3d`.
     Ponto sem `unit` (tratamento desconhecido) ou com `amount` 0 não tem efeito.
     """
     malha = obj.data
