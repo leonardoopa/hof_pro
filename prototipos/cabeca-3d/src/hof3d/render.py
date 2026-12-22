@@ -154,7 +154,10 @@ def render_all(out_dir, plan_path, still_samples: int = 8, video: bool = True) -
     pasta = Path(out_dir)
     pasta.mkdir(parents=True, exist_ok=True)
     cena = bpy.context.scene
-    if head.NOME_OBJETO not in bpy.data.objects or cena.get("hof_plano") != str(Path(plan_path).resolve()):
+    # Remonta se a cena é de outro plano ou se o arquivo do plano mudou desde a montagem.
+    if (head.NOME_OBJETO not in bpy.data.objects
+            or cena.get("hof_plano") != str(Path(plan_path).resolve())
+            or cena.get("hof_plano_sha256") != scene.plan_digest(plan_path)):
         scene.build_scene(plan_path)
     plano, pontos, avisos, cat = scene.load_points(plan_path)
     obj = _cabeca()

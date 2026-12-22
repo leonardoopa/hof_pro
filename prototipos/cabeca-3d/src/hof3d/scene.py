@@ -6,6 +6,7 @@ que ficarem sem uso; nada do usuário é tocado.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 from pathlib import Path
@@ -321,6 +322,11 @@ def load_points(plan_path):
     return plano, pontos, avisos, cat
 
 
+def plan_digest(plan_path) -> str:
+    """sha256 dos bytes do arquivo do plano: muda quando o plano é editado no mesmo caminho."""
+    return hashlib.sha256(Path(plan_path).read_bytes()).hexdigest()
+
+
 def build_scene(plan_path, reset: bool = True) -> dict:
     """Monta a cena do plano: cabeça, shape keys, marcadores, câmeras e luz."""
     if reset:
@@ -335,4 +341,5 @@ def build_scene(plan_path, reset: bool = True) -> dict:
     set_phase(obj, "antes")
     show_markers(True)
     bpy.context.scene["hof_plano"] = str(Path(plan_path).resolve())
+    bpy.context.scene["hof_plano_sha256"] = plan_digest(plan_path)
     return {"points": len(pontos), "warnings": avisos, "summary": resumo}
