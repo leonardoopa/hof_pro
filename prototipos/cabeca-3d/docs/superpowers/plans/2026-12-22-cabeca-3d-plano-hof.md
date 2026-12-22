@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - Repositório: `~/Desktop/dev/hof_pro_3d`, git local, branch `main`, sem remoto. Nunca alterar `~/Desktop/dev/hof_pro` nem o worktree do HOF PRO.
-- Origem dos arquivos copiados do HOF PRO: repositório HOF PRO, commit `f621b45`.
+- Origem dos arquivos copiados do HOF PRO: worktree `hof_pro`, commit `f621b45`.
 - Instalações: `brew install --cask blender` (5.3.1), `brew install uv`, `npm install -g agent-browser`. Nunca `curl | sh`.
 - Addon: `uvx mcp-for-blender install-addon`. Servidor MCP sempre com `DISABLE_TELEMETRY=true`. Configuração MCP só no `.mcp.json` do projeto; nada global.
 - Mesh `canonical_face_model.obj` (Apache-2.0) vai copiado em `vendor/mediapipe/` com a licença e a origem.
