@@ -1,6 +1,6 @@
 ---
 description: Monta a cabeça 3D cinza de um plano do HOF PRO no Blender aberto
-argument-hint: [arquivo do plano, ex.: plans/reference-demo.json]
+argument-hint: "[arquivo do plano, ex.: plans/reference-demo.json]"
 allowed-tools: mcp__blender__get_scene_info, mcp__blender__execute_blender_code, mcp__blender__look
 ---
 
@@ -17,7 +17,7 @@ Use só as ferramentas do servidor MCP `blender`. A raiz do projeto é a pasta a
    _src = "<RAIZ>/src"
    if _src not in sys.path:
        sys.path.insert(0, _src)
-   for _nome in [n for n in sys.modules if n.startswith("hof3d.")]:
+   for _nome in [n for n in sys.modules if n == "hof3d" or n.startswith("hof3d.")]:
        del sys.modules[_nome]
    import hof3d
    importlib.reload(hof3d)
@@ -36,7 +36,7 @@ Use só as ferramentas do servidor MCP `blender`. A raiz do projeto é a pasta a
    print(hof3d.render_all("<RAIZ>/out/<nome>", "<PLANO>"))
    ```
 
-   `<nome>` é o nome do arquivo do plano sem `.json` (para `plans/reference-demo.json`, `reference-demo`). Isso grava as imagens, os vídeos, `cena.blend` e `manifest.json` em `out/<nome>/` e trava o Blender por cerca de um minuto; avise antes. Depois diga a URL da página: `http://127.0.0.1:8765/viewer/?plano=<nome>` (suba com `make viewer`; se a porta 8765 estiver ocupada, use `make viewer PORTA=8766` e troque a porta na URL). Para imagens mais rápidas, `render_all(..., video=False)` pula os vídeos.
+   `<nome>` é o nome do arquivo do plano sem `.json` (para `plans/reference-demo.json`, `reference-demo`). Isso grava as imagens, os vídeos, `cena.blend` e `manifest.json` em `out/<nome>/` e trava o Blender por alguns segundos; avise antes. Depois diga a URL da página: `http://127.0.0.1:8765/viewer/?plano=<nome>` (suba com `make viewer`; se a porta 8765 estiver ocupada, use `make viewer PORTA=8766` e troque a porta na URL). Para imagens mais rápidas, `render_all(..., video=False)` pula os vídeos.
 
 Pedidos como "aumente o volume do lábio e renderize de novo" ou "mostre o perfil": edite o arquivo do plano (a quantidade do ponto, por exemplo), rode o passo 2 de novo e depois o passo 4. Para ver outro ângulo sem renderizar tudo, use `look` com `mode: "camera"` depois de ativar a câmera `Cam_perfil_d`, `Cam_34d` ou `Cam_frente`.
 

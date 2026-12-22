@@ -33,8 +33,10 @@ import importlib, json, sys
 _src = __SRC__
 if _src not in sys.path:
     sys.path.insert(0, _src)
-for _nome in [n for n in sys.modules if n.startswith("hof3d.")]:
-    del sys.modules[_nome]  # o reload só recarrega o pacote; sem isso, mudanças em scene.py etc. não pegam
+# Tira o pacote e os submódulos do cache: o __init__ importa os submódulos sob demanda e o objeto
+# antigo do pacote guardaria o `scene` velho; sem isso, mudanças em scene.py etc. não pegam.
+for _nome in [n for n in sys.modules if n == "hof3d" or n.startswith("hof3d.")]:
+    del sys.modules[_nome]
 import hof3d
 importlib.reload(hof3d)
 _resultado = hof3d.build_scene(__PLANO__)

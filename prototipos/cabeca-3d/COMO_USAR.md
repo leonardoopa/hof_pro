@@ -59,7 +59,7 @@ Pedidos de exemplo depois de montar:
 - "mostre o perfil"
 - "renderize tudo"
 
-Renderizar tudo grava `out/<nome>/` (12 imagens 768x1024, 2 vídeos 720x960, `cena.blend` e `manifest.json`) e trava o Blender por cerca de um minuto.
+Renderizar tudo grava `out/<nome>/` (12 imagens 768x1024, 2 vídeos 720x960, `cena.blend` e `manifest.json`) e trava o Blender por alguns segundos.
 
 ## 5. Rodar sem janela
 
