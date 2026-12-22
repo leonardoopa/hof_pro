@@ -112,9 +112,35 @@ def test_toxina_reduz_franzir():
     perto = _perto(obj, p3d[("glabela", "C", "procero")]["position"], 0.5)
     antes = _modulo(obj, "franzir")[perto]
     depois = _modulo(obj, "franzir_depois")[perto]
-    assert antes.max() > 0.05, "franzir não mexe no prócero"
-    assert depois.sum() <= 0.7 * antes.sum(), depois.sum() / antes.sum()
+    assert antes.max() > 0.3, "franzir mexe pouco no prócero: %.3f" % antes.max()
+    assert depois.sum() <= 0.5 * antes.sum(), depois.sum() / antes.sum()
     assert np.all(depois <= antes + 1e-9)
+
+
+def test_toxina_reduz_surpresa():
+    obj, _, p3d = _montar(plan.load_plan(DEMO))
+    perto = _perto(obj, p3d[("testa", "C", "frontal_central")]["position"], 0.5)
+    antes = _modulo(obj, "surpresa")[perto]
+    depois = _modulo(obj, "surpresa_depois")[perto]
+    assert antes.max() > 0.3, "surpresa mexe pouco na testa: %.3f" % antes.max()
+    assert depois.sum() <= 0.6 * antes.sum(), depois.sum() / antes.sum()
+    assert np.all(depois <= antes + 1e-9)
+
+
+def test_expressoes_sem_inverter_triangulos():
+    """Expressões no pico (antes e depois) não viram triângulo nenhum de costas."""
+    obj, _, _ = _montar(plan.load_plan(DEMO))
+    malha = obj.data
+    malha.calc_loop_triangles()
+    tris = np.empty(len(malha.loop_triangles) * 3, dtype=np.int32)
+    malha.loop_triangles.foreach_get("vertices", tris)
+    tris = tris.reshape(-1, 3)
+    base = _basis(obj)
+    n_base = _normais_triangulos(base, tris)
+    for chave in CHAVES[2:]:
+        n = _normais_triangulos(base + shapes.vertex_displacement(obj, chave), tris)
+        dots = np.sum(n_base * n, axis=1)
+        assert dots.min() > 0.0, "%s: %d triângulos invertidos" % (chave, int((dots <= 0).sum()))
 
 
 def test_sem_toxina_igual():

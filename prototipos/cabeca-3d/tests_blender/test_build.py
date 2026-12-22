@@ -93,6 +93,43 @@ def test_amount_zero_tem_marcador():
     assert est["marcadores"] == len(est["manifest"]["points"]) == 75
 
 
+def _cinza(pasta, arquivo):
+    """Imagem em níveis de cinza (0 a 255), linha 0 no topo."""
+    import numpy as np
+
+    img = bpy.data.images.load(os.path.join(pasta, arquivo))
+    try:
+        w, h = img.size
+        px = np.empty(w * h * 4, dtype=np.float32)
+        img.pixels.foreach_get(px)
+    finally:
+        bpy.data.images.remove(img)
+    return px.reshape(h, w, 4)[::-1, :, :3].mean(axis=2) * 255.0
+
+
+def _diferenca_na_caixa(est, a, b, regioes, margem):
+    """Média de |a - b| (níveis de cinza) na caixa dos pontos das regiões em antes_frente.png."""
+    import numpy as np
+
+    telas = [p["screen"]["antes_frente.png"] for p in est["manifest"]["points"] if p["region"] in regioes]
+    x0, x1 = min(t["x"] for t in telas) - margem, max(t["x"] for t in telas) + margem
+    y0, y1 = min(t["y"] for t in telas) - margem, max(t["y"] for t in telas) + margem
+    ia, ib = _cinza(est["pasta"], a), _cinza(est["pasta"], b)
+    h, w = ia.shape
+    caixa = (slice(int(y0 * h), int(y1 * h)), slice(int(x0 * w), int(x1 * w)))
+    return float(np.abs(ia[caixa] - ib[caixa]).mean())
+
+
+def test_toxina_visivel_nas_expressoes():
+    """A toxina muda a imagem da expressão: >= 3 níveis de cinza em média na caixa tratada."""
+    est = _estado()
+    franzir = _diferenca_na_caixa(est, "antes_franzir.png", "depois_franzir.png", {"glabela"}, 0.02)
+    surpresa = _diferenca_na_caixa(est, "antes_surpresa.png", "depois_surpresa.png", {"testa"}, 0.03)
+    print("diferença antes/depois: franzir %.2f, surpresa %.2f" % (franzir, surpresa))
+    assert franzir >= 3.0, franzir
+    assert surpresa >= 3.0, surpresa
+
+
 def test_plano_inexistente():
     pasta = tempfile.mkdtemp(prefix="hof3d_sem_plano_")
     r = subprocess.run(
