@@ -26,9 +26,18 @@ def falloff(d: float, r: float) -> float:
 
 
 def volume_radius(region: str, ml: float) -> float:
-    """Raio de influência do preenchimento, em cm. A boca é mais contida (x 0,8)."""
-    raio = 0.9 + 0.6 * sqrt(max(ml, 0.0))
-    return raio * (0.8 if region == "boca" else 1.0)
+    """Raio de influência do preenchimento, em cm.
+
+    Boca: 0,8 * (0,9 + 0,6 * sqrt(ml)), contida para não invadir o rosto.
+    Demais regiões: 1,6 + 0,9 * sqrt(ml). Com o raio da boca, 0,3 ml no malar virava um
+    "caroço" estreito (1,2 cm de raio para 0,3 cm de altura); com este o malar, o
+    zigomático e o mento leem como plenitude. No demo, o malar (2,1 cm) não chega ao
+    sulco nasolabial (3,1 cm) e o mento (2,2 cm) não chega ao lábio inferior (2,9 cm).
+    """
+    raiz = sqrt(max(ml, 0.0))
+    if region == "boca":
+        return 0.8 * (0.9 + 0.6 * raiz)
+    return 1.6 + 0.9 * raiz
 
 
 def volume_amplitude(region: str, treatment: str, ml: float, gain: float) -> float:
