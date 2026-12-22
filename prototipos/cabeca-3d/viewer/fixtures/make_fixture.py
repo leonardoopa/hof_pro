@@ -71,7 +71,7 @@ FORMAS = {
 
 
 def pontos() -> list[dict]:
-    """6 pontos; o sulco E fica atrás da cabeça no perfil direito."""
+    """7 pontos; o sulco E fica atrás da cabeça no perfil direito; o mento tem quantidade 0."""
 
     def ponto(pid, region, region_label, side, key, label, trat, trat_label, amount, unit, color, telas):
         return {
@@ -113,6 +113,8 @@ def pontos() -> list[dict]:
               telas((0.59, 0.58), (0.56, 0.58), (0.36, 0.58), visivel_perfil=False)),
         ponto("labios.C.labio_superior.0", "labios", "Lábios", "C", "labio_superior", "Lábio superior",
               "acido_hialuronico", "Ácido hialurônico", 0.5, "ml", ah, telas((0.5, 0.65), (0.43, 0.65), (0.22, 0.65))),
+        ponto("mento.C.pogonio.0", "mento", "Mento", "C", "pogonio", "Pogônio",
+              "acido_hialuronico", "Ácido hialurônico", 0.0, "ml", ah, telas((0.5, 0.76), (0.44, 0.76), (0.27, 0.76))),
     ]
 
 
