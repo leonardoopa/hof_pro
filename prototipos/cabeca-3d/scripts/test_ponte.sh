@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Testa a ponte Claude/socket -> Blender: abre o Blender com janela (o servidor do addon MCP
-# for Blender sobe sozinho), espera a porta 9876 e roda scripts/bridge_smoke.py.
+# for Blender sobe sozinho), espera a porta 9876 e roda scripts/bridge_smoke.py, que monta o
+# plano e chama render_all em out/ponte-check (12 PNG, 2 MP4 e o manifest).
 # Fecha só o Blender que ele mesmo abriu (pelo PID). Uso: make test-ponte
 #
 # O Blender sobe SEM --factory-startup de propósito: o factory-startup desliga o addon.
@@ -78,7 +79,7 @@ if [ "$pronto" -ne 1 ]; then
 fi
 
 cd "$RAIZ" || falha "não consegui entrar em $RAIZ."
-python3 scripts/bridge_smoke.py --port "$PORTA" --plan plans/reference-demo.json
+python3 scripts/bridge_smoke.py --port "$PORTA" --plan plans/reference-demo.json --render out/ponte-check
 status=$?
 
 fechar_blender
