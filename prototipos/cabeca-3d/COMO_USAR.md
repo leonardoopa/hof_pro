@@ -5,6 +5,8 @@ Passo a passo para montar a cabeça 3D cinza de um plano do HOF PRO, com o Claud
 > Ilustração gerada a partir do plano. Não é previsão de resultado.
 >
 > Nunca use foto de paciente aqui. O projeto só trabalha com planos fictícios (`plans/reference-demo.json`, `plans/livre-demo.json`) e fixtures de teste.
+>
+> Plano real do HOF PRO entra só em `plans/local/`, que o `.gitignore` ignora (o JSON traz `patient_id` e texto livre). Antes de salvar, apague `notes` e `title` do arquivo. Nunca use plano feito sobre foto de paciente: não funciona (`ponto_livre_em_foto`) e não deve ser guardado aqui.
 
 ## 1. Instalar (uma vez)
 
@@ -74,9 +76,11 @@ make build PLANO_BUILD=livre-demo   # plans/livre-demo.json -> out/livre-demo
 
 No HOF PRO, a profissional faz o plano no **Rosto simétrico** (o rosto de referência, sem foto de paciente), escolhe o tratamento e clica na foto onde quiser. Esses pontos chegam sem nome (`point_key` vazio) e aqui viram **pontos livres**: a posição na cabeça sai da coordenada `x`, `y` do clique, casada com os 75 pontos sugeridos do rosto de referência. Na página eles aparecem como `Ponto livre · <região>`. Pontos sugeridos (com nome) e livres podem estar no mesmo plano.
 
-1. Abra o plano no HOF PRO e salve o JSON dele (a resposta de `GET /plans/{id}` da API, formato `PlanOut`) em `plans/<nome>.json`. Confira que `photo_id` é `null`.
-2. Rode `make build PLANO_BUILD=<nome>`.
-3. Rode `make viewer` e abra `http://127.0.0.1:8765/viewer/?plano=<nome>`.
+1. No HOF PRO, abra o plano do paciente feito no **Rosto simétrico** (confira que não é um plano sobre foto).
+2. Abra o DevTools do navegador (`Cmd+Option+I`) e vá na aba **Network**. Recarregue a página do plano (ou abra o plano de novo), clique na requisição `plans/<id>`, aba **Response**, e copie o conteúdo (é o JSON `PlanOut`). A API exige token Bearer e não há botão de exportar, por isso é por aqui.
+3. Salve em `plans/local/<nome>.json` (crie a pasta se faltar; ela é ignorada pelo git). Confira que `photo_id` é `null` e apague `notes` e `title` antes de salvar.
+4. Rode `make build PLANO_BUILD=local/<nome>`. Isso monta `plans/local/<nome>.json` em `out/local/<nome>/`.
+5. Rode `make viewer` e abra `http://127.0.0.1:8765/viewer/?plano=../out/local/<nome>`. Nome com `/` no `?plano=` é relativo à pasta `viewer/`, então o `../out/` é obrigatório (`?plano=local/<nome>` não acha o resultado).
 
 Limitação: ponto livre só funciona no rosto de referência. Num plano feito sobre **foto de paciente** (`photo_id` preenchido), cada ponto livre é ignorado com o aviso "Ponto livre em foto de paciente: só o rosto de referência é suportado." (os pontos com nome continuam). Ponto livre com coordenada inválida também é ignorado, com aviso.
 

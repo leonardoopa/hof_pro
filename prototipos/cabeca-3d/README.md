@@ -4,7 +4,7 @@ Protótipo local que transforma um plano facial do HOF PRO em uma cabeça 3D cin
 
 > Ilustração gerada a partir do plano. Não é previsão de resultado.
 
-Sem foto e sem dado de paciente: o projeto só usa planos fictícios (`plans/reference-demo.json`, `plans/livre-demo.json`) e fixtures de teste. Passo a passo de uso em [`COMO_USAR.md`](COMO_USAR.md).
+Sem foto e sem dado de paciente: o projeto só usa planos fictícios (`plans/reference-demo.json`, `plans/livre-demo.json`) e fixtures de teste (plano real só em `plans/local/`, ignorado pelo git). Passo a passo de uso em [`COMO_USAR.md`](COMO_USAR.md).
 
 ## Início rápido
 
@@ -15,7 +15,7 @@ make viewer     # http://127.0.0.1:8765/viewer/?plano=reference-demo
 make build PLANO_BUILD=livre-demo   # plano com pontos livres -> out/livre-demo (?plano=livre-demo)
 ```
 
-Pontos livres: no HOF PRO a profissional pode clicar em qualquer lugar do **Rosto simétrico** (rosto de referência) sem escolher um ponto sugerido; o ponto chega com `point_key` vazio. Aqui ele é posicionado na cabeça pela coordenada do clique (triangulação dos 75 pontos sugeridos, `src/hof3d/reference.py`) e aparece na página como `Ponto livre · <região>`. Para usar um plano seu, salve o JSON de `GET /plans/{id}` em `plans/<nome>.json` e rode `make build PLANO_BUILD=<nome>` (detalhes em [`COMO_USAR.md`](COMO_USAR.md)). Em plano com foto de paciente (`photo_id` preenchido), o ponto livre é ignorado com o aviso `ponto_livre_em_foto`.
+Pontos livres: no HOF PRO a profissional pode clicar em qualquer lugar do **Rosto simétrico** (rosto de referência) sem escolher um ponto sugerido; o ponto chega com `point_key` vazio. Aqui ele é posicionado na cabeça pela coordenada do clique (triangulação dos 75 pontos sugeridos, `src/hof3d/reference.py`) e aparece na página como `Ponto livre · <região>`. Para usar um plano real, copie a resposta de `plans/<id>` pelo DevTools do HOF PRO para `plans/local/<nome>.json` (pasta ignorada pelo git; apague `notes` e `title`), rode `make build PLANO_BUILD=local/<nome>` e abra `?plano=../out/local/<nome>` (passo a passo em [`COMO_USAR.md`](COMO_USAR.md)). Em plano com foto de paciente (`photo_id` preenchido), o ponto livre é ignorado com o aviso `ponto_livre_em_foto`.
 
 Com o Claude: abra o Blender (addon ligado), rode `claude` nesta pasta, aprove o servidor `blender` do `.mcp.json` e use `/montar-cena plans/reference-demo.json`.
 
