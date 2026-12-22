@@ -4,7 +4,8 @@
 
 const NOMES_VISTA = { frente: 'Frente', '34d': 'Três quartos direito', perfil_d: 'Perfil direito' };
 const NOMES_EXPRESSAO = { franzir: 'Franzir', surpresa: 'Surpresa', sorriso: 'Sorriso' };
-const NOMES_LADO = { D: 'Lado direito', E: 'Lado esquerdo', C: 'Centro' };
+// "C" é ponto sem lado (não bilateral): não mostra texto de lado.
+const NOMES_LADO = { D: 'Lado direito', E: 'Lado esquerdo' };
 const FASES = [
   ['antes', 'Antes'],
   ['depois', 'Depois'],
@@ -51,6 +52,10 @@ function icone(nome) {
   return svg;
 }
 
+function temQuantidade(p) {
+  return Number(p.amount) > 0;
+}
+
 function textoDoPonto(p) {
   return `${p.label} · ${p.treatment_label} ${numero.format(p.amount)} ${p.unit}`;
 }
@@ -70,7 +75,8 @@ function iniciar() {
       app.replaceChildren(...montarPagina(m, pasta));
       document.title = `${m.plan?.title || plano} · HOF PRO 3D`;
     })
-    .catch(() => {
+    .catch((e) => {
+      console.error(e);
       app.replaceChildren(montarErro(plano));
       document.title = 'Plano não encontrado · HOF PRO 3D';
     });
@@ -94,7 +100,13 @@ function montarPagina(m, pasta) {
   const versao = m.generated_at ? `?v=${encodeURIComponent(m.generated_at)}` : '';
   const arquivo = (nome) => pasta + nome + versao;
   const pontos = m.points;
-  const ordem = new Map(pontos.map((p, i) => [p.id, i + 1]));
+  const tratados = pontos.filter(temQuantidade);
+  const semQuantidade = pontos.filter((p) => !temQuantidade(p));
+  // Só os pontos com quantidade ganham número (o mesmo no marcador e na lista).
+  const ordem = new Map(tratados.map((p, i) => [p.id, i + 1]));
+  // Estado dos marcadores, mudado pelas caixas de seleção acima das vistas.
+  const estado = { zeros: false, ocultar: false };
+  const desenhos = [];
   const imagem = (filtro) => m.images.find(filtro);
 
   // ---------- topo ----------
@@ -133,26 +145,34 @@ function montarPagina(m, pasta) {
     });
     caixa.append(el);
     if (comMarcadores) {
-      for (const p of pontos) {
-        const s = p.screen?.[img.file];
-        if (!s || s.visible !== true) continue;
-        const texto = textoDoPonto(p);
-        caixa.append(
-          h(
-            'span',
-            {
-              class: 'marcador',
-              'data-testid': 'marcador',
-              'data-point-id': p.id,
-              role: 'img',
-              'aria-label': texto,
-              title: texto,
-              style: { left: `${s.x * 100}%`, top: `${s.y * 100}%`, '--cor': p.color || 'var(--primary)' },
-            },
-            String(ordem.get(p.id)),
-          ),
-        );
-      }
+      const desenhar = () => {
+        for (const antigo of caixa.querySelectorAll('.marcador')) antigo.remove();
+        if (estado.ocultar) return;
+        for (const p of pontos) {
+          const s = p.screen?.[img.file];
+          if (!s || s.visible !== true) continue;
+          const zero = !temQuantidade(p);
+          if (zero && !estado.zeros) continue;
+          const texto = textoDoPonto(p);
+          caixa.append(
+            h(
+              'span',
+              {
+                class: zero ? 'marcador is-zero' : 'marcador',
+                'data-testid': 'marcador',
+                'data-point-id': p.id,
+                role: 'img',
+                'aria-label': texto,
+                title: texto,
+                style: { left: `${s.x * 100}%`, top: `${s.y * 100}%`, '--cor': p.color || 'var(--primary)' },
+              },
+              zero ? null : String(ordem.get(p.id)),
+            ),
+          );
+        }
+      };
+      desenhos.push(desenhar);
+      desenhar();
     }
     return caixa;
   }
@@ -179,7 +199,27 @@ function montarPagina(m, pasta) {
     par(`expressao-${e}`, NOMES_EXPRESSAO[e] || e, (fase) => imagem((i) => i.kind === 'expressao' && i.expression === e && i.phase === fase), false),
   );
 
-  const secaoVistas = h('section', { class: 'secao', 'aria-labelledby': 's-vistas' }, h('h2', { id: 's-vistas' }, 'Vistas'), h('div', { class: 'pilha' }, vistas));
+  const redesenhar = () => desenhos.forEach((d) => d());
+  const opcao = (testid, rotulo, chave, ajuda) => {
+    const caixa = h('input', { type: 'checkbox', 'data-testid': testid });
+    caixa.addEventListener('change', () => {
+      estado[chave] = caixa.checked;
+      redesenhar();
+    });
+    return h('label', { class: 'opcao', title: ajuda }, caixa, h('span', {}, rotulo));
+  };
+  const opcoes = h(
+    'div',
+    { class: 'opcoes', role: 'group', 'aria-label': 'Marcadores' },
+    semQuantidade.length ? opcao('mostrar-zeros', 'Mostrar pontos sem quantidade', 'zeros', 'Pontos do plano com quantidade 0, em cinza e sem número') : null,
+    opcao('ocultar-marcadores', 'Ocultar marcadores', 'ocultar', 'Compara o volume sem os marcadores por cima'),
+  );
+  const secaoVistas = h(
+    'section',
+    { class: 'secao', 'aria-labelledby': 's-vistas' },
+    h('div', { class: 'secao-topo' }, h('h2', { id: 's-vistas' }, 'Vistas'), opcoes),
+    h('div', { class: 'pilha' }, vistas),
+  );
   const secaoExpressoes = h(
     'section',
     { class: 'secao', 'aria-labelledby': 's-expressoes' },
@@ -188,38 +228,39 @@ function montarPagina(m, pasta) {
   );
 
   // ---------- vídeos ----------
-  const secaoVideos = montarVideos(m, arquivo, imagem);
+  const secaoVideos = montarVideos(m, arquivo);
 
   // ---------- lista de pontos ----------
-  const grupos = new Map();
-  for (const p of pontos) {
-    if (!grupos.has(p.region)) grupos.set(p.region, { titulo: p.region_label || p.region, itens: [] });
-    grupos.get(p.region).itens.push(p);
-  }
-  const lista = h(
-    'div',
-    { class: 'lista-pontos', 'data-testid': 'lista-pontos' },
-    [...grupos.values()].map((g) =>
+  const itemDaLista = (p) => {
+    const lado = NOMES_LADO[p.side];
+    const n = ordem.get(p.id);
+    return h(
+      'li',
+      { 'data-point-id': p.id, class: n ? null : 'is-zero', tabindex: 0, 'aria-label': [`${n ? n + '. ' : ''}${textoDoPonto(p)}`, lado && lado.toLowerCase()].filter(Boolean).join(', ') },
+      h('span', { class: 'num', style: { '--cor': p.color || 'var(--primary)' }, 'aria-hidden': 'true' }, n ? String(n) : null),
+      h('span', { class: 'nome' }, h('strong', {}, p.label), h('small', {}, [lado, p.treatment_label].filter(Boolean).join(' · '))),
+      h('span', { class: 'qtd' }, numero.format(p.amount), h('small', {}, ` ${p.unit}`)),
+    );
+  };
+  const porRegiao = (lista) => {
+    const grupos = new Map();
+    for (const p of lista) {
+      if (!grupos.has(p.region)) grupos.set(p.region, { titulo: p.region_label || p.region, itens: [] });
+      grupos.get(p.region).itens.push(p);
+    }
+    return [...grupos.values()].map((g) => h('div', { class: 'grupo' }, h('h3', {}, g.titulo), h('ul', {}, g.itens.map(itemDaLista))));
+  };
+  const lista = h('div', { class: 'lista-pontos', 'data-testid': 'lista-pontos' }, porRegiao(tratados));
+  if (semQuantidade.length) {
+    lista.append(
       h(
-        'div',
-        { class: 'grupo' },
-        h('h3', {}, g.titulo),
-        h(
-          'ul',
-          {},
-          g.itens.map((p) =>
-            h(
-              'li',
-              { 'data-point-id': p.id, tabindex: 0, 'aria-label': `${ordem.get(p.id)}. ${textoDoPonto(p)}, ${(NOMES_LADO[p.side] || p.side || '').toLowerCase()}` },
-              h('span', { class: 'num', style: { '--cor': p.color || 'var(--primary)' }, 'aria-hidden': 'true' }, String(ordem.get(p.id))),
-              h('span', { class: 'nome' }, h('strong', {}, p.label), h('small', {}, [NOMES_LADO[p.side] || p.side, p.treatment_label].filter(Boolean).join(' · '))),
-              h('span', { class: 'qtd' }, numero.format(p.amount), h('small', {}, ` ${p.unit}`)),
-            ),
-          ),
-        ),
+        'details',
+        { class: 'sem-quantidade', 'data-testid': 'pontos-sem-quantidade' },
+        h('summary', {}, `Pontos sem quantidade (${semQuantidade.length})`),
+        porRegiao(semQuantidade),
       ),
-    ),
-  );
+    );
+  }
   if (pontos.length === 0) lista.append(h('p', { class: 'vazio-lista' }, 'O plano não tem pontos.'));
 
   const painel = [h('h2', {}, 'Pontos do plano'), lista];
@@ -270,7 +311,7 @@ function ligarDestaque(raiz) {
   raiz.addEventListener('focusout', () => ativar(null));
 }
 
-function montarVideos(m, arquivo, imagem) {
+function montarVideos(m, arquivo) {
   const videos = Array.isArray(m.videos) ? m.videos : [];
   const els = {};
   const botao = h('button', { type: 'button', class: 'botao-tocar', 'data-testid': 'tocar', 'aria-pressed': 'false', disabled: true }, icone('tocar'), h('span', {}, 'Tocar os dois'));
@@ -287,8 +328,9 @@ function montarVideos(m, arquivo, imagem) {
     if (!info) {
       queueMicrotask(indisponivel);
     } else {
-      const poster = imagem((i) => i.kind === 'neutro' && i.view === 'frente' && i.phase === fase);
-      const v = h('video', { muted: true, playsinline: true, loop: true, preload: 'metadata', 'aria-label': `Vídeo ${rotulo.toLowerCase()}`, poster: poster ? arquivo(poster.file) : null });
+      // Sem poster: a imagem neutra tem marcadores e o vídeo não. Com preload "auto",
+      // o primeiro quadro do próprio vídeo aparece no lugar.
+      const v = h('video', { muted: true, playsinline: true, loop: true, preload: 'auto', 'aria-label': `Vídeo ${rotulo.toLowerCase()}` });
       v.muted = true;
       v.addEventListener('error', indisponivel);
       v.addEventListener('loadedmetadata', atualizar);

@@ -104,11 +104,39 @@ checar "cada comparação mostra antes e depois" \
 checar "lista de pontos com um item por ponto do manifest" \
   "$MANIFEST_JS const qs = $q; const n = qs('lista-pontos')[0].querySelectorAll('li[data-point-id]').length; return n === m.points.length || 'itens: ' + n + ' / pontos: ' + m.points.length;"
 
-checar "marcadores só onde visible === true, nas duas imagens de cada vista" \
-  "$MANIFEST_JS const qs = $q; const erros = []; for (const v of m.views) { const box = qs('comparar-' + v)[0]; for (const fase of ['antes','depois']) { const img = m.images.find(i => i.kind === 'neutro' && i.view === v && i.phase === fase); const esperado = m.points.filter(p => p.screen[img.file] && p.screen[img.file].visible === true).length; const visto = box.querySelectorAll('[data-fase=' + fase + '] [data-testid=marcador]').length; if (esperado !== visto) erros.push(v + '/' + fase + ': ' + visto + ' de ' + esperado); } } return erros.length === 0 || erros.join('; ');"
+# contar(zeros): confere, em cada vista e fase, os marcadores contra visible === true
+# (com zeros=false, só os pontos com quantidade > 0).
+CONTAR_JS="const contar = (zeros) => { const qs = $q; const erros = []; for (const v of m.views) { const box = qs('comparar-' + v)[0]; for (const fase of ['antes','depois']) { const img = m.images.find(i => i.kind === 'neutro' && i.view === v && i.phase === fase); const esperado = m.points.filter(p => p.screen[img.file] && p.screen[img.file].visible === true && (zeros || p.amount > 0)).length; const visto = box.querySelectorAll('[data-fase=' + fase + '] [data-testid=marcador]').length; if (esperado !== visto) erros.push(v + '/' + fase + ': ' + visto + ' de ' + esperado); } } return erros.length === 0 || erros.join('; '); };"
+
+checar "marcadores só onde visible === true e amount > 0, nas duas imagens de cada vista" \
+  "$MANIFEST_JS $CONTAR_JS return contar(false);"
 
 checar "title e aria-label dos marcadores no formato '<label> · <tratamento> <qtd> <unidade>'" \
   "$MANIFEST_JS const fmt = new Intl.NumberFormat('pt-BR', {maximumFractionDigits: 2}); const ruins = [...document.querySelectorAll('[data-testid=marcador]')].filter(el => { const p = m.points.find(p => p.id === el.dataset.pointId); const t = p.label + ' · ' + p.treatment_label + ' ' + fmt.format(p.amount) + ' ' + p.unit; return el.title !== t || el.getAttribute('aria-label') !== t; }); return ruins.length === 0 || 'ruins: ' + ruins.map(e => e.title).join(' | ');"
+
+checar "lista: pontos sem quantidade num <details> fechado, depois dos tratados" \
+  "$MANIFEST_JS const zeros = m.points.filter(p => !(p.amount > 0)).length; const d = document.querySelectorAll('[data-testid=pontos-sem-quantidade]'); if (zeros === 0) return d.length === 0 || 'details sem pontos zerados'; const ok = d.length === 1 && !d[0].open && d[0].querySelectorAll('li[data-point-id]').length === zeros && d[0].querySelector('summary').textContent.trim() === 'Pontos sem quantidade (' + zeros + ')' && document.querySelector('[data-testid=lista-pontos]').lastElementChild === d[0]; return ok || 'details: ' + (d[0] ? d[0].querySelector('summary').textContent + ' open=' + d[0].open : 'ausente');"
+
+checar "lado C sem texto de lado; D e E com 'Lado direito'/'Lado esquerdo'" \
+  "$MANIFEST_JS const ruins = [...document.querySelectorAll('[data-testid=lista-pontos] li[data-point-id]')].filter(li => { const p = m.points.find(p => p.id === li.dataset.pointId); const t = li.querySelector('small').textContent; if (p.side === 'C') return /Centro|Lado/.test(t); return !t.startsWith(p.side === 'D' ? 'Lado direito' : 'Lado esquerdo'); }); return ruins.length === 0 || 'ruins: ' + ruins.map(li => li.dataset.pointId + '=' + li.querySelector('small').textContent).join(' | ');"
+
+if [ -n "$(ab eval "document.querySelector('[data-testid=mostrar-zeros]') ? 'sim' : ''" 2>/dev/null | tr -d '"')" ]; then
+  ab click '[data-testid=mostrar-zeros]' >/dev/null || falha "não consegui marcar 'Mostrar pontos sem quantidade'"
+  checar "'Mostrar pontos sem quantidade' mostra os zerados, cinza e sem número" \
+    "$MANIFEST_JS $CONTAR_JS const c = contar(true); if (c !== true) return c; const zs = [...document.querySelectorAll('[data-testid=marcador].is-zero')]; const ids = new Set(m.points.filter(p => !(p.amount > 0)).map(p => p.id)); return (zs.length > 0 && zs.every(e => ids.has(e.dataset.pointId) && e.textContent === '')) || 'zerados: ' + zs.length;"
+  ab click '[data-testid=mostrar-zeros]' >/dev/null || falha "não consegui desmarcar 'Mostrar pontos sem quantidade'"
+  checar "desmarcar volta a esconder os zerados" "$MANIFEST_JS $CONTAR_JS return contar(false);"
+else
+  echo "ok   plano sem pontos zerados: sem a opção 'Mostrar pontos sem quantidade'"
+fi
+ab click '[data-testid=ocultar-marcadores]' >/dev/null || falha "não consegui marcar 'Ocultar marcadores'"
+checar "'Ocultar marcadores' tira todos os marcadores" \
+  "const n = document.querySelectorAll('[data-testid=marcador]').length; return n === 0 || 'marcadores: ' + n;"
+ab click '[data-testid=ocultar-marcadores]' >/dev/null || falha "não consegui desmarcar 'Ocultar marcadores'"
+checar "desmarcar 'Ocultar marcadores' traz os marcadores de volta" "$MANIFEST_JS $CONTAR_JS return contar(false);"
+
+checar "vídeos sem poster e com preload auto" \
+  "const vs = [...document.querySelectorAll('video')]; return vs.every(v => !v.hasAttribute('poster') && v.getAttribute('preload') === 'auto') || 'vídeos: ' + vs.map(v => v.getAttribute('poster') + '/' + v.getAttribute('preload')).join(', ');"
 
 checar "avisos do manifest exibidos" \
   "$MANIFEST_JS const qs = $q; const n = m.warnings.length; const box = qs('avisos'); if (n === 0) return box.length === 0 || 'avisos sem warnings'; return (box.length === 1 && box[0].querySelectorAll('li').length === n) || 'avisos: ' + (box[0] ? box[0].querySelectorAll('li').length : 'ausente');"
@@ -124,8 +152,10 @@ checar "passar o mouse num item destaca o marcador" \
 
 if [ "$PLANO" = "fixtures/demo" ]; then
   echo "== checagens da fixture"
-  checar "fixture: 6 itens na lista de pontos" \
-    "const n = document.querySelectorAll('[data-testid=lista-pontos] li[data-point-id]').length; return n === 6 || 'itens: ' + n;"
+  checar "fixture: 7 itens na lista de pontos (1 sem quantidade)" \
+    "const n = document.querySelectorAll('[data-testid=lista-pontos] li[data-point-id]').length; const z = document.querySelectorAll('[data-testid=pontos-sem-quantidade] li[data-point-id]').length; return (n === 7 && z === 1) || 'itens: ' + n + ', zerados: ' + z;"
+  checar "fixture: mento (amount 0) sem marcador por padrão" \
+    "const n = document.querySelectorAll('[data-testid=marcador][data-point-id=\"mento.C.pogonio.0\"]').length; return n === 0 || 'marcadores do mento: ' + n;"
   checar "fixture: sulco E escondido não tem marcador em perfil_d" \
     "const box = document.querySelector('[data-testid=comparar-perfil_d]'); const n = box.querySelectorAll('[data-testid=marcador][data-point-id=\"sulco.E.nasogeniano.0\"]').length; const outros = box.querySelectorAll('[data-testid=marcador]').length; return (n === 0 && outros === 10) || 'sulco E: ' + n + ', total: ' + outros;"
   checar "fixture: title com vírgula decimal" \
