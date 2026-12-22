@@ -89,6 +89,10 @@ function montarErro(plano) {
 }
 
 function montarPagina(m, pasta) {
+  // ?v=<generated_at> nas imagens e vídeos: depois de um make build, o navegador
+  // não reaproveita PNG ou MP4 antigos debaixo dos marcadores novos.
+  const versao = m.generated_at ? `?v=${encodeURIComponent(m.generated_at)}` : '';
+  const arquivo = (nome) => pasta + nome + versao;
   const pontos = m.points;
   const ordem = new Map(pontos.map((p, i) => [p.id, i + 1]));
   const imagem = (filtro) => m.images.find(filtro);
@@ -122,7 +126,7 @@ function montarPagina(m, pasta) {
       caixa.append(h('p', { class: 'vazio' }, 'Imagem indisponível'));
       return caixa;
     }
-    const el = h('img', { src: pasta + img.file, alt: rotulo, width: img.width || 768, height: img.height || 1024 });
+    const el = h('img', { src: arquivo(img.file), alt: rotulo, width: img.width || 768, height: img.height || 1024 });
     el.addEventListener('error', () => {
       caixa.classList.add('is-vazio');
       el.replaceWith(h('p', { class: 'vazio' }, 'Imagem indisponível'));
@@ -184,7 +188,7 @@ function montarPagina(m, pasta) {
   );
 
   // ---------- vídeos ----------
-  const secaoVideos = montarVideos(m, pasta, imagem);
+  const secaoVideos = montarVideos(m, arquivo, imagem);
 
   // ---------- lista de pontos ----------
   const grupos = new Map();
@@ -266,7 +270,7 @@ function ligarDestaque(raiz) {
   raiz.addEventListener('focusout', () => ativar(null));
 }
 
-function montarVideos(m, pasta, imagem) {
+function montarVideos(m, arquivo, imagem) {
   const videos = Array.isArray(m.videos) ? m.videos : [];
   const els = {};
   const botao = h('button', { type: 'button', class: 'botao-tocar', 'data-testid': 'tocar', 'aria-pressed': 'false', disabled: true }, icone('tocar'), h('span', {}, 'Tocar os dois'));
@@ -284,11 +288,11 @@ function montarVideos(m, pasta, imagem) {
       queueMicrotask(indisponivel);
     } else {
       const poster = imagem((i) => i.kind === 'neutro' && i.view === 'frente' && i.phase === fase);
-      const v = h('video', { muted: true, playsinline: true, loop: true, preload: 'metadata', 'aria-label': `Vídeo ${rotulo.toLowerCase()}`, poster: poster ? pasta + poster.file : null });
+      const v = h('video', { muted: true, playsinline: true, loop: true, preload: 'metadata', 'aria-label': `Vídeo ${rotulo.toLowerCase()}`, poster: poster ? arquivo(poster.file) : null });
       v.muted = true;
       v.addEventListener('error', indisponivel);
       v.addEventListener('loadedmetadata', atualizar);
-      v.src = pasta + info.file;
+      v.src = arquivo(info.file);
       els[fase] = v;
       caixa.append(v);
     }

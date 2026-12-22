@@ -3,13 +3,13 @@
 #
 # Uso: bash viewer/tests/e2e.sh [plano]   (padrão: fixtures/demo)
 #
-# Sobe python3 -m http.server 8765 na raiz do repositório, abre a página,
+# Sobe scripts/serve.py 8765 (raiz do repositório, com Range), abre a página,
 # roda as checagens e sai com código diferente de zero na primeira falha.
 # Capturas de tela: /tmp/hof3d_viewer_1280.png e /tmp/hof3d_viewer_390.png.
 set -euo pipefail
 
 PLANO="${1:-fixtures/demo}"
-PORTA=8765
+PORTA="${HOF3D_PORTA:-8765}"  # outra porta: HOF3D_PORTA=8766 make test-viewer
 BASE="http://127.0.0.1:${PORTA}/viewer/"
 RAIZ="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 SESSAO="hof3d-e2e-$$"
@@ -38,7 +38,7 @@ encerrar() {
 }
 trap encerrar EXIT
 
-(cd "$RAIZ" && exec python3 -m http.server "$PORTA" --bind 127.0.0.1 >/tmp/hof3d_viewer_server.log 2>&1) &
+python3 "$RAIZ/scripts/serve.py" "$PORTA" >/tmp/hof3d_viewer_server.log 2>&1 &
 SERVIDOR_PID=$!
 
 for _ in $(seq 1 50); do
@@ -48,6 +48,17 @@ for _ in $(seq 1 50); do
 done
 curl -s -o /dev/null "http://127.0.0.1:${PORTA}/" || falha "o servidor HTTP não respondeu em 5 s."
 curl -sf -o /dev/null "${BASE}index.html" || falha "viewer/index.html não existe ou não abre em ${BASE}."
+
+# Range: o Safari só toca MP4 com 206, e o currentTime depende disso.
+PNG_URL="${BASE}fixtures/demo/antes_frente.png"
+CODIGO="$(curl -s -H 'Range: bytes=0-9' -o /dev/null -w '%{http_code}' "$PNG_URL")"
+[ "$CODIGO" = "206" ] || falha "o servidor não respondeu 206 a Range: bytes=0-9 (veio ${CODIGO}) em ${PNG_URL}."
+CABECALHOS="$(curl -s -D - -H 'Range: bytes=0-9' -o /dev/null "$PNG_URL" | tr -d '\r')"
+echo "$CABECALHOS" | grep -qi '^content-range: bytes 0-9/' || falha "resposta 206 sem Content-Range bytes 0-9/<tamanho>."
+echo "$CABECALHOS" | grep -qi '^accept-ranges: bytes' || falha "resposta sem Accept-Ranges: bytes."
+echo "$CABECALHOS" | grep -qi '^cache-control: no-cache' || falha "resposta sem Cache-Control: no-cache."
+[ "$(curl -s -H 'Range: bytes=0-9' "$PNG_URL" | wc -c | tr -d ' ')" = "10" ] || falha "Range 0-9 não devolveu 10 bytes."
+echo "ok   servidor com Range (206, Content-Range, Accept-Ranges, no-cache)"
 
 ab() { agent-browser --session "$SESSAO" "$@"; }
 
@@ -102,6 +113,9 @@ checar "title e aria-label dos marcadores no formato '<label> · <tratamento> <q
 checar "avisos do manifest exibidos" \
   "$MANIFEST_JS const qs = $q; const n = m.warnings.length; const box = qs('avisos'); if (n === 0) return box.length === 0 || 'avisos sem warnings'; return (box.length === 1 && box[0].querySelectorAll('li').length === n) || 'avisos: ' + (box[0] ? box[0].querySelectorAll('li').length : 'ausente');"
 
+checar "imagens e vídeos com ?v=<generated_at> (sem cache velho depois do make build)" \
+  "$MANIFEST_JS const v = '?v=' + encodeURIComponent(m.generated_at); const urls = [...document.querySelectorAll('img, video[src]')].map(e => e.getAttribute('src')); const ruins = urls.filter(u => !u.endsWith(v)); return (urls.length > 0 && ruins.length === 0) || 'sem versão: ' + ruins.join(', ');"
+
 checar "dois vídeos e um botão de tocar" \
   "const qs = $q; return (qs('video-antes').length === 1 && qs('video-depois').length === 1 && document.querySelectorAll('[data-testid=tocar]').length === 1) || 'faltam vídeos ou botão';"
 
@@ -145,5 +159,19 @@ ab set viewport 1280 900 >/dev/null
 ab open "${BASE}?plano=nao-existe" >/dev/null
 checar "?plano=nao-existe mostra erro com o texto exato e nenhum marcador" \
   "const e = document.querySelectorAll('[data-testid=erro]'); const t = e[0] ? e[0].textContent.trim() : ''; const esperado = 'Não encontrei o resultado do plano \"nao-existe\". Rode make build e recarregue.'; return (e.length === 1 && t === esperado && document.querySelectorAll('[data-testid=marcador]').length === 0) || 'erro: ' + JSON.stringify(t);"
+
+if [ "$PLANO" = "fixtures/demo" ]; then
+  echo "== vídeos de verdade (fixtures/demo-video)"
+  ab open "${BASE}?plano=fixtures/demo-video" >/dev/null
+  checar "demo-video: os dois vídeos carregaram e o botão está ativo" \
+    "const vs = ['antes','depois'].map(f => document.querySelector('[data-testid=video-' + f + '] video')); const b = document.querySelector('[data-testid=tocar]'); return (vs.every(v => v && v.readyState >= 2) && b && !b.disabled) || 'readyState: ' + vs.map(v => v ? v.readyState : 'sem vídeo') + ', botão: ' + (b && b.disabled ? 'desabilitado' : 'ok');"
+  ab click '[data-testid=tocar]' >/dev/null || falha "não consegui clicar em tocar"
+  checar "demo-video: tocar põe os dois para rodar" \
+    "const vs = [...document.querySelectorAll('video')]; return (vs.length === 2 && vs.every(v => !v.paused) && document.querySelector('[data-testid=tocar]').getAttribute('aria-pressed') === 'true') || 'pausados: ' + vs.map(v => v.paused);"
+  sleep 1
+  ab click '[data-testid=tocar]' >/dev/null || falha "não consegui clicar em pausar"
+  checar "demo-video: pausar para os dois no mesmo tempo (|antes - depois| < 0,1 s) e readyState >= 2" \
+    "const [a, d] = ['antes','depois'].map(f => document.querySelector('[data-testid=video-' + f + '] video')); const dif = Math.abs(a.currentTime - d.currentTime); return (a.paused && d.paused && a.currentTime > 0.3 && dif < 0.1 && a.readyState >= 2 && d.readyState >= 2) || 'antes=' + a.currentTime + ' depois=' + d.currentTime + ' pausados=' + a.paused + '/' + d.paused + ' readyState=' + a.readyState + '/' + d.readyState;"
+fi
 
 echo "PASSOU: todas as checagens da página local ($PLANO)."
