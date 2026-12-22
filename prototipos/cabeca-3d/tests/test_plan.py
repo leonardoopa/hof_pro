@@ -1,12 +1,12 @@
 """Testes da leitura do plano, do cálculo de lados e do casamento com o template."""
 import json
-import re
 from pathlib import Path
 
 import pytest
 
 from hof3d.catalog import load_catalog
-from hof3d.plan import PlanPoint, assign_sides, load_plan, match_points
+from hof3d.plan import PlanPoint, assign_sides, key3d, load_plan, match_points
+from hof3d.reference import model_template
 
 RAIZ = Path(__file__).resolve().parent.parent
 PLANOS = RAIZ / "plans"
@@ -26,13 +26,6 @@ def template():
 def _casar(nome, catalogo, template, pasta=TESTES):
     plano = load_plan(pasta / nome)
     return plano, *match_points(plano, template, catalogo)
-
-
-def _linhas_modelo():
-    """Lê as linhas ['região', 'lado', 'chave', x, y] do MODEL_TEMPLATE do HOF PRO."""
-    texto = (RAIZ / "vendor" / "hof_pro" / "modelFace.js").read_text(encoding="utf-8")
-    padrao = re.compile(r"\['([a-z_]+)',\s*'([CDE])',\s*'([a-z0-9_]+)',\s*([\d.]+),\s*([\d.]+)\]")
-    return [(r, s, k, float(x), float(y)) for r, s, k, x, y in padrao.findall(texto)]
 
 
 def test_demo_casa_todos(catalogo, template):
@@ -90,14 +83,15 @@ def test_quantidade_variantes(tmp_path, bruto, esperado):
 
 def test_lados_iguais_ao_js(catalogo):
     plano = load_plan(PLANOS / "reference-demo.json")
-    linhas = _linhas_modelo()
+    linhas = model_template()
     assert len(linhas) == 75
     com_lado = assign_sides(plano["points"], catalogo.bilateral)
     assert len(com_lado) == len(linhas)
-    for ponto, (regiao, lado, chave, x, y) in zip(com_lado, linhas):
+    for ponto, linha in zip(com_lado, linhas):
+        regiao, chave = linha["region"], linha["point_key"]
         assert (ponto["region"], ponto["point_key"]) == (regiao, chave)
-        assert ponto["side"] == lado, f"{regiao}.{chave}"
-        assert (ponto["x"], ponto["y"]) == (x, y)
+        assert ponto["side"] == linha["side"], f"{regiao}.{chave}"
+        assert (ponto["x"], ponto["y"]) == (linha["x"], linha["y"])
 
 
 def test_assign_sides_nao_altera_a_entrada(catalogo):
@@ -138,13 +132,65 @@ def test_ponto_desconhecido_avisa(catalogo, template):
     assert len(casados) == 1
 
 
-def test_sem_point_key_avisa(catalogo, template):
+def test_sem_point_key_sem_foto_vira_livre(catalogo, template):
+    # sem_point_key.json não tem foto: o ponto sem nome agora entra como ponto livre.
     _, casados, avisos = _casar("sem_point_key.json", catalogo, template)
-    assert len(avisos) == 1
-    assert avisos[0]["code"] == "ponto_sem_nome"
-    assert avisos[0]["region"] == "malar"
-    assert avisos[0]["point_key"] == ""
-    assert all(p.point_key for p in casados)
+    assert avisos == []
+    assert [(p.point_key, p.free) for p in casados] == [("lateral", False), ("", True)]
+    livre = casados[1]
+    assert (livre.region, livre.side, livre.index) == ("malar", "D", 1)
+    assert (livre.x, livre.y) == (0.36, 0.58)
+
+
+def test_livre_sem_foto_vira_free(catalogo, template):
+    plano, casados, avisos = _casar("livre-demo.json", catalogo, template, PLANOS)
+    assert plano["photo_id"] is None
+    assert len(casados) == 12
+    assert all(p.free and p.point_key == "" for p in casados)
+    assert avisos == []
+    assert [p.index for p in casados] == list(range(12))
+
+
+def test_livre_em_foto_avisa(catalogo, template):
+    plano, casados, avisos = _casar("livre_em_foto.json", catalogo, template)
+    assert plano["photo_id"] == 7
+    assert casados == []
+    assert len(avisos) == 2
+    for aviso in avisos:
+        assert aviso["code"] == "ponto_livre_em_foto"
+        assert aviso["message"] == "Ponto livre em foto de paciente: só o rosto de referência é suportado."
+        assert aviso["point_key"] == ""
+    assert [a["region"] for a in avisos] == ["malar", "glabela"]
+
+
+def test_misto(catalogo, template):
+    _, casados, avisos = _casar("misto.json", catalogo, template)
+    assert avisos == []
+    assert len(casados) == 4
+    assert [p.free for p in casados] == [False, False, True, True]
+    assert [p.point_key for p in casados] == ["dorso", "vermelhao_superior", "", ""]
+
+
+def test_livre_com_tratamento_desconhecido(catalogo, template):
+    plano = {"photo_id": None, "points": [{"region": "malar", "treatment": "laser", "x": 0.3, "y": 0.6,
+                                          "amount": 1, "point_key": ""}]}
+    casados, avisos = match_points(plano, template, catalogo)
+    assert len(casados) == 1 and casados[0].free and casados[0].unit == ""
+    assert [a["code"] for a in avisos] == ["tratamento_desconhecido"]
+
+
+def test_plano_sem_chave_photo_id_conta_como_sem_foto(catalogo, template):
+    plano = {"points": [{"region": "malar", "treatment": "botox", "x": 0.3, "y": 0.6, "amount": 1}]}
+    casados, avisos = match_points(plano, template, catalogo)
+    assert avisos == [] and len(casados) == 1 and casados[0].free
+
+
+def test_key3d():
+    livre = PlanPoint("malar", "D", "", "preenchimento", 0.3, "ml", 0.3, 0.6, 3, True)
+    assert key3d(livre) == ("malar", "D", "#livre3")
+    nomeado = PlanPoint("malar", "D", "lateral", "preenchimento", 0.3, "ml", 0.3, 0.6, 3)
+    assert nomeado.free is False
+    assert key3d(nomeado) == ("malar", "D", "lateral")
 
 
 def test_duplicado_vira_dois(catalogo, template):

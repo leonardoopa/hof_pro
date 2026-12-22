@@ -11,7 +11,10 @@ from .catalog import Catalog
 
 @dataclass(frozen=True)
 class PlanPoint:
-    """Ponto do plano já casado com o template. `index` é a posição dele no plano."""
+    """Ponto do plano já casado com o template. `index` é a posição dele no plano.
+
+    `free` marca o ponto livre: `point_key` vazio e posição só pelas coordenadas `x`, `y`.
+    """
 
     region: str
     side: str
@@ -22,6 +25,8 @@ class PlanPoint:
     x: float
     y: float
     index: int
+    # Ponto livre: o profissional clicou na foto sem escolher um ponto nomeado (point_key vazio).
+    free: bool = False
 
 
 def parse_amount(valor) -> float:
@@ -66,6 +71,13 @@ def assign_sides(points: list[dict], bilateral: frozenset[str]) -> list[dict]:
     return saida
 
 
+def key3d(p: PlanPoint) -> tuple[str, str, str]:
+    """Chave do ponto na cena: (região, lado, point_key); o livre usa `#livre<index>`."""
+    if p.free:
+        return (p.region, p.side, f"#livre{p.index}")
+    return (p.region, p.side, p.point_key)
+
+
 def _aviso(code: str, message: str, region: str, point_key: str) -> dict:
     return {"code": code, "message": message, "region": region, "point_key": point_key}
 
@@ -76,28 +88,33 @@ def match_points(
     """Casa os pontos do plano com o template por (região, lado, point_key).
 
     Devolve (pontos casados, avisos no formato do manifest):
-    - `point_key` vazio: aviso `ponto_sem_nome` e o ponto é descartado;
+    - `point_key` vazio e plano sem foto (`photo_id` nulo ou ausente, rosto de referência):
+      ponto livre, casado sem aviso com `free=True`; com foto de paciente: aviso
+      `ponto_livre_em_foto` e o ponto é descartado;
     - chave fora do template: aviso `ponto_sem_casamento` e o ponto é descartado;
-    - tratamento fora do catálogo: aviso `tratamento_desconhecido`; o ponto é casado com
-      o tratamento original e `unit = ""` (sem efeito, marcador cinza);
+    - tratamento fora do catálogo (vale também para ponto livre): aviso
+      `tratamento_desconhecido`; o ponto é casado com o tratamento original e `unit = ""`
+      (sem efeito, marcador cinza);
     - pontos repetidos no mesmo lugar geram um PlanPoint cada.
     """
     chaves = {(t["region"], t["side"], t["point_key"]) for t in template}
     casados: list[PlanPoint] = []
     avisos: list[dict] = []
+    sem_foto = plan.get("photo_id") is None
     pontos = assign_sides(plan.get("points") or [], catalog.bilateral)
     for indice, p in enumerate(pontos):
         regiao = p.get("region", "")
         lado = p["side"]
         chave = p.get("point_key") or ""
-        if not chave:
+        livre = not chave
+        if livre and not sem_foto:
             avisos.append(_aviso(
-                "ponto_sem_nome",
-                f"Ponto de {regiao} ({lado}) sem nome; ele não pode ser casado e foi ignorado.",
+                "ponto_livre_em_foto",
+                "Ponto livre em foto de paciente: só o rosto de referência é suportado.",
                 regiao, "",
             ))
             continue
-        if (regiao, lado, chave) not in chaves:
+        if not livre and (regiao, lado, chave) not in chaves:
             avisos.append(_aviso(
                 "ponto_sem_casamento",
                 f"Ponto {regiao}.{chave} ({lado}) não existe no template.",
@@ -123,5 +140,6 @@ def match_points(
             x=float(p["x"]),
             y=float(p["y"]),
             index=indice,
+            free=livre,
         ))
     return casados, avisos
