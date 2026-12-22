@@ -1,6 +1,9 @@
 # Saídas geradas (renders, vídeos, manifest e .blend de cada plano)
 out/
 
+# Planos reais exportados do HOF PRO (têm patient_id e texto livre): nunca versionar
+plans/local/
+
 # Caches e backups
 __pycache__/
 *.pyc
