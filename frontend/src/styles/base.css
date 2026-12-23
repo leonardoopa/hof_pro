@@ -722,6 +722,52 @@ textarea.input {
 .question .detail {
   margin-top: 10px;
 }
+.anamnesis-section h3 {
+  margin: var(--space-3) 0 0;
+  font-size: var(--text-lg);
+}
+.anamnesis-section + .anamnesis-section {
+  margin-top: var(--space-6);
+}
+/* A primeira pergunta de cada seção vem logo abaixo do título, sem linha. */
+.anamnesis-section h3 + .question {
+  border-top: 0;
+}
+.question .field {
+  margin: 0;
+}
+/* No campo de texto o rótulo é a própria pergunta: mesmo peso visual das outras. */
+.question .field > span {
+  color: var(--text);
+  font-size: inherit;
+  font-weight: inherit;
+}
+/* Três classes/tipo para ganhar de .question:first-of-type, que pegaria o primeiro fieldset. */
+fieldset.question.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  border-width: 1px 0 0;
+  border-style: solid;
+  border-color: var(--line);
+  padding-inline: 0;
+}
+/* float tira a legenda da borda do fieldset, para ela ficar dentro da pergunta */
+.choices legend {
+  float: left;
+  width: 100%;
+  padding: 0;
+}
+.choices label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 32px;
+}
+.choices .hint {
+  width: 100%;
+}
 .save-bar {
   display: flex;
   flex-wrap: wrap;
