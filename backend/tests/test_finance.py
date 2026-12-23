@@ -190,6 +190,19 @@ def test_from_plan_without_prices_and_edge_cases(client, auth, other_auth, patie
     assert again["items"][0]["unit_price_cents"] == 0
 
 
+def test_from_plan_fossa_piriforme(client, auth, patient):
+    price(client, auth, name="Preenchimento fossa", treatment="preenchimento", region="fossa_piriforme", unit_price_cents=150000)
+    plan = make_plan(client, auth, patient, [
+        {"region": "fossa_piriforme", "treatment": "preenchimento", "amount": 0.3, "point_key": "fossa", "x": 0.41},
+        {"region": "fossa_piriforme", "treatment": "preenchimento", "amount": 0.2, "point_key": "fossa", "x": 0.59},
+    ])
+    b = client.post(f"{API}/budgets/from-plan/{plan['id']}", headers=auth).json()
+    assert [(i["description"], i["quantity"], i["unit"], i["total_cents"]) for i in b["items"]] == [
+        ("Preenchimento — Fossa piriforme", 0.5, "ml", 75000)
+    ]
+    assert b["warnings"] == []
+
+
 # ---- edição do rascunho e estados ----
 def test_items_edit_only_while_draft(client, auth, other_auth, patient):
     b = budget(client, auth, patient, items=[item("A", 1, 1000), item("B", 2, 500)])

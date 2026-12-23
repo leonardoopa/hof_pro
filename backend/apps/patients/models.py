@@ -2,6 +2,7 @@ import uuid
 
 from django.conf import settings
 from django.db import models
+from django.db.models import Q
 
 
 class Patient(models.Model):
@@ -10,6 +11,7 @@ class Patient(models.Model):
     birth_date = models.DateField("nascimento", null=True, blank=True)
     phone = models.CharField("telefone", max_length=30, blank=True)
     email = models.EmailField("e-mail", blank=True)
+    cpf = models.CharField("CPF", max_length=11, blank=True, default="")  # só dígitos; vazio em pacientes antigos
     notes = models.TextField("observações", blank=True)
     anonymized_at = models.DateTimeField("anonimizado em", null=True, blank=True)  # preenchido = dados ocultos, ver PatientHiddenData
     archived_at = models.DateTimeField("arquivado em", null=True, blank=True)
@@ -18,6 +20,10 @@ class Patient(models.Model):
 
     class Meta:
         ordering = ["full_name"]
+        constraints = [
+            # Ativo ou arquivado, o CPF é de um paciente só por profissional. Oculto fica com CPF vazio.
+            models.UniqueConstraint(fields=["owner", "cpf"], condition=~Q(cpf=""), name="uniq_patient_cpf_per_owner"),
+        ]
 
     def __str__(self):
         return self.full_name
@@ -32,6 +38,7 @@ class PatientHiddenData(models.Model):
     birth_date = models.DateField("nascimento", null=True, blank=True)
     phone = models.CharField("telefone", max_length=30, blank=True)
     email = models.EmailField("e-mail", blank=True)
+    cpf = models.CharField("CPF", max_length=11, blank=True, default="")
     notes = models.TextField("observações", blank=True)
     hidden_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
     created_at = models.DateTimeField(auto_now_add=True)

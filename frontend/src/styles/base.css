@@ -326,7 +326,8 @@ button {
   gap: 6px;
   margin-bottom: 14px;
 }
-.field > span {
+.field > span,
+.field-label {
   font-size: var(--text-sm);
   font-weight: var(--weight-medium);
   color: var(--muted);
@@ -351,6 +352,20 @@ button {
 }
 .input.invalid {
   border-color: var(--danger);
+}
+.input.invalid:focus {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 22%, transparent);
+}
+.field-error {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--danger);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+.field-error svg {
+  flex: none;
 }
 textarea.input {
   resize: vertical;
@@ -590,6 +605,20 @@ textarea.input {
 .patient-head .spacer {
   flex: 1;
 }
+.patient-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+@media (max-width: 560px) {
+  /* No celular as ações viram uma linha própria, alinhada ao texto do nome (o botão fantasma tem respiro lateral). */
+  .patient-actions {
+    width: calc(100% + var(--space-3));
+    margin-left: calc(-1 * var(--space-3));
+    gap: 0;
+  }
+}
 
 .stepper {
   display: flex;
@@ -692,6 +721,52 @@ textarea.input {
 }
 .question .detail {
   margin-top: 10px;
+}
+.anamnesis-section h3 {
+  margin: var(--space-3) 0 0;
+  font-size: var(--text-lg);
+}
+.anamnesis-section + .anamnesis-section {
+  margin-top: var(--space-6);
+}
+/* A primeira pergunta de cada seção vem logo abaixo do título, sem linha. */
+.anamnesis-section h3 + .question {
+  border-top: 0;
+}
+.question .field {
+  margin: 0;
+}
+/* No campo de texto o rótulo é a própria pergunta: mesmo peso visual das outras. */
+.question .field > span {
+  color: var(--text);
+  font-size: inherit;
+  font-weight: inherit;
+}
+/* Três classes/tipo para ganhar de .question:first-of-type, que pegaria o primeiro fieldset. */
+fieldset.question.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  border-width: 1px 0 0;
+  border-style: solid;
+  border-color: var(--line);
+  padding-inline: 0;
+}
+/* float tira a legenda da borda do fieldset, para ela ficar dentro da pergunta */
+.choices legend {
+  float: left;
+  width: 100%;
+  padding: 0;
+}
+.choices label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 32px;
+}
+.choices .hint {
+  width: 100%;
 }
 .save-bar {
   display: flex;

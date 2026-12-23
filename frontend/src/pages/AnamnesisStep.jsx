@@ -101,7 +101,7 @@ export default function AnamnesisStep() {
   const { patient } = useOutletContext()
   const navigate = useNavigate()
   const [questions, setQuestions] = useState(null)
-  const [answers, setAnswers] = useState({}) // question_id -> { answer: bool, detail }
+  const [answers, setAnswers] = useState({}) // question_id -> { answer: bool | null, detail, choices }
   const [notes, setNotes] = useState('')
   const [savedAt, setSavedAt] = useState(null)
   const [version, setVersion] = useState(null)
@@ -119,7 +119,7 @@ export default function AnamnesisStep() {
       .then(([qs, saved]) => {
         if (!alive) return
         setQuestions(qs)
-        setAnswers(Object.fromEntries(saved.answers.map((a) => [a.question_id, { answer: a.answer, detail: a.detail }])))
+        setAnswers(Object.fromEntries(saved.answers.map((a) => [a.question_id, { answer: a.answer, detail: a.detail, choices: a.choices }])))
         setNotes(saved.notes)
         setSavedAt(saved.updated_at)
         setVersion(saved.version)
@@ -132,7 +132,10 @@ export default function AnamnesisStep() {
     }
   }, [patient.id])
 
-  const answered = useMemo(() => Object.keys(answers).length, [answers])
+  // O progresso conta só as perguntas de saúde: a avaliação pré-procedimento é opcional.
+  const health = useMemo(() => (questions ?? []).filter((q) => q.section === 'saude'), [questions])
+  const preProcedure = useMemo(() => (questions ?? []).filter((q) => q.section === 'pre_procedimento'), [questions])
+  const answered = health.filter((q) => answers[q.id]).length
   const missing = useMemo(
     () => (questions ?? []).filter((q) => answers[q.id]?.answer && !answers[q.id].detail.trim()),
     [questions, answers],
@@ -146,6 +149,10 @@ export default function AnamnesisStep() {
     setDirty(true)
     setAnswers((prev) => ({ ...prev, [id]: { ...prev[id], detail } }))
   }
+  const pick = (id, choices) => {
+    setDirty(true)
+    setAnswers((prev) => ({ ...prev, [id]: { ...prev[id], choices } }))
+  }
 
   async function save() {
     if (missing.length) {
@@ -158,7 +165,7 @@ export default function AnamnesisStep() {
     try {
       const body = {
         notes,
-        answers: Object.entries(answers).map(([id, a]) => ({ question_id: Number(id), answer: a.answer, detail: a.detail })),
+        answers: Object.entries(answers).map(([id, a]) => ({ question_id: Number(id), ...a })),
       }
       const saved = await api.anamnesis.save(patient.id, body)
       setSavedAt(saved.updated_at)
@@ -175,50 +182,107 @@ export default function AnamnesisStep() {
 
   if (!questions) return error ? <ErrorList error={error} /> : <div className="boot">Carregando…</div>
 
+  const yesNo = (q) => {
+    const current = answers[q.id]
+    const invalid = showMissing && current?.answer && !current.detail.trim()
+    return (
+      <div className="question" key={q.id}>
+        <div className="question-main">
+          <p>{q.text}</p>
+          <div className="yesno" role="group" aria-label={q.text}>
+            <button type="button" className="yes" aria-pressed={current?.answer === true} onClick={() => choose(q.id, true)}>
+              Sim
+            </button>
+            <button type="button" aria-pressed={current?.answer === false} onClick={() => choose(q.id, false)}>
+              Não
+            </button>
+          </div>
+        </div>
+        {current?.answer && (
+          <input
+            className={`input detail ${invalid ? 'invalid' : ''}`}
+            placeholder={q.detail_prompt}
+            aria-label={`${q.text} — ${q.detail_prompt}`}
+            value={current.detail}
+            maxLength={500}
+            onChange={(e) => describe(q.id, e.target.value)}
+          />
+        )}
+        {version && q.section === 'pre_procedimento' && current?.answer == null && <p className="hint">Sem resposta</p>}
+      </div>
+    )
+  }
+
+  const preQuestion = (q) => {
+    if (q.kind === 'sim_nao') return yesNo(q)
+    const current = answers[q.id]
+    const chosen = current?.choices ?? []
+    const empty = q.kind === 'texto' ? !current?.detail?.trim() : !chosen.length
+    const unanswered = version && empty && <p className="hint">Sem resposta</p>
+    if (q.kind === 'texto') {
+      return (
+        <div className="question" key={q.id}>
+          <label className="field">
+            <span>{q.text}</span>
+            <textarea className="input" value={current?.detail ?? ''} maxLength={2000} onChange={(e) => describe(q.id, e.target.value)} />
+          </label>
+          {unanswered}
+        </div>
+      )
+    }
+    const single = q.kind === 'escolha_unica'
+    return (
+      <fieldset className="question choices" key={q.id}>
+        <legend>{q.text}</legend>
+        {q.options.map((option) => (
+          <label key={option}>
+            <input
+              type={single ? 'radio' : 'checkbox'}
+              name={`q${q.id}`}
+              checked={chosen.includes(option)}
+              onChange={(e) =>
+                pick(q.id, single ? [option] : e.target.checked ? [...chosen, option] : chosen.filter((c) => c !== option))
+              }
+            />
+            {option}
+          </label>
+        ))}
+        {single && chosen.length > 0 && (
+          <button type="button" className="btn ghost small" onClick={() => pick(q.id, [])}>
+            Limpar escolha
+          </button>
+        )}
+        {unanswered}
+      </fieldset>
+    )
+  }
+
   return (
     <>
       <div className="card anamnesis">
         <div className="card-title">
           <ClipboardList size={18} /> Anamnese
           <span className="sub">
-            {answered} de {questions.length} respondidas
+            {answered} de {health.length} respondidas
           </span>
         </div>
         <div className="progress" aria-hidden>
-          <i style={{ width: `${(answered / questions.length) * 100}%` }} />
+          <i style={{ width: `${(answered / health.length) * 100}%` }} />
         </div>
 
         <ErrorList error={error} />
 
-        {questions.map((q) => {
-          const current = answers[q.id]
-          const invalid = showMissing && current?.answer && !current.detail.trim()
-          return (
-            <div className="question" key={q.id}>
-              <div className="question-main">
-                <p>{q.text}</p>
-                <div className="yesno" role="group" aria-label={q.text}>
-                  <button type="button" className="yes" aria-pressed={current?.answer === true} onClick={() => choose(q.id, true)}>
-                    Sim
-                  </button>
-                  <button type="button" aria-pressed={current?.answer === false} onClick={() => choose(q.id, false)}>
-                    Não
-                  </button>
-                </div>
-              </div>
-              {current?.answer && (
-                <input
-                  className={`input detail ${invalid ? 'invalid' : ''}`}
-                  placeholder={q.detail_prompt}
-                  aria-label={`${q.text} — ${q.detail_prompt}`}
-                  value={current.detail}
-                  maxLength={500}
-                  onChange={(e) => describe(q.id, e.target.value)}
-                />
-              )}
-            </div>
-          )
-        })}
+        {preProcedure.length > 0 && (
+          <section className="anamnesis-section" aria-labelledby="pre-procedimento">
+            <h3 id="pre-procedimento">Avaliação pré-procedimento</h3>
+            {preProcedure.map(preQuestion)}
+          </section>
+        )}
+
+        <section className="anamnesis-section" aria-labelledby="saude">
+          <h3 id="saude">Saúde</h3>
+          {health.map(yesNo)}
+        </section>
 
         <label className="field" style={{ marginTop: 14 }}>
           <span>Observações gerais</span>
@@ -238,8 +302,8 @@ export default function AnamnesisStep() {
           </button>
           {savedAt && (
             <>
-              <button className="btn" onClick={() => navigate('../planejamento')}>
-                Ir para o planejamento
+              <button className="btn" onClick={() => navigate('../prontuario')}>
+                Ir para prontuário e termos
               </button>
               <span className="hint">
                 Versão {version}, salva em {new Date(savedAt).toLocaleString('pt-BR')}

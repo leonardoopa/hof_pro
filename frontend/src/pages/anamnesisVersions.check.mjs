@@ -45,4 +45,24 @@ assert.equal(changesLabel(notes('', 'Velha'), version([])), '1 alteração')
 assert.deepEqual(notes('', ''), [])
 assert.deepEqual(versionRows(version([]), undefined), [])
 
+// Tipos novos: texto, escolhas e não respondida. A versão antiga (só sim/não, sem `question_kind`) continua comparável.
+const typed = (question_id, question_text, question_kind, extra = {}) => ({
+  question_id, question_text, question_kind, answer: null, detail: '', choices: [], ...extra,
+})
+const oldVersion = version([answer(2, 'Fuma?', false)])
+const newVersion = version([
+  typed(10, 'Queixa?', 'texto', { detail: 'Sulco marcado' }),
+  typed(11, 'Melhorar?', 'escolha_multipla', { choices: ['Volume', 'Contorno'] }),
+  typed(12, 'Resultado?', 'escolha_unica', { choices: ['Muito natural'] }),
+  typed(13, 'Expectativas?', 'texto'),
+  typed(2, 'Fuma?', 'sim_nao', { answer: false }),
+])
+assert.deepEqual(versionRows(newVersion, oldVersion), [
+  { label: 'Queixa?', value: 'Sulco marcado', before: 'Sem resposta' },
+  { label: 'Melhorar?', value: 'Volume, Contorno', before: 'Sem resposta' },
+  { label: 'Resultado?', value: 'Muito natural', before: 'Sem resposta' },
+  { label: 'Expectativas?', value: 'Sem resposta', before: null },
+  { label: 'Fuma?', value: 'Não', before: null },
+])
+
 console.log('anamnesisVersions ok')

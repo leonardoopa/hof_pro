@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import { MODEL_FACE, MODEL_TEMPLATE } from './modelFace.js'
 import { BILATERAL, REGIONS } from './regions.js'
+import { buildTemplate } from './template.js'
 
 // A imagem existe e tem o tamanho declarado (JPEG: marcador SOF0/SOF2 traz altura e largura).
 const file = new URL('../../public/reference-face.jpg', import.meta.url)
@@ -51,5 +52,17 @@ for (const p of MODEL_TEMPLATE.filter((q) => q.side === 'D')) {
   const mirror = MODEL_TEMPLATE.find((q) => q.region === p.region && q.side === 'E' && q.point_key === p.point_key)
   assert.ok(mirror, `${p.region}.${p.point_key}: sem espelho`)
   assert.ok(Math.abs(mirror.x - (1 - p.x)) < 0.03 && Math.abs(mirror.y - p.y) < 0.03, `${p.region}.${p.point_key}: espelho longe`)
+}
+// MODEL_TEMPLATE é a saída de buildTemplate no rosto de referência: fixtures/reference-face.json guarda os 478 pontos
+// que o MediaPipe (faceLandmarks.js) detecta em public/reference-face.jpg. Mudou o template? Gere as linhas de novo a
+// partir de buildTemplate(face.landmarks, face.width, face.height), arredondadas em 4 casas.
+const reference = JSON.parse(readFileSync(new URL('./fixtures/reference-face.json', import.meta.url), 'utf8'))
+assert.deepEqual([reference.width, reference.height], [MODEL_FACE.naturalWidth, MODEL_FACE.naturalHeight])
+const built = buildTemplate(reference.landmarks, reference.width, reference.height)
+const idOf = (p) => `${p.region}|${p.side}|${p.point_key}`
+assert.deepEqual(MODEL_TEMPLATE.map(idOf).sort(), built.map(idOf).sort(), 'MODEL_TEMPLATE e buildTemplate têm os mesmos pontos')
+for (const p of MODEL_TEMPLATE) {
+  const b = built.find((q) => idOf(q) === idOf(p))
+  assert.ok(Math.abs(b.x - p.x) < 1e-4 && Math.abs(b.y - p.y) < 1e-4, `${idOf(p)}: gravado (${p.x}, ${p.y}), calculado (${b.x.toFixed(4)}, ${b.y.toFixed(4)})`)
 }
 console.log('modelFace.check ok')

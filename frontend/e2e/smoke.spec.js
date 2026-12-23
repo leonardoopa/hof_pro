@@ -41,7 +41,11 @@ test('anamnese: "Sim" exige descrição e depois salva', async ({ page }) => {
   await page.getByRole('button', { name: 'Salvar anamnese' }).click()
   await expect(toast(page, 'Anamnese salva')).toBeVisible()
   const saved = await api.get(`/patients/${patient.id}/anamnesis`)
-  expect(saved.answers).toContainEqual({ question_id: question.id, answer: true, detail: 'Alergia a lidocaína' })
+  expect(saved.answers).toContainEqual({ question_id: question.id, answer: true, detail: 'Alergia a lidocaína', choices: [] })
+
+  // Salva a anamnese, o atalho leva à etapa seguinte.
+  await page.getByRole('button', { name: 'Ir para prontuário e termos' }).click()
+  await expect(page).toHaveURL(new RegExp(`/pacientes/${patient.id}/prontuario$`))
   expect(errors).toEqual([])
 })
 
@@ -614,4 +618,17 @@ test('paciente de outro profissional: mostra "não encontrado" sem quebrar a tel
   await expect(page.getByText('Paciente Alheio')).toHaveCount(0)
   // o 404 é a própria resposta correta deste cenário; o navegador sempre o registra no console
   expect(errors.filter((line) => !line.includes('status of 404'))).toEqual([])
+})
+
+test('as abas seguem a ordem do atendimento', async ({ page }) => {
+  const api = await signIn(page)
+  const patient = await createPatient(api)
+  await page.goto(`/pacientes/${patient.id}/anamnese`)
+
+  const tabs = page.getByRole('navigation', { name: 'Etapas do atendimento' }).getByRole('link')
+  await expect(tabs).toHaveText(
+    ['Anamnese', 'Prontuário / Termos', 'Planejamento', 'Evolução', 'Resumo e Orientações', 'Intercorrências', 'Histórico'].map(
+      (label, i) => `${i + 1}${label}`,
+    ),
+  )
 })

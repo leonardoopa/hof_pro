@@ -140,7 +140,7 @@ def patient_timeline(patient_id: int, request: Request, limit: int = Query(100, 
         for p in patient.photos.all():
             items.append(_item(p.created_at, "foto", PHOTO_TITLE.get(p.kind, "Foto adicionada"), "photo", p.id))
 
-    versions = AnamnesisVersion.objects.filter(anamnesis__patient=patient).annotate(yes=Count("answers", filter=Q(answers__answer=True)))
+    versions = AnamnesisVersion.objects.filter(anamnesis__patient=patient).annotate(yes=Count("answers", filter=Q(answers__answer=True, answers__question__section="saude")))
     for v in versions:
         detail = _plural(v.yes, "resposta positiva", "respostas positivas") if v.yes else "Nenhuma resposta positiva"
         items.append(_item(v.saved_at, "anamnese", f"Anamnese salva (versão {v.number})", "anamnesis", v.id, detail))

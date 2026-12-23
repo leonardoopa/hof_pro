@@ -10,7 +10,7 @@ Amount = Annotated[Decimal, PlainSerializer(float, return_type=float, when_used=
 RegionKey = Literal[
     "testa", "temporas", "olheiras", "malar", "nasolabial", "mandibula", "mento", "boca",
     "glabela", "periorbital", "nariz", "zigomatico", "submalar", "gengival",
-    "marionete", "dao", "prejowl", "masseter", "platisma",
+    "marionete", "dao", "prejowl", "masseter", "platisma", "fossa_piriforme",
 ]
 TreatmentKey = Literal["botox", "preenchimento", "bioestimulador", "skinbooster", "outro"]
 TechniqueKey = Literal["bolus", "retroinjecao", "leque", "canula", "microgotas", "papula", "outra", ""]
@@ -55,6 +55,7 @@ class PatientIn(BaseModel):
     birth_date: date | None = None
     phone: str = Field(default="", max_length=30)
     email: EmailStr | Literal[""] = ""
+    cpf: str = Field(default="", max_length=20)  # com ou sem pontuação; a rota normaliza e confere
     notes: str = ""
 
 
@@ -63,6 +64,7 @@ class PatientPatch(BaseModel):
     birth_date: date | None = None
     phone: str | None = Field(default=None, max_length=30)
     email: EmailStr | Literal[""] | None = None
+    cpf: str | None = Field(default=None, max_length=20)  # null limpa, como nos outros campos
     notes: str | None = None
 
 
@@ -72,10 +74,12 @@ class PatientOut(ORM):
     birth_date: date | None
     phone: str
     email: str
+    cpf: str  # só dígitos; o front formata
     notes: str
     anonymized_at: datetime | None = None
     archived_at: datetime | None = None
     created_at: datetime
+    warnings: list[str] = []
 
 
 class PhotoOut(ORM):
@@ -92,12 +96,16 @@ class QuestionOut(ORM):
     key: str
     text: str
     detail_prompt: str
+    kind: str
+    options: list[str]
+    section: str
 
 
 class AnswerIn(BaseModel):
     question_id: int
-    answer: bool
-    detail: str = Field(default="", max_length=500)
+    answer: bool | None = None
+    detail: str = Field(default="", max_length=2000)
+    choices: list[str] = []
 
 
 class AnamnesisIn(BaseModel):
@@ -107,8 +115,9 @@ class AnamnesisIn(BaseModel):
 
 class AnswerOut(ORM):
     question_id: int
-    answer: bool
+    answer: bool | None
     detail: str
+    choices: list[str]
 
 
 class AnamnesisSignatureOut(BaseModel):
@@ -137,8 +146,10 @@ class AnamnesisOut(BaseModel):
 class VersionAnswerOut(ORM):
     question_id: int
     question_text: str
-    answer: bool
+    question_kind: str
+    answer: bool | None
     detail: str
+    choices: list[str]
 
 
 class AnamnesisVersionOut(BaseModel):

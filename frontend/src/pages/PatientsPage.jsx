@@ -4,8 +4,8 @@ import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../api/client'
 import { initials } from '../components/AppLayout'
 import ErrorList from '../components/ErrorList'
-import Modal from '../components/Modal'
 import Onboarding from '../components/Onboarding'
+import PatientDataModal from './PatientDataModal'
 
 export function ageFrom(birthDate) {
   if (!birthDate) return null
@@ -14,59 +14,6 @@ export function ageFrom(birthDate) {
   let age = now.getFullYear() - born.getFullYear()
   if (now < new Date(now.getFullYear(), born.getMonth(), born.getDate())) age -= 1
   return age
-}
-
-function NewPatientModal({ onClose, onCreated }) {
-  const [form, setForm] = useState({ full_name: '', birth_date: '', phone: '', email: '' })
-  const [error, setError] = useState(null)
-  const [busy, setBusy] = useState(false)
-  const set = (field) => (e) => setForm({ ...form, [field]: e.target.value })
-
-  async function submit(e) {
-    e.preventDefault()
-    setBusy(true)
-    setError(null)
-    try {
-      onCreated(await api.patients.create({ ...form, birth_date: form.birth_date || null }))
-    } catch (err) {
-      setError(err)
-      setBusy(false)
-    }
-  }
-
-  return (
-    <Modal title="Novo paciente" onClose={onClose}>
-      <form onSubmit={submit}>
-        <ErrorList error={error} />
-        <label className="field">
-          <span>Nome completo</span>
-          <input className="input" value={form.full_name} onChange={set('full_name')} required minLength={2} autoFocus />
-        </label>
-        <div className="form-row">
-          <label className="field">
-            <span>Nascimento</span>
-            <input className="input" type="date" value={form.birth_date} onChange={set('birth_date')} />
-          </label>
-          <label className="field">
-            <span>Telefone</span>
-            <input className="input" type="tel" value={form.phone} onChange={set('phone')} />
-          </label>
-        </div>
-        <label className="field">
-          <span>E-mail</span>
-          <input className="input" type="email" value={form.email} onChange={set('email')} />
-        </label>
-        <div className="modal-actions">
-          <button type="button" className="btn" onClick={onClose}>
-            Cancelar
-          </button>
-          <button className="btn primary" disabled={busy}>
-            {busy ? 'Salvando…' : 'Cadastrar'}
-          </button>
-        </div>
-      </form>
-    </Modal>
-  )
 }
 
 export default function PatientsPage() {
@@ -116,7 +63,7 @@ export default function PatientsPage() {
           <Search size={17} />
           <input
             className="input"
-            placeholder="Buscar por nome, telefone ou e-mail"
+            placeholder="Buscar por nome, telefone, e-mail ou CPF"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             aria-label="Buscar paciente"
@@ -165,9 +112,9 @@ export default function PatientsPage() {
       </div>
 
       {creating && (
-        <NewPatientModal
+        <PatientDataModal
           onClose={() => setCreating(false)}
-          onCreated={(patient) => navigate(`/pacientes/${patient.id}/anamnese`)}
+          onSaved={(patient) => navigate(`/pacientes/${patient.id}/anamnese`)}
         />
       )}
     </>

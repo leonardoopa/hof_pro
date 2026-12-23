@@ -23,6 +23,7 @@ Dados ficam em volumes Docker: `hofpro_postgres_data` (banco), `hofpro_media_dat
 O caminho de um acesso: navegador → `comunidade_caddy` (HTTPS) → `hof_web:80` → backend. O IP do cliente chega
 até a auditoria do sistema, e o Django sabe que o acesso foi por HTTPS (cookies do admin só trafegam cifrados).
 O Caddy do amazon_pay não grava log de acesso do subdomínio: a busca de pacientes leva o nome na URL.
+O uvicorn do backend também roda com `--no-access-log` (a busca aceita CPF); erros e logs da aplicação continuam.
 
 ## Primeira subida na VPS
 

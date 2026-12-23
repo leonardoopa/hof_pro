@@ -5,21 +5,31 @@ import ErrorList from '../components/ErrorList'
 import Modal from '../components/Modal'
 import { GROUPS, REGIONS, TREATMENTS, regionLabel } from '../planning/regions'
 import { centsToInput, formatBRL, parseBRL } from './money'
+import { THIRD_LABEL } from './tercos'
 
 const treatmentOf = (key) => TREATMENTS.find((t) => t.key === key)
 const treatmentLabel = (key) => treatmentOf(key)?.label ?? key
 const unitOf = (key) => treatmentOf(key)?.unit ?? 'ml'
-const suggestName = (treatment, region) => (region ? `${treatmentLabel(treatment)} — ${regionLabel(region)}` : treatmentLabel(treatment))
+// No seletor de região, o terço completo vale "terco:<grupo>"; o resto é a chave da região ('' = qualquer região).
+const THIRD_PREFIX = 'terco:'
+const thirdOf = (choice) => (choice.startsWith(THIRD_PREFIX) ? choice.slice(THIRD_PREFIX.length) : null)
+const choiceOf = (price) => (price?.pricing === 'terco' ? `${THIRD_PREFIX}${price.group}` : (price?.region ?? ''))
+const placeLabel = (choice) => (thirdOf(choice) ? THIRD_LABEL[thirdOf(choice)] : choice ? regionLabel(choice) : '')
+const suggestName = (treatment, choice) => (choice ? `${treatmentLabel(treatment)} — ${placeLabel(choice)}` : treatmentLabel(treatment))
 
-/** Cria (price = null) ou edita um preço. Regra: preço da região vence o genérico; só um ativo por tratamento + região. */
+/**
+ * Cria (price = null) ou edita um preço. Por unidade: o preço da região vence o genérico; um ativo por tratamento +
+ * região. Terço completo: valor fechado do terço, um ativo por tratamento + terço.
+ */
 function PriceModal({ price, onClose, onSaved }) {
   const [treatment, setTreatment] = useState(price?.treatment ?? 'botox')
-  const [region, setRegion] = useState(price?.region ?? '')
+  const [region, setRegion] = useState(choiceOf(price))
   const [name, setName] = useState(price?.name ?? suggestName('botox', ''))
   const [value, setValue] = useState(price ? centsToInput(price.unit_price_cents) : '')
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
   const nameTouched = useRef(Boolean(price)) // o nome acompanha tratamento e região até a pessoa escrever o próprio
+  const third = thirdOf(region)
 
   const pick = (nextTreatment, nextRegion) => {
     setTreatment(nextTreatment)
@@ -35,7 +45,9 @@ function PriceModal({ price, onClose, onSaved }) {
     if (cents === null) return setError({ messages: ['Informe o preço em reais (ex.: 1.234,56).'] })
     setBusy(true)
     setError(null)
-    const body = { name: name.trim(), treatment, region: region || null, unit_price_cents: cents }
+    const body = third
+      ? { name: name.trim(), treatment, pricing: 'terco', group: third, region: null, unit_price_cents: cents }
+      : { name: name.trim(), treatment, pricing: 'unidade', group: null, region: region || null, unit_price_cents: cents }
     try {
       await (price ? api.finance.updatePriceItem(price.id, body) : api.finance.createPriceItem(body))
       onSaved(price ? 'Preço atualizado.' : 'Preço cadastrado.')
@@ -66,6 +78,7 @@ function PriceModal({ price, onClose, onSaved }) {
               <option value="">Qualquer região</option>
               {GROUPS.map((group) => (
                 <optgroup key={group.key} label={group.label}>
+                  {THIRD_LABEL[group.key] && <option value={`${THIRD_PREFIX}${group.key}`}>{THIRD_LABEL[group.key]}</option>}
                   {REGIONS.filter((r) => r.group === group.key).map((r) => (
                     <option key={r.key} value={r.key}>
                       {r.label}
@@ -89,12 +102,18 @@ function PriceModal({ price, onClose, onSaved }) {
           />
         </label>
         <label className="field">
-          <span>Preço por {unitOf(treatment)} (R$)</span>
+          <span>{third ? 'Preço do terço completo (R$)' : `Preço por ${unitOf(treatment)} (R$)`}</span>
           <input className="input" value={value} onChange={(e) => setValue(e.target.value)} inputMode="decimal" autoComplete="off" placeholder="0,00" autoFocus />
         </label>
-        <p className="fin-hint-block">
-          O preço é por unidade do plano ({unitOf(treatment)}). Sem região, vale para qualquer região do tratamento; havendo preço da região, ele vence.
-        </p>
+        {third ? (
+          <p className="fin-hint-block">
+            Valor fechado do terço inteiro, sem contar {unitOf(treatment)}. O orçamento do plano continua por unidade; quando ele tiver {treatmentLabel(treatment)} em 2 ou mais regiões do terço, aparece a sugestão de trocar essas linhas por este valor.
+          </p>
+        ) : (
+          <p className="fin-hint-block">
+            O preço é por unidade do plano ({unitOf(treatment)}). Sem região, vale para qualquer região do tratamento; havendo preço da região, ele vence.
+          </p>
+        )}
         <div className="modal-actions">
           <button type="button" className="btn" onClick={onClose}>
             Cancelar
@@ -147,7 +166,9 @@ export default function PricesTab({ notify }) {
   return (
     <section>
       <div className="fin-bar">
-        <p className="fin-hint-block">Preços por unidade (U ou ml) usados ao gerar o orçamento a partir de um plano. O preço da região vence o do tratamento em geral.</p>
+        <p className="fin-hint-block">
+          Preços por unidade (U ou ml) usados ao gerar o orçamento a partir de um plano. O preço da região vence o do tratamento em geral. O preço de terço completo é fechado e aparece como sugestão no orçamento.
+        </p>
         <button className="btn primary" onClick={() => setEditing(null)}>
           <Plus size={16} /> Novo preço
         </button>
@@ -189,9 +210,10 @@ export default function PricesTab({ notify }) {
                   <tr key={p.id} className={p.active ? undefined : 'inactive'}>
                     <td>{p.name}</td>
                     <td>{treatmentLabel(p.treatment)}</td>
-                    <td>{p.region ? regionLabel(p.region) : <span className="fin-muted">Qualquer região</span>}</td>
+                    <td>{p.pricing === 'terco' ? THIRD_LABEL[p.group] : p.region ? regionLabel(p.region) : <span className="fin-muted">Qualquer região</span>}</td>
                     <td className="num fin-money">
-                      {formatBRL(p.unit_price_cents)} <span className="fin-muted">/ {unitOf(p.treatment)}</span>
+                      {formatBRL(p.unit_price_cents)}
+                      {p.pricing !== 'terco' && <span className="fin-muted"> / {unitOf(p.treatment)}</span>}
                     </td>
                     <td>
                       <span className={`chip${p.active ? ' ok' : ''}`}>{p.active ? 'Ativo' : 'Inativo'}</span>

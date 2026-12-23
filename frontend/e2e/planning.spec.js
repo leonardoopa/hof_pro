@@ -59,7 +59,7 @@ async function openWithPlan(page, points, { apply = false, photo = false, before
   return { ...context, plan }
 }
 
-/** Todas as posições do rosto de referência como pontos, sem quantidade: 19 regiões e 33 hotspots. */
+/** Todas as posições do rosto de referência como pontos, sem quantidade: 20 regiões e 35 hotspots. */
 const everyPosition = () =>
   MODEL_TEMPLATE.map(({ region, point_key, x, y }) => ({ region, point_key, x, y, treatment: 'preenchimento', amount: 0 }))
 
@@ -203,7 +203,7 @@ test.describe('rosto de referência', () => {
     await expect(page.locator('.planning input[type=file]')).toHaveCount(0)
     await expect(page.locator('.hotspot'), 'plano vazio, sem pontos prontos').toHaveCount(0)
     await expect(page.locator('.hud-hint.hud-top')).toHaveText('Toque numa região do rosto para ampliar.')
-    await expect(regionJump(page).locator('option:not([value=""])')).toHaveCount(19)
+    await expect(regionJump(page).locator('option:not([value=""])')).toHaveCount(20)
     await expect(regionJump(page).locator('optgroup')).toHaveCount(4)
     await expect(unsavedNote(page)).toHaveCount(0)
     expect(appErrors(errors)).toEqual([])
@@ -278,7 +278,7 @@ test.describe('zoom de região', () => {
         else await expect.soft(page.locator('.risk-note')).toHaveCount(0)
 
         await backToOverview(page).click()
-        await expect(page.locator('.hotspot')).toHaveCount(33)
+        await expect(page.locator('.hotspot')).toHaveCount(35)
       })
     }
     expect(appErrors(errors)).toEqual([])
@@ -306,14 +306,14 @@ test.describe('zoom de região', () => {
     const names = await page.locator('.pname').allTextContents()
     expect(names.sort()).toEqual(Object.values(REGIONS.find((r) => r.key === 'boca').points).sort())
     await backToOverview(page).click()
-    await expect(page.locator('.hotspot')).toHaveCount(33)
+    await expect(page.locator('.hotspot')).toHaveCount(35)
     expect(appErrors(errors)).toEqual([])
   })
 
-  test('todos os 33 hotspots recebem o clique, sem um cobrir o outro', async ({ page }) => {
+  test('todos os 35 hotspots recebem o clique, sem um cobrir o outro', async ({ page }) => {
     const { errors } = await openWithEveryPosition(page)
     const hotspots = page.locator('.hotspot')
-    for (let i = 0; i < 33; i++) await hotspots.nth(i).click({ trial: true, timeout: 3000 })
+    for (let i = 0; i < 35; i++) await hotspots.nth(i).click({ trial: true, timeout: 3000 })
     expect(appErrors(errors)).toEqual([])
   })
 })
@@ -482,6 +482,50 @@ test.describe('o rosto é o alvo', () => {
     expect(appErrors(errors)).toEqual([])
   })
 })
+
+// Fossa piriforme fica entre a asa do nariz, o LLSAN e o sulco nasolabial: o toque precisa cair na região certa.
+for (const { width, height } of [
+  { width: 1280, height: 900 },
+  { width: 390, height: 844 },
+]) {
+  test.describe(`fossa piriforme em ${width}x${height}`, () => {
+    test.use({ viewport: { width, height } })
+
+    test('tocar na base da asa do nariz abre a fossa piriforme do lado certo, sem roubar Nariz nem Nasolabial', async ({ page }) => {
+      const { errors } = await openEmpty(page)
+      const sides = page.getByRole('group', { name: 'Lado do rosto' })
+      const opens = async (where, label, side) => {
+        await pageSettled(page)
+        const stage = await page.locator('.stage').boundingBox()
+        await page.locator('.stage').click({ position: { x: stage.width * where.x, y: stage.height * where.y } })
+        await expect(page.locator('.stage-toolbar strong')).toHaveText(label)
+        if (side) await expect(sides.getByRole('button', { name: side })).toHaveAttribute('aria-pressed', 'true')
+        await settled(page)
+        await backToOverview(page).click()
+        await settled(page)
+      }
+      const toward = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t })
+      const fossaD = centerOf('fossa_piriforme', 'D')
+      const fossaE = centerOf('fossa_piriforme', 'E')
+      const sulcoD = centerOf('nasolabial', 'D')
+      const sulcoE = centerOf('nasolabial', 'E')
+
+      await opens(fossaD, 'Fossa piriforme', 'Lado direito')
+      await opens(fossaE, 'Fossa piriforme', 'Lado esquerdo')
+      await opens(centerOf('nariz'), 'Nariz')
+      await opens(MODEL_TEMPLATE.find((p) => p.region === 'nariz' && p.point_key === 'ponta'), 'Nariz')
+      await opens(sulcoD, 'Nasolabial', 'Lado direito')
+      await opens(sulcoE, 'Nasolabial', 'Lado esquerdo')
+      // no sulco, um pouco acima do ponto sugerido (na direção da asa), ainda é Nasolabial
+      await opens(toward(sulcoD, fossaD, 0.35), 'Nasolabial', 'Lado direito')
+      await opens(centerOf('gengival', 'D'), 'Sorriso gengival (LLSAN)', 'Lado direito')
+
+      await regionJump(page).selectOption({ label: 'Fossa piriforme' })
+      await expect(page.locator('.risk-note')).toHaveText('Preenchedor: risco vascular alto (artéria angular).')
+      expect(appErrors(errors)).toEqual([])
+    })
+  })
+}
 
 /** Pedidos que gravariam o plano (POST/PUT em /plans). */
 function planWrites(page) {
@@ -777,7 +821,7 @@ test.describe('ocultar pontos', () => {
     await openRegion(page, 'Testa')
     await plus(page, 0).click()
     await backToOverview(page).click()
-    await expect(page.locator('.hotspot')).toHaveCount(33)
+    await expect(page.locator('.hotspot')).toHaveCount(35)
     await expect(page.locator('.dot')).toHaveCount(1)
 
     await page.getByRole('button', { name: 'Ocultar pontos' }).click()
@@ -786,7 +830,7 @@ test.describe('ocultar pontos', () => {
     await expect(referenceFace(page)).toBeVisible()
 
     await page.getByRole('button', { name: 'Mostrar pontos' }).click()
-    await expect(page.locator('.hotspot')).toHaveCount(33)
+    await expect(page.locator('.hotspot')).toHaveCount(35)
     await expect(page.locator('.dot')).toHaveCount(1)
     expect(appErrors(errors)).toEqual([])
   })
@@ -882,7 +926,7 @@ test.describe('edição na região ampliada', () => {
     await expect(page.locator('.prow')).toHaveCount(0)
     await expect(page.getByText('Nenhum ponto nesta região')).toBeVisible()
     await backToOverview(page).click()
-    await expect(page.locator('.hotspot')).toHaveCount(32)
+    await expect(page.locator('.hotspot')).toHaveCount(34)
     expect(appErrors(errors)).toEqual([])
   })
 })
@@ -903,7 +947,7 @@ test.describe('salvar e recarregar', () => {
     await expect(unsavedNote(page)).toHaveCount(0)
 
     await page.reload()
-    await expect(page.locator('.hotspot')).toHaveCount(33)
+    await expect(page.locator('.hotspot')).toHaveCount(35)
     await expect(summary(page, 'Total de ml')).toHaveText('0,9 ml')
     await expect(summary(page, 'Número de áreas')).toHaveText('1 área')
     await expect(unsavedNote(page)).toHaveCount(0)
@@ -932,12 +976,12 @@ test.describe('salvar e recarregar', () => {
     await saveButton(page).click()
     await expect(page.getByRole('status').filter({ hasText: 'Plano salvo' })).toBeVisible()
     await backToOverview(page).click()
-    await expect(page.locator('.hotspot')).toHaveCount(32)
+    await expect(page.locator('.hotspot')).toHaveCount(34)
 
     await page.reload()
     // Região sem ponto não tem hotspot: o Mento não volta, e as outras 18 seguem com os pontos salvos.
     await expect(page.locator('.hotspot[aria-label^="Mento"]')).toHaveCount(0)
-    await expect(page.locator('.hotspot')).toHaveCount(32)
+    await expect(page.locator('.hotspot')).toHaveCount(34)
     expect(appErrors(errors)).toEqual([])
   })
 })
@@ -978,7 +1022,7 @@ for (const { width, height } of [
       await page.screenshot({ path: shot(`hotspots-vazio-${width}x${height}.png`), fullPage: true })
       const stage = await stageRect(page)
       const spots = await rectsOf(page, '.hotspot')
-      expect(spots).toHaveLength(33)
+      expect(spots).toHaveLength(35)
 
       let closest = { distance: Infinity }
       for (let i = 0; i < spots.length; i++) {
@@ -995,19 +1039,19 @@ for (const { width, height } of [
       expect.soft(overflow.scroll, overflow.offenders).toBeLessThanOrEqual(overflow.viewport)
 
       const hotspots = page.locator('.hotspot')
-      for (let i = 0; i < 33; i++) await hotspots.nth(i).click({ trial: true, timeout: 3000 })
+      for (let i = 0; i < 35; i++) await hotspots.nth(i).click({ trial: true, timeout: 3000 })
       expect(appErrors(errors)).toEqual([])
     })
 
     test('com todas as regiões preenchidas, os rótulos fixos não se sobrepõem', async ({ page }) => {
       const { errors } = await openWithPlan(page, everyRegionFilled())
-      await expect(page.locator('.hotspot')).toHaveCount(33)
-      await expect(page.locator('.hotspot.filled')).toHaveCount(33)
+      await expect(page.locator('.hotspot')).toHaveCount(35)
+      await expect(page.locator('.hotspot.filled')).toHaveCount(35)
       await page.screenshot({ path: shot(`rotulos-preenchido-${width}x${height}.png`), fullPage: true })
       await page.locator('.stage').screenshot({ path: shot(`rotulos-palco-${width}x${height}.png`) })
 
       const labels = await rectsOf(page, '.hotspot.show-label .hotspot-label')
-      measure(`${width}x${height}: rótulos fixos`, labels.length, 'de 33:', labels.map((l) => l.name).join(' | '))
+      measure(`${width}x${height}: rótulos fixos`, labels.length, 'de 35:', labels.map((l) => l.name).join(' | '))
       expect(labels.length, 'pelo menos um rótulo fixo aparece').toBeGreaterThan(0)
       const collisions = []
       for (let i = 0; i < labels.length; i++) {
@@ -1022,7 +1066,7 @@ for (const { width, height } of [
 
     test('com todas as regiões preenchidas, nenhum rótulo fixo é cortado pela borda do palco', async ({ page }) => {
       const { errors } = await openWithPlan(page, everyRegionFilled())
-      await expect(page.locator('.hotspot.filled')).toHaveCount(33)
+      await expect(page.locator('.hotspot.filled')).toHaveCount(35)
       const labels = await rectsOf(page, '.hotspot.show-label .hotspot-label')
       expect(outside(labels, await stageRect(page))).toEqual([])
       expect(appErrors(errors)).toEqual([])
@@ -1030,7 +1074,7 @@ for (const { width, height } of [
 
     test('com todas as regiões preenchidas, rótulo fixo e hotspot de outra região não se cobrem', async ({ page }) => {
       const { errors } = await openWithPlan(page, everyRegionFilled())
-      await expect(page.locator('.hotspot.filled')).toHaveCount(33)
+      await expect(page.locator('.hotspot.filled')).toHaveCount(35)
       const spots = await rectsOf(page, '.hotspot')
       const labels = await rectsOf(page, '.hotspot.show-label .hotspot-label')
       const covered = labels.flatMap((label) =>
@@ -1171,7 +1215,7 @@ test.describe('lote novo pelo planejamento', () => {
     await saveButton(page).click()
     await expect(page.getByRole('status').filter({ hasText: 'Plano salvo' })).toBeVisible()
     await page.reload()
-    await expect(page.locator('.hotspot')).toHaveCount(33)
+    await expect(page.locator('.hotspot')).toHaveCount(35)
     await openRegion(page, 'Testa')
     await expect(chosenLot(page)).toContainText('lote BTX-01')
 

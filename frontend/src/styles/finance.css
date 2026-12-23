@@ -140,3 +140,18 @@
   .fin-actions-side .btn { flex: 1 1 auto; }
   .fin-month { width: 100%; }
 }
+
+/* terço completo: sugestão de troca e confirmação com Desfazer (acima das linhas do rascunho) */
+.fin-thirds { display: grid; gap: var(--space-2); margin-bottom: var(--space-4); }
+.fin-third { display: flex; align-items: center; gap: var(--space-3); padding: 10px var(--space-3) 10px 14px; border: 1px solid color-mix(in srgb, var(--primary) 22%, transparent); border-radius: var(--radius-sm); background: var(--primary-soft); color: var(--primary-strong); font-size: var(--text-md); }
+.fin-third > svg { flex: none; }
+.fin-third p { flex: 1 1 auto; margin: 0; line-height: var(--leading); color: var(--text); }
+.fin-third strong { font-weight: var(--weight-semibold); color: var(--primary-strong); }
+.fin-third .btn { flex: none; white-space: nowrap; }
+.fin-third.done { background: var(--ok-soft); border-color: color-mix(in srgb, var(--ok) 25%, transparent); color: var(--ok); }
+.fin-third.done strong { color: var(--ok); }
+@media (max-width: 720px) {
+  .fin-third { flex-wrap: wrap; align-items: flex-start; }
+  .fin-third p { flex: 1 1 calc(100% - 32px); }
+  .fin-third .btn { margin-left: 28px; }
+}
