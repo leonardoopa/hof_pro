@@ -673,6 +673,42 @@ test.describe('ponto nasce do toque', () => {
     expect(appErrors(errors)).toEqual([])
   })
 
+  test('o enquadramento não muda ao tocar: o ponto fica onde foi tocado e os anteriores não saem do lugar', async ({ page }) => {
+    const { errors } = await openEmpty(page)
+    await openRegion(page, 'Mento')
+    const frame = () => page.locator('.stage-inner').evaluate((el) => el.style.transform)
+    // Posição na tela relativa ao palco: a página pode rolar para mostrar o painel, o palco vai junto.
+    const onStage = async (locator) => {
+      const stage = await page.locator('.stage').boundingBox()
+      const box = await locator.boundingBox()
+      return { x: box.x + box.width / 2 - stage.x, y: box.y + box.height / 2 - stage.y }
+    }
+    const gap = (a, b) => Math.hypot(a.x - b.x, a.y - b.y)
+    const before = await frame()
+    const stage = await page.locator('.stage').boundingBox()
+
+    // Perto da borda de baixo à esquerda: antes, o ponto novo entrava no enquadramento e o zoom mudava.
+    await tapStage(page, 0.08, 0.92)
+    await expect(page.locator('.pt')).toHaveCount(1)
+    await settled(page)
+    expect(await frame(), 'zoom igual depois do toque').toBe(before)
+    const first = await onStage(page.locator('.pt').first())
+    expect(gap(first, { x: stage.width * 0.08, y: stage.height * 0.92 }), 'ponto sob o toque (px)').toBeLessThan(3)
+
+    await treatmentButton(page, 'Botox').click()
+    await tapStage(page, 0.92, 0.08)
+    await expect(page.locator('.pt')).toHaveCount(2)
+    await settled(page)
+    expect(await frame(), 'zoom igual depois do segundo toque').toBe(before)
+    expect(gap(await onStage(page.locator('.pt').first()), first), 'primeiro ponto no mesmo lugar (px)').toBeLessThan(3)
+
+    // Tocar de novo no mesmo lugar acerta o ponto que já está lá: escolhe, não duplica.
+    await tapStage(page, 0.08, 0.92)
+    await expect(page.locator('.pt')).toHaveCount(2)
+    await expect(page.locator('.pt').first()).toHaveClass(/selected/)
+    expect(appErrors(errors)).toEqual([])
+  })
+
   test('salvar e recarregar', async ({ page }) => {
     const { errors, api, patient } = await openEmpty(page)
     await openRegion(page, 'Nariz')
