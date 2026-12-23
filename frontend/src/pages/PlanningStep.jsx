@@ -190,12 +190,11 @@ export default function PlanningStep() {
         behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
       }),
     )
-  // O painel do ponto fica abaixo do rosto e muda de altura (pendente, escolhido, próximos): continua inteiro na tela.
-  const pointCount = points.length
-  const selectedPending = points.find((p) => p.uid === selected)?.pending
+  // Rola só ao abrir a região, ao criar um ponto pelo toque e ao escolher no painel abaixo do rosto (que muda de altura).
+  // Escolher um ponto na lista não rola: no celular a lista fica abaixo do rosto e a página voltaria para cima.
   useEffect(() => {
     if (zone) reveal()
-  }, [zone?.region, zone?.side, selected, selectedPending, nextOpen, Boolean(nextTreatment), pointCount])
+  }, [zone?.region, zone?.side])
 
   // ---- edição de pontos ----
   const edit = (fn) => {
@@ -236,12 +235,19 @@ export default function PlanningStep() {
   }
 
   // Toque livre na região cria um ponto sem nome, com o último tratamento escolhido (ou pendente, sem nenhum).
+  // Escolha feita no painel abaixo do rosto: o painel muda de altura e continua inteiro na tela.
+  function pickInPanel(id, key) {
+    chooseTreatment(id, key)
+    reveal()
+  }
+
   function addPoint(x, y) {
     const point = withUid(newPoint({ x, y, zone, nextTreatment }))
     edit((ps) => [...ps, point])
     setSelected(point.uid)
     setNextOpen(false)
     setShowMarks(true) // o ponto novo precisa aparecer
+    reveal() // o painel do ponto aparece ou muda de altura abaixo do rosto
   }
 
   function openRegion(region, side) {
@@ -536,6 +542,7 @@ export default function PlanningStep() {
                       onPick={(key) => {
                         setNextTreatment(key)
                         setNextOpen(false)
+                        reveal()
                       }}
                     />
                     <button className="icon-btn" onClick={() => setNextOpen(false)} aria-label="Fechar sem trocar">
@@ -550,7 +557,7 @@ export default function PlanningStep() {
                       <span className="badge" style={{ '--c': colorOf(selectedPoint) }}>
                         {selectedIndex + 1}
                       </span>
-                      <TreatmentPicker title="Qual tratamento neste ponto?" value={null} onPick={(key) => chooseTreatment(selectedPoint.uid, key)} />
+                      <TreatmentPicker title="Qual tratamento neste ponto?" value={null} onPick={(key) => pickInPanel(selectedPoint.uid, key)} />
                       <button className="icon-btn hud-remove" onClick={() => removePoint(selectedPoint.uid)} aria-label="Remover o ponto selecionado">
                         <Trash2 size={16} />
                       </button>
@@ -583,7 +590,7 @@ export default function PlanningStep() {
                       <TreatmentPicker
                         title="Tratamento deste ponto"
                         value={selectedPoint.treatment}
-                        onPick={(key) => chooseTreatment(selectedPoint.uid, key)}
+                        onPick={(key) => pickInPanel(selectedPoint.uid, key)}
                       />
                     </div>
                   ))
@@ -594,7 +601,10 @@ export default function PlanningStep() {
                       type="button"
                       className="hud-next"
                       style={{ '--c': treatmentOf(nextTreatment).color }}
-                      onClick={() => setNextOpen(true)}
+                      onClick={() => {
+                        setNextOpen(true)
+                        reveal()
+                      }}
                       aria-haspopup="true"
                       title="Trocar o tratamento dos próximos pontos"
                     >

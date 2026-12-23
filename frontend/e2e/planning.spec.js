@@ -1197,3 +1197,33 @@ test.describe('lote novo pelo planejamento', () => {
     expect(appErrors(errors).filter((line) => !line.includes('status of 409'))).toEqual([])
   })
 })
+
+test.describe('celular (390x844)', () => {
+  test.use({ viewport: { width: 390, height: 844 } })
+
+  test('escolher um ponto na lista não rola a página de volta para o rosto', async ({ page }) => {
+    const { errors } = await openWithEveryPosition(page)
+    await openRegion(page, 'Testa')
+    await page.waitForTimeout(500) // a rolagem suave ao abrir a região termina
+    const top = (locator) => locator.evaluate((el) => el.getBoundingClientRect().top)
+
+    // Primeiro toque: a linha escolhida fica onde estava na tela.
+    await row(page, 4).locator('.badge').scrollIntoViewIfNeeded()
+    const rowTop = await top(row(page, 4))
+    await row(page, 4).locator('.badge').click()
+    await expect(row(page, 4)).toHaveClass(/selected/)
+    await page.waitForTimeout(600)
+    // O detalhe da linha de cima fecha e a linha pode subir; descer seria a página voltando para o rosto.
+    expect((await top(row(page, 4))) - rowTop, 'a linha não desceu na tela (px)').toBeLessThan(40)
+
+    // Segundo toque, com o detalhe aberto abaixo: nada acima muda de altura, então a rolagem não pode diminuir.
+    await row(page, 3).locator('.badge').scrollIntoViewIfNeeded()
+    const scrolled = await page.evaluate(() => window.scrollY)
+    await row(page, 3).locator('.badge').click()
+    await expect(row(page, 3)).toHaveClass(/selected/)
+    await page.waitForTimeout(600)
+    expect(await page.evaluate(() => window.scrollY), 'a página não voltou para cima').toBeGreaterThanOrEqual(scrolled)
+    await expect(page.getByText('Técnica', { exact: true })).toBeInViewport()
+    expect(appErrors(errors)).toEqual([])
+  })
+})
