@@ -862,7 +862,10 @@ textarea.input {
   *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
+    /* entradas escalonadas (chips, ferramentas) não ficam invisíveis esperando o atraso */
+    animation-delay: 0s !important;
     transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
     scroll-behavior: auto !important;
   }
 }
