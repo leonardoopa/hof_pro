@@ -190,9 +190,12 @@ export default function PlanningStep() {
         behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
       }),
     )
+  // O painel do ponto fica abaixo do rosto e muda de altura (pendente, escolhido, próximos): continua inteiro na tela.
+  const pointCount = points.length
+  const selectedPending = points.find((p) => p.uid === selected)?.pending
   useEffect(() => {
     if (zone) reveal()
-  }, [zone?.region, zone?.side])
+  }, [zone?.region, zone?.side, selected, selectedPending, nextOpen, Boolean(nextTreatment), pointCount])
 
   // ---- edição de pontos ----
   const edit = (fn) => {

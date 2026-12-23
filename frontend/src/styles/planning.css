@@ -668,24 +668,24 @@
   accent-color: var(--primary);
 }
 
-/* ---------- controles sobre a imagem ---------- */
-.hud-bottom,
+/* ---------- controles da região aberta ---------- */
 .hud-hint.hud-top {
   position: absolute;
   z-index: 6;
 }
+/* Painel do ponto logo abaixo do rosto, em qualquer largura: nada cobre a região, e todo o rosto aceita toque. */
 .hud-bottom {
-  left: var(--space-3);
-  right: var(--space-3);
-  bottom: var(--space-3);
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   gap: var(--space-2);
-  pointer-events: none;
+  margin-top: var(--space-3);
 }
-.hud-bottom > * {
-  pointer-events: auto;
+/* Com o painel embaixo, o rosto ampliado encolhe para os dois caberem na tela. */
+@media (min-width: 561px) {
+  .planner.zoomed .planner-stage {
+    --stage-h: clamp(420px, calc(100vh - 300px), 1100px);
+  }
 }
 .hud-bottom .treatments {
   justify-content: flex-start;
@@ -726,7 +726,7 @@
   white-space: nowrap;
   pointer-events: none;
 }
-/* cartão sobre a imagem: o ponto escolhido (tratamento, quantidade, remover) ou a escolha dos próximos pontos */
+/* cartão abaixo da imagem: o ponto escolhido (tratamento, quantidade, remover) ou a escolha dos próximos pontos */
 .hud-card {
   display: grid;
   gap: var(--space-2);
@@ -735,7 +735,7 @@
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--surface);
-  box-shadow: var(--shadow-lg);
+  box-shadow: var(--shadow);
   animation: pop-in 0.3s var(--ease) both;
 }
 .hud-point-row {
@@ -825,10 +825,9 @@
   gap: var(--space-2);
   min-height: 36px;
   padding: 6px 12px 6px 13px;
-  border: 1px solid transparent;
+  border: 1px solid var(--line);
   border-radius: var(--radius-pill);
-  background: var(--glass);
-  backdrop-filter: blur(10px);
+  background: var(--surface);
   box-shadow: var(--shadow-sm);
   color: var(--text);
   font-size: var(--text-sm);
@@ -971,15 +970,13 @@
   .totals span {
     padding: 4px 9px;
   }
-  /* no celular o painel do ponto fica abaixo do rosto: não cobre a região e cabe alvo de toque de 44 px */
+  /* no celular o painel ocupa a largura toda, com alvo de toque de 44 px */
   .hud-bottom {
-    position: static;
     margin-top: var(--space-2);
     justify-items: stretch;
   }
   .hud-card {
     width: 100%;
-    box-shadow: var(--shadow);
     animation-name: hud-fade;
   }
   .hud-bottom .treatments {
@@ -1042,8 +1039,6 @@
   }
   .hud-next {
     min-height: 44px;
-    background: var(--surface);
-    border-color: var(--line);
   }
   .hud-hint.hud-top {
     white-space: normal;

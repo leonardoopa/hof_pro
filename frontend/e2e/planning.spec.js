@@ -635,6 +635,44 @@ test.describe('ponto nasce do toque', () => {
     expect(appErrors(errors)).toEqual([])
   })
 
+  test('o painel do ponto fica abaixo do rosto: a parte de baixo da região aceita toque (1280x900)', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 })
+    const { errors } = await openEmpty(page)
+    const overlap = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
+    for (const label of ['Mento', 'Platisma (pescoço)']) {
+      await test.step(label, async () => {
+        await openRegion(page, label)
+        const before = await page.locator('.pt').count()
+        await tapStage(page, 0.5, 0.5)
+        await expect(page.locator('.pt')).toHaveCount(before + 1)
+        await expect(page.locator('.hud-point')).toBeVisible()
+        await settled(page)
+        const stage = await page.locator('.stage').boundingBox()
+        const hud = await page.locator('.hud-bottom').boundingBox()
+        expect(overlap(stage, hud), `painel sobre o rosto em ${label}`).toBe(false)
+
+        // Medido antes do toque: depois dele a página rola para mostrar o painel inteiro.
+        const inner = await page.locator('.stage-inner').boundingBox()
+        const tap = await tapStage(page, 0.5, 0.9)
+        await expect(page.locator('.pt')).toHaveCount(before + 2)
+        await settled(page)
+        const stageAfter = await page.locator('.stage').boundingBox()
+        const added = await page.locator('.pt.selected').boundingBox()
+        const center = { x: added.x + added.width / 2, y: added.y + added.height / 2 }
+        const at = await fractionOf(page.locator('.pt.selected'))
+        expect(at.y, 'ponto novo onde foi o toque').toBeCloseTo((tap.y - inner.y) / inner.height, 1)
+        expect(center.y - stageAfter.y, 'ponto novo na faixa de baixo do rosto').toBeGreaterThan(stageAfter.height * 0.75)
+        const overflow = await horizontalOverflow(page)
+        expect.soft(overflow.scroll, overflow.offenders).toBeLessThanOrEqual(overflow.viewport)
+        await expect.soft(page.locator('.zone-panel'), 'lista da região continua ao lado').toBeVisible()
+        const panel = await page.locator('.zone-panel').boundingBox()
+        expect.soft(panel.x, 'lista à direita do rosto').toBeGreaterThan(stage.x + stage.width)
+        await backToOverview(page).click()
+      })
+    }
+    expect(appErrors(errors)).toEqual([])
+  })
+
   test('salvar e recarregar', async ({ page }) => {
     const { errors, api, patient } = await openEmpty(page)
     await openRegion(page, 'Nariz')
