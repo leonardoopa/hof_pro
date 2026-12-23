@@ -1,6 +1,4 @@
 // Preparação dos testes pela API, para cada teste começar direto na tela que ele exercita.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
 import { expect } from '@playwright/test'
 
 let counter = 0
@@ -74,40 +72,4 @@ export async function syntheticPhoto(page, { width = 800, height = 1000 } = {}) 
     [width, height],
   )
   return { name: 'sintetica.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(dataUrl.split(',')[1], 'base64') }
-}
-
-const PORTRAIT_URL = 'https://storage.googleapis.com/mediapipe-assets/portrait.jpg'
-const PORTRAIT_PATH = join(import.meta.dirname, '.cache', 'portrait.jpg')
-const HEAD_CROP = { x: 190, y: 0, width: 420, height: 525 } // o original é de meio corpo; a foto clínica enquadra cabeça e pescoço
-
-/**
- * Retrato de exemplo do próprio MediaPipe, recortado na cabeça, para o teste com detecção real. Baixado sob demanda
- * para uma pasta ignorada pelo git: nenhuma foto de pessoa entra no repositório. Devolve null sem rede (o teste deve pular).
- */
-export async function samplePortrait(page) {
-  if (!existsSync(PORTRAIT_PATH)) {
-    try {
-      const res = await fetch(PORTRAIT_URL)
-      if (!res.ok) return null
-      mkdirSync(dirname(PORTRAIT_PATH), { recursive: true })
-      writeFileSync(PORTRAIT_PATH, Buffer.from(await res.arrayBuffer()))
-    } catch {
-      return null
-    }
-  }
-  const source = `data:image/jpeg;base64,${readFileSync(PORTRAIT_PATH).toString('base64')}`
-  const dataUrl = await page.evaluate(
-    async ([src, { x, y, width, height }]) => {
-      const img = new Image()
-      img.src = src
-      await img.decode()
-      const canvas = document.createElement('canvas')
-      canvas.width = width
-      canvas.height = height
-      canvas.getContext('2d').drawImage(img, x, y, width, height, 0, 0, width, height)
-      return canvas.toDataURL('image/jpeg', 0.95)
-    },
-    [source, HEAD_CROP],
-  )
-  return { name: 'retrato.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(dataUrl.split(',')[1], 'base64') }
 }
