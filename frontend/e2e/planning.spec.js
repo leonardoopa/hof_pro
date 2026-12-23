@@ -2,6 +2,7 @@ import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { REGIONS } from '../src/planning/regions.js'
 import { MODEL_TEMPLATE } from '../src/planning/modelFace.js'
+import { PENDING_COLOR } from '../src/planning/pointFlow.js'
 import { blockFaceDetection, collectPageErrors, createPatient, signIn, syntheticPhoto } from './helpers.js'
 
 const planningUrl = (patient) => `/pacientes/${patient.id}/planejamento`
@@ -469,7 +470,8 @@ function planWrites(page) {
   return writes
 }
 
-const NEUTRAL = 'rgb(139, 134, 150)' // #8b8696, ponto pendente
+// Cor do ponto pendente, em rgb como o navegador devolve.
+const NEUTRAL = `rgb(${PENDING_COLOR.match(/\w\w/g).map((h) => parseInt(h, 16)).join(', ')})`
 
 test.describe('ponto nasce do toque', () => {
   test('primeiro toque cria ponto pendente e pergunta o tratamento', async ({ page }) => {
@@ -600,6 +602,7 @@ test.describe('ponto nasce do toque', () => {
 
     await backToOverview(page).click()
     await expect(page.locator('.hotspot.pending')).toHaveCount(1)
+    await expect(page.locator('.hotspot.pending')).toHaveCSS('--pending', PENDING_COLOR)
     await expect(page.locator('.dot'), 'pendente não tem quantidade para desenhar').toHaveCount(0)
     await openRegion(page, 'Testa')
     await expect(page.locator('.pt')).toHaveCount(0)

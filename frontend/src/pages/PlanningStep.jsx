@@ -9,7 +9,7 @@ import Modal from '../components/Modal'
 import FaceStage from '../planning/FaceStage'
 import { MODEL_FACE, MODEL_TEMPLATE } from '../planning/modelFace'
 import NewLotModal from '../planning/NewLotModal'
-import { PENDING_COLOR, hasPending, newPoint, nextLabel, withTreatment } from '../planning/pointFlow'
+import { colorOf, hasPending, newPoint, nextLabel, withTreatment } from '../planning/pointFlow'
 import TreatmentPicker from '../planning/TreatmentPicker'
 import {
   BILATERAL,
@@ -36,8 +36,6 @@ const clamp = (n, min, max) => Math.min(max, Math.max(min, n))
 const round4 = (n) => Math.round(n * 10000) / 10000
 
 const clampAmount = (n) => clamp(round2(n), 0, 200)
-
-const colorOf = (p) => (p.pending ? PENDING_COLOR : treatmentOf(p.treatment).color)
 // Objeto fixo: o ErrorList rola até a mensagem quando ela muda, não a cada render.
 const SAVE_BLOCKED = { message: 'Escolha o tratamento do ponto marcado antes de salvar.' }
 

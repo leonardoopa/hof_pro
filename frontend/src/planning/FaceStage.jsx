@@ -1,13 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { fitLabels, spreadHotspots } from './layout'
-import { PENDING_COLOR } from './pointFlow'
+import { PENDING_COLOR, colorOf } from './pointFlow'
 import { REGIONS, SIDE_LABEL, describeTotals, pointLabel, regionLabel, totalsOf, treatmentOf, formatAmount } from './regions'
 
 const clamp = (n, min, max) => Math.min(max, Math.max(min, n))
 
 const inZone = (p, zone) => p.region === zone.region && p.side === zone.side
-
-const colorOf = (p) => (p.pending ? PENDING_COLOR : treatmentOf(p.treatment).color)
 
 // Palco estreito (celular): janela mínima e folga menores, para a região aberta encher o palco.
 const NARROW_STAGE = 600
@@ -142,7 +140,7 @@ export default function FaceStage({
     <div
       ref={stageRef}
       className={`stage ${zone && !readOnly ? 'marking' : ''} ${readOnly ? 'read-only' : ''} ${picking && aim ? 'aiming' : ''}`}
-      style={{ '--aspect': aspect }}
+      style={{ '--aspect': aspect, '--pending': PENDING_COLOR }}
       onPointerMove={(e) => {
         if (!picking || e.pointerType !== 'mouse') return
         const next = nearest(e)

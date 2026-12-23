@@ -355,7 +355,7 @@
 }
 .hotspot.pending::before {
   border-style: dashed;
-  background: color-mix(in srgb, #8b8696 70%, transparent);
+  background: color-mix(in srgb, var(--pending) 75%, transparent);
 }
 .pt-n {
   font-size: var(--text-xs);

@@ -1,6 +1,7 @@
 // Checks puros de pointFlow.js: o ponto que nasce do toque e a troca de tratamento.
 import assert from 'node:assert/strict'
-import { hasPending, newPoint, nextLabel, withTreatment } from './pointFlow.js'
+import { PENDING_COLOR, colorOf, hasPending, newPoint, nextLabel, withTreatment } from './pointFlow.js'
+import { TREATMENTS, treatmentOf } from './regions.js'
 
 const zone = { region: 'nariz', side: 'C' }
 
@@ -47,5 +48,11 @@ assert.equal(hasPending([botox, pending]), true)
 assert.equal(nextLabel('botox'), 'Próximos pontos: Botox 2 U')
 assert.equal(nextLabel('preenchimento'), 'Próximos pontos: Preenchimento 0,2 ml')
 assert.equal(nextLabel('bioestimulador'), 'Próximos pontos: Bioestimulador 0,5 ml')
+
+// Pendente tem cor própria: não se confunde com nenhum tratamento (nem com "Outro").
+for (const t of TREATMENTS) assert.notEqual(PENDING_COLOR.toLowerCase(), t.color.toLowerCase(), `cor do pendente igual à de ${t.label}`)
+assert.equal(colorOf(pending), PENDING_COLOR)
+assert.equal(colorOf(botox), treatmentOf('botox').color)
+assert.equal(colorOf({ treatment: 'outro', amount: 0 }), treatmentOf('outro').color)
 
 console.log('pointFlow.check: ok')

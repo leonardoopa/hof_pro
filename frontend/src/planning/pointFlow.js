@@ -2,8 +2,13 @@
 // sem quantidade, e o plano não salva até a profissional escolher. Depois, cada toque repete o último tratamento.
 import { formatAmount, treatmentOf } from './regions.js'
 
-/** Cor do ponto pendente (neutra), no rosto, na lista e no painel. */
-export const PENDING_COLOR = '#8b8696'
+/**
+ * Cor do ponto pendente, no rosto, na lista e no painel: ardósia fria, longe das cores dos tratamentos (o "Outro" é um
+ * cinza quente). O CSS recebe a mesma cor pela variável --pending, posta no palco.
+ */
+export const PENDING_COLOR = '#5f6e82'
+
+export const colorOf = (point) => (point.pending ? PENDING_COLOR : treatmentOf(point.treatment).color)
 
 export function newPoint({ x, y, zone, nextTreatment }) {
   const base = { region: zone.region, side: zone.side, point_key: '', x, y }
