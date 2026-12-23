@@ -294,7 +294,7 @@ test('evolução: a câmera da etiqueta usa a câmera traseira e não mostra o g
   expect(appErrors(errors)).toEqual([])
 })
 
-test('evolução: com a etiqueta mais nova o planejamento abre na frontal, e ocultar dados esconde as etiquetas', async ({ page }) => {
+test('evolução: com fotos, o planejamento abre no rosto de referência, e ocultar dados esconde as etiquetas', async ({ page }) => {
   const errors = collectPageErrors(page)
   await blockFaceDetection(page)
   const api = await signIn(page)
@@ -303,7 +303,9 @@ test('evolução: com a etiqueta mais nova o planejamento abre na frontal, e ocu
   await api.upload(path, await syntheticPhoto(page, { width: 800, height: 1000 }), 'frontal')
   await api.upload(path, await syntheticPhoto(page, { width: 1000, height: 700 }), 'etiqueta')
   await page.goto(`/pacientes/${patient.id}/planejamento`)
-  await expect(page.getByAltText('Foto frontal do paciente')).toHaveJSProperty('naturalWidth', 800) // não a etiqueta
+  // As fotos ficam para o antes e depois: o planejamento é sempre sobre o rosto de referência.
+  await expect(page.getByAltText('Rosto simétrico de referência')).toBeVisible()
+  await expect(page.getByAltText('Foto frontal do paciente')).toHaveCount(0)
 
   await page.getByRole('link', { name: 'Evolução' }).click()
   const labels = page.getByRole('region', { name: 'Etiquetas dos produtos' })
@@ -508,8 +510,7 @@ test('paciente: ocultar dados não apaga, e "Mostrar dados" traz tudo de volta',
   const api = await signIn(page)
   const patient = await createPatient(api, 'Nome Para Ocultar')
   await page.goto(`/pacientes/${patient.id}/planejamento`)
-  await page.locator('input[type=file]').setInputFiles(await syntheticPhoto(page))
-  await expect(page.getByAltText('Foto frontal do paciente')).toBeVisible()
+  await expect(page.getByAltText('Rosto simétrico de referência')).toBeVisible()
 
   await page.getByRole('button', { name: 'Ocultar dados' }).click()
   await page.getByRole('dialog', { name: 'Ocultar dados do paciente' }).getByRole('button', { name: 'Ocultar dados' }).click()
@@ -534,11 +535,14 @@ test('paciente: "Mostrar dados" com a tela de planejamento aberta mantém o rasc
   const api = await signIn(page)
   const patient = await createPatient(api, 'Nome Com Rascunho')
   await page.goto(`/pacientes/${patient.id}/planejamento`)
-  await page.locator('input[type=file]').setInputFiles(await syntheticPhoto(page))
-  await expect(page.getByAltText('Foto frontal do paciente')).toBeVisible()
-  // Os pontos sugeridos são o rascunho que precisa sobreviver a ocultar e mostrar.
-  await page.getByRole('button', { name: 'Sugerir pontos' }).click()
-  await expect(page.locator('.hotspot')).toHaveCount(33)
+  await expect(page.getByAltText('Rosto simétrico de referência')).toBeVisible()
+  // Um ponto marcado e as observações são o rascunho que precisa sobreviver a ocultar e mostrar.
+  await page.getByLabel('Ir para região').selectOption({ label: 'Nariz' })
+  await page.getByRole('group', { name: 'Tratamento a aplicar' }).getByRole('button', { name: /^Botox/ }).click()
+  await page.locator('.stage').click()
+  await expect(page.locator('.prow')).toHaveCount(1)
+  await page.getByRole('button', { name: 'Todas as regiões' }).click()
+  await expect(page.locator('.hotspot')).toHaveCount(1)
   // As observações ficam numa janela, aberta pelo botão do cabeçalho.
   const notes = page.getByPlaceholder(/assimetria leve/)
   const notesDialog = page.getByRole('dialog', { name: 'Observações' })
@@ -547,27 +551,29 @@ test('paciente: "Mostrar dados" com a tela de planejamento aberta mantém o rasc
   await notesDialog.getByRole('button', { name: 'Fechar' }).click()
   const reloads = []
   page.on('request', (request) => {
-    if (request.url().endsWith(`/patients/${patient.id}/photos`)) reloads.push(request.url())
+    if (request.url().endsWith(`/patients/${patient.id}/plans`)) reloads.push(request.url())
   })
 
   await page.getByRole('button', { name: 'Ocultar dados' }).click()
   await page.getByRole('dialog', { name: 'Ocultar dados do paciente' }).getByRole('button', { name: 'Ocultar dados' }).click()
   await expect(page.getByRole('heading', { name: 'Planejamento oculto' })).toBeVisible()
   await page.getByRole('button', { name: 'Mostrar dados' }).click()
-  await expect(page.locator('.hotspot')).toHaveCount(33)
+  await expect(page.locator('.hotspot')).toHaveCount(1)
   // Dois quadros bastam para os efeitos da tela rodarem: recarregar o plano apagaria o rascunho logo depois.
   await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
   expect(reloads).toEqual([])
   await page.getByRole('button', { name: /^Observações/ }).click()
   await expect(notes).toHaveValue('rascunho sem salvar')
   await notesDialog.getByRole('button', { name: 'Fechar' }).click()
-  // A imagem continua carregando depois de ocultar e mostrar: o endereço temporário não foi revogado.
+  // A imagem continua carregando depois de ocultar e mostrar.
   const loaded = await page.locator('.stage img').first().evaluate((img) => img.complete && img.naturalWidth > 0)
   expect(loaded).toBe(true)
   await page.getByRole('button', { name: 'Salvar plano' }).click()
   await expect(page.getByText('Plano salvo')).toBeVisible()
   const [saved] = await api.get(`/patients/${patient.id}/plans`)
-  expect((await api.get(`/plans/${saved.id}`)).notes).toBe('rascunho sem salvar')
+  const plan = await api.get(`/plans/${saved.id}`)
+  expect(plan.notes).toBe('rascunho sem salvar')
+  expect(plan.points).toHaveLength(1)
   expect(errors.filter((line) => !line.includes('net::ERR_FAILED'))).toEqual([])
 })
 
@@ -608,21 +614,4 @@ test('paciente de outro profissional: mostra "não encontrado" sem quebrar a tel
   await expect(page.getByText('Paciente Alheio')).toHaveCount(0)
   // o 404 é a própria resposta correta deste cenário; o navegador sempre o registra no console
   expect(errors.filter((line) => !line.includes('status of 404'))).toEqual([])
-})
-
-test('planejamento: foto pela câmera vira a foto do plano', async ({ page }) => {
-  const errors = collectPageErrors(page)
-  await blockFaceDetection(page)
-  const api = await signIn(page)
-  const patient = await createPatient(api)
-  await page.goto(`/pacientes/${patient.id}/planejamento`)
-
-  await page.getByRole('button', { name: 'Tirar foto' }).click()
-  const dialog = page.getByRole('dialog', { name: 'Tirar foto do paciente' })
-  await expect(dialog.getByRole('button', { name: 'Capturar' })).toBeEnabled({ timeout: 15_000 })
-  await dialog.getByRole('button', { name: 'Capturar' }).click()
-  await expect(dialog).toHaveCount(0)
-  await expect(page.getByAltText('Foto frontal do paciente')).toBeVisible()
-  expect((await api.get(`/patients/${patient.id}/photos`)).length).toBe(1)
-  expect(appErrors(errors)).toEqual([])
 })

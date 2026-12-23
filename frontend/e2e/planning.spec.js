@@ -2,8 +2,7 @@ import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { REGIONS } from '../src/planning/regions.js'
 import { MODEL_TEMPLATE } from '../src/planning/modelFace.js'
-import { fallbackTemplate } from '../src/planning/template.js'
-import { blockFaceDetection, collectPageErrors, createPatient, samplePortrait, signIn, syntheticPhoto } from './helpers.js'
+import { blockFaceDetection, collectPageErrors, createPatient, signIn, syntheticPhoto } from './helpers.js'
 
 const planningUrl = (patient) => `/pacientes/${patient.id}/planejamento`
 const shot = (name) => join(process.env.E2E_SHOTS_DIR ?? test.info().outputDir, name)
@@ -20,53 +19,55 @@ async function prepare(page) {
   return { errors, api, patient }
 }
 
-/** Foto enviada e pontos sugeridos: o plano começa vazio, e estes testes partem do modelo inteiro. */
-async function openWithPhoto(page, makePhoto = syntheticPhoto) {
+const referenceFace = (page) => page.getByAltText('Rosto simétrico de referência')
+
+/** Espera o rosto de referência carregar e o palco parar de mudar de tamanho: as posições em % dependem dele. */
+async function faceReady(page) {
+  const face = referenceFace(page)
+  await expect(face).toBeVisible()
+  await expect.poll(() => face.evaluate((img) => img.complete && img.naturalWidth > 0)).toBe(true)
+  await expect.poll(async () => {
+    const a = await page.locator('.stage').boundingBox()
+    await page.waitForTimeout(100)
+    const b = await page.locator('.stage').boundingBox()
+    return a && b && a.width === b.width && a.height === b.height && a.x === b.x && a.y === b.y
+  }).toBe(true)
+}
+
+/** Paciente novo, sem plano: o planejamento abre direto no rosto de referência, vazio. */
+async function openEmpty(page) {
   const context = await prepare(page)
   await page.goto(planningUrl(context.patient))
-  await page.locator('input[type=file]').setInputFiles(await makePhoto(page))
-  await suggest(page)
+  await faceReady(page)
   return context
 }
 
-async function suggest(page) {
-  await expect(photoImage(page)).toBeVisible()
-  await page.getByRole('button', { name: 'Sugerir pontos' }).click()
-  await expect(page.locator('.hotspot')).toHaveCount(33)
-}
-
-/** Traços finos na foto inteira: suavizar uma área lisa da foto sintética não muda nada, e isso não seria defeito da simulação. */
-async function texturedPhoto(page) {
-  const dataUrl = await page.evaluate(() => {
-    const canvas = document.createElement('canvas')
-    canvas.width = 800
-    canvas.height = 1000
-    const ctx = canvas.getContext('2d')
-    ctx.fillStyle = '#d9b49a'
-    ctx.fillRect(0, 0, 800, 1000)
-    for (let i = 0; i < 9000; i++) {
-      ctx.fillStyle = i % 2 ? 'rgba(120, 70, 50, 0.35)' : 'rgba(255, 235, 215, 0.35)'
-      ctx.fillRect((i * 131) % 800, (i * 197) % 1000, 2 + (i % 7), 2 + ((i * 3) % 5))
-    }
-    return canvas.toDataURL('image/jpeg', 0.92)
-  })
-  return { name: 'textura.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(dataUrl.split(',')[1], 'base64') }
-}
-
-/** Plano salvo pela API, com foto: a tela abre direto nele. */
-async function openWithPlan(page, points, { apply = false } = {}) {
+/**
+ * Plano salvo pela API: a tela abre direto nele, sobre o rosto de referência. Com `photo`, o plano é dos antigos,
+ * salvo com a foto do paciente (photo_id).
+ */
+async function openWithPlan(page, points, { apply = false, photo = false, before } = {}) {
   const context = await prepare(page)
   const { api, patient } = context
-  const photo = await api.upload(`/patients/${patient.id}/photos`, await syntheticPhoto(page))
-  const plan = await api.post(`/patients/${patient.id}/plans`, { photo_id: photo.id, title: 'Plano E2E', notes: '', points })
+  if (before) await before(context)
+  const photoMeta = photo ? await api.upload(`/patients/${patient.id}/photos`, await syntheticPhoto(page)) : null
+  const plan = await api.post(`/patients/${patient.id}/plans`, { ...(photoMeta && { photo_id: photoMeta.id }), title: 'Plano E2E', notes: '', points })
   if (apply) await api.post(`/plans/${plan.id}/apply`)
   await page.goto(planningUrl(patient))
-  return { ...context, plan, photo }
+  await faceReady(page)
+  return { ...context, plan }
 }
+
+/** Todas as posições do rosto de referência como pontos, sem quantidade: 19 regiões e 33 hotspots. */
+const everyPosition = () =>
+  MODEL_TEMPLATE.map(({ region, point_key, x, y }) => ({ region, point_key, x, y, treatment: 'preenchimento', amount: 0 }))
+
+/** Plano com todas as posições, ainda sem quantidade: estes testes partem do modelo inteiro. */
+const openWithEveryPosition = (page, options) => openWithPlan(page, everyPosition(), options)
 
 /** Todas as regiões preenchidas, alternando unidades para os rótulos ficarem no tamanho real de uso. */
 const everyRegionFilled = () =>
-  fallbackTemplate().map(({ region, point_key, x, y }, i) => ({
+  MODEL_TEMPLATE.map(({ region, point_key, x, y }, i) => ({
     region,
     point_key,
     x,
@@ -77,7 +78,7 @@ const everyRegionFilled = () =>
 
 /** Modelo inteiro salvo, com quantidade só nas regiões pedidas. */
 const planWithAmountsIn = (...regions) =>
-  fallbackTemplate().map(({ region, point_key, x, y }) => ({
+  MODEL_TEMPLATE.map(({ region, point_key, x, y }) => ({
     region,
     point_key,
     x,
@@ -96,7 +97,6 @@ const treatmentButton = (page, name) =>
 const backToOverview = (page) => page.getByRole('button', { name: 'Todas as regiões' })
 const saveButton = (page) => page.getByRole('button', { name: 'Salvar plano' })
 const unsavedNote = (page) => page.getByText('Alterações não salvas')
-const photoImage = (page) => page.getByAltText('Foto frontal do paciente')
 const row = (page, index) => page.locator('.prow').nth(index)
 const plus = (page, index) => row(page, index).getByRole('button', { name: 'Aumentar' })
 const minus = (page, index) => row(page, index).getByRole('button', { name: 'Diminuir' })
@@ -145,50 +145,6 @@ const horizontalOverflow = (page) =>
       .join(', '),
   }))
 
-/**
- * Diferença média por canal (0 a 255) entre a simulação e a foto, num círculo em frações da foto (raio em fração
- * da largura). -1 sem camada de simulação pronta.
- */
-const simDiff = (page, { x, y }, radius = 0.03) =>
-  page.evaluate(
-    async ({ x, y, radius }) => {
-      const photo = document.querySelector('.stage-inner img:not(.sim-layer)')
-      const sim = document.querySelector('.sim-layer')
-      if (!sim) return -1
-      try {
-        await Promise.all([photo.decode(), sim.decode()])
-      } catch {
-        return -1 // a camada foi trocada durante a leitura; a próxima tentativa lê a nova
-      }
-      const { naturalWidth: w, naturalHeight: h } = photo
-      const read = (img) => {
-        const canvas = document.createElement('canvas')
-        canvas.width = w
-        canvas.height = h
-        const ctx = canvas.getContext('2d')
-        ctx.drawImage(img, 0, 0, w, h)
-        return ctx.getImageData(0, 0, w, h).data
-      }
-      const [a, b] = [read(photo), read(sim)]
-      const [cx, cy, r] = [x * w, y * h, radius * w]
-      let sum = 0
-      let count = 0
-      for (let py = Math.max(0, Math.floor(cy - r)); py < Math.min(h, Math.ceil(cy + r)); py++) {
-        for (let px = Math.max(0, Math.floor(cx - r)); px < Math.min(w, Math.ceil(cx + r)); px++) {
-          if (Math.hypot(px - cx, py - cy) > r) continue
-          const i = (py * w + px) * 4
-          sum += Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2])
-          count += 3
-        }
-      }
-      return sum / count
-    },
-    { x, y, radius },
-  )
-
-// A recompressão em JPEG muda em média menos de 0,05 nas fotos destes testes (medido). Acima disto a mudança é da simulação.
-const JPEG_NOISE = 0.1
-
 /** Arrasta com o mouse e devolve onde o cursor foi solto. */
 async function dragBy(page, target, dx, dy) {
   const box = await target.boundingBox()
@@ -200,15 +156,54 @@ async function dragBy(page, target, dx, dy) {
   return { x: start.x + dx, y: start.y + dy }
 }
 
-test.describe('envio da foto', () => {
-  test('sem detecção, avisa e mostra 19 regiões em 4 grupos e 33 hotspots', async ({ page }) => {
-    const { errors } = await openWithPhoto(page)
-    await expect(page.locator('.hud-hint').filter({ hasText: 'Detecção indisponível' })).toBeVisible()
+test.describe('rosto de referência', () => {
+  test('abre direto no rosto de referência, sem botões de foto nem de sugestão', async ({ page }) => {
+    const { errors } = await openEmpty(page)
+    await expect(referenceFace(page)).toBeVisible()
+    for (const name of ['Tirar foto', 'Enviar foto', 'Rosto simétrico', 'Sugerir pontos', 'Simular resultado', 'Nova foto', 'Trocar foto', 'Usar foto do paciente']) {
+      await expect.soft(page.getByRole('button', { name, exact: true }), `botão "${name}"`).toHaveCount(0)
+    }
+    await expect(page.locator('.symmetry')).toHaveCount(0)
+    await expect(page.locator('.planning input[type=file]')).toHaveCount(0)
+    await expect(page.locator('.hotspot'), 'plano vazio, sem pontos prontos').toHaveCount(0)
+    await expect(page.locator('.hud-hint.hud-top')).toHaveText('Toque numa região do rosto para ampliar.')
     await expect(regionJump(page).locator('option:not([value=""])')).toHaveCount(19)
     await expect(regionJump(page).locator('optgroup')).toHaveCount(4)
-    await expect(page.locator('.hotspot')).toHaveCount(33)
-    await expect(photoImage(page)).toBeVisible()
-    await expect(unsavedNote(page)).toBeVisible()
+    await expect(unsavedNote(page)).toHaveCount(0)
+    expect(appErrors(errors)).toEqual([])
+  })
+
+  test('plano antigo com foto abre no rosto de referência', async ({ page }) => {
+    const { errors } = await openWithPlan(
+      page,
+      [
+        { region: 'testa', treatment: 'botox', x: 0.44, y: 0.36, amount: 4 },
+        { region: 'testa', treatment: 'botox', x: 0.56, y: 0.36, amount: 3 },
+      ],
+      { photo: true },
+    )
+    await expect(referenceFace(page)).toBeVisible()
+    await expect(page.getByAltText('Foto frontal do paciente')).toHaveCount(0)
+    await expect(page.locator('.hotspot')).toHaveCount(1)
+    await expect(regionSpot(page, 'Testa', '7 U')).toBeVisible()
+    await expect(unsavedNote(page)).toHaveCount(0)
+    expect(appErrors(errors)).toEqual([])
+  })
+
+  test('ao salvar, o plano vai sem foto', async ({ page }) => {
+    const { errors, api, patient } = await openEmpty(page)
+    await openRegion(page, 'Testa')
+    await treatmentButton(page, 'Botox').click()
+    const stage = await page.locator('.stage').boundingBox()
+    await page.locator('.stage').click({ position: { x: stage.width * 0.5, y: stage.height * 0.5 } })
+    await expect(page.locator('.prow')).toHaveCount(1)
+    await saveButton(page).click()
+    await expect(page.getByRole('status').filter({ hasText: 'Plano salvo' })).toBeVisible()
+
+    const [summaryRow] = await api.get(`/patients/${patient.id}/plans`)
+    const plan = await api.get(`/plans/${summaryRow.id}`)
+    expect(plan.photo_id).toBeNull()
+    expect(plan.points).toHaveLength(1)
     expect(appErrors(errors)).toEqual([])
   })
 })
@@ -216,7 +211,7 @@ test.describe('envio da foto', () => {
 test.describe('zoom de região', () => {
   test('cada região abre pela lista com pontos nomeados, alerta de risco e lados corretos', async ({ page }) => {
     test.setTimeout(150_000)
-    const { errors } = await openWithPhoto(page)
+    const { errors } = await openWithEveryPosition(page)
 
     for (const region of REGIONS) {
       await test.step(region.label, async () => {
@@ -255,7 +250,7 @@ test.describe('zoom de região', () => {
   })
 
   test('hotspot abre a região no lado clicado; a boca tem os 8 pontos', async ({ page }) => {
-    const { errors } = await openWithPhoto(page)
+    const { errors } = await openWithEveryPosition(page)
 
     await page.getByRole('button', { name: /^Malar \(lado esquerdo\):/ }).click()
     await expect(page.locator('.stage-toolbar strong')).toHaveText('Malar')
@@ -281,16 +276,16 @@ test.describe('zoom de região', () => {
   })
 
   test('todos os 33 hotspots recebem o clique, sem um cobrir o outro', async ({ page }) => {
-    const { errors } = await openWithPhoto(page)
+    const { errors } = await openWithEveryPosition(page)
     const hotspots = page.locator('.hotspot')
     for (let i = 0; i < 33; i++) await hotspots.nth(i).click({ trial: true, timeout: 3000 })
     expect(appErrors(errors)).toEqual([])
   })
 })
 
-test.describe('quantidade e simulação ao vivo', () => {
+test.describe('quantidade', () => {
   test('+ usa a dose inicial do tratamento escolhido; o resumo acompanha; toxina em U e o resto em ml', async ({ page }) => {
-    const { errors } = await openWithPhoto(page)
+    const { errors } = await openWithEveryPosition(page)
     await openRegion(page, 'Testa')
 
     const steps = [
@@ -330,60 +325,6 @@ test.describe('quantidade e simulação ao vivo', () => {
     expect(appErrors(errors)).toEqual([])
   })
 
-  test('a foto muda em volta do ponto, muda mais com mais quantidade e fica igual longe dele', async ({ page }) => {
-    const { errors } = await openWithPhoto(page)
-    await expect(page.locator('.sim-layer')).toHaveCount(0)
-    await openRegion(page, 'Testa')
-    const spot = await fractionOf(page.locator('.pt').first())
-    const far = { x: 0.5, y: 0.9 }
-
-    await plus(page, 0).click()
-    await expect(page.locator('.sim-layer'), 'a simulação liga sozinha, sem clicar em "Simular resultado"').toBeAttached({ timeout: 3000 })
-    await expect(page.getByRole('button', { name: 'Simular resultado' })).toHaveAttribute('aria-pressed', 'true')
-
-    await expect.poll(() => simDiff(page, spot), 'diferença em volta do ponto com 0,2 ml').toBeGreaterThan(JPEG_NOISE)
-    const small = await simDiff(page, spot)
-    const farSmall = await simDiff(page, far)
-    measure('preenchimento 0,2 ml: perto', small, 'longe', farSmall)
-    expect(farSmall, 'área distante do ponto').toBeLessThan(JPEG_NOISE)
-
-    await amountInput(page, 0).fill('1')
-    await expect(amountInput(page, 0)).toHaveValue('1')
-    await expect.poll(() => simDiff(page, spot), 'mais quantidade muda mais a foto').toBeGreaterThan(small * 1.3)
-    const large = await simDiff(page, spot)
-    const farLarge = await simDiff(page, far)
-    measure('preenchimento 1 ml: perto', large, 'longe', farLarge)
-    expect(farLarge, 'área distante do ponto com 1 ml').toBeLessThan(JPEG_NOISE)
-    expect(appErrors(errors)).toEqual([])
-  })
-
-  for (const [treatment, regionLabel] of [
-    ['Botox', 'Testa'],
-    ['Botox', 'Boca (lábios)'],
-    ['Preenchimento', 'Malar'],
-    ['Preenchimento', 'Nasolabial'],
-    ['Preenchimento', 'Boca (lábios)'],
-    ['Bioestimulador', 'Mandíbula'],
-    ['Skinbooster', 'Nariz'],
-    ['Skinbooster', 'Boca (lábios)'],
-    ['Outro', 'Mento'],
-  ]) {
-    test(`dose inicial de ${treatment} em ${regionLabel} já muda a foto`, async ({ page }) => {
-      const { errors } = await openWithPhoto(page, texturedPhoto)
-      await openRegion(page, regionLabel)
-      await treatmentButton(page, treatment).click()
-      const spot = await fractionOf(page.locator('.pt').first())
-      await plus(page, 0).click()
-      await expect(page.locator('.sim-layer')).toBeAttached({ timeout: 3000 })
-      await expect.poll(() => simDiff(page, spot), `${treatment} em ${regionLabel} precisa mudar a foto em volta do ponto`).toBeGreaterThan(JPEG_NOISE)
-      const near = await simDiff(page, spot)
-      const far = await simDiff(page, { x: 0.08, y: 0.06 }) // canto longe de todos os pontos
-      measure(`${treatment} em ${regionLabel}, dose inicial: perto`, near.toFixed(2), 'longe', far.toFixed(2))
-      expect(near, 'perto do ponto, comparado ao canto distante').toBeGreaterThan(far * 5)
-      expect(appErrors(errors)).toEqual([])
-    })
-  }
-
   for (const [typed, total, value] of [
     ['0,3', '0,3 ml', '0,3'],
     ['1,5', '1,5 ml', '1,5'],
@@ -391,7 +332,7 @@ test.describe('quantidade e simulação ao vivo', () => {
     ['1.5', '1,5 ml', '1,5'],
   ]) {
     test(`quantidade digitada tecla a tecla como ${typed} vale ${total}`, async ({ page }) => {
-      const { errors } = await openWithPhoto(page)
+      const { errors } = await openWithEveryPosition(page)
       await openRegion(page, 'Testa')
       await amountInput(page, 0).selectText()
       await page.keyboard.type(typed)
@@ -403,7 +344,7 @@ test.describe('quantidade e simulação ao vivo', () => {
   }
 
   test('casas decimais além de duas são arredondadas no campo, não só no total', async ({ page }) => {
-    const { errors } = await openWithPhoto(page)
+    const { errors } = await openWithEveryPosition(page)
     await openRegion(page, 'Testa')
     await amountInput(page, 0).selectText()
     await page.keyboard.type('0,123')
@@ -413,7 +354,7 @@ test.describe('quantidade e simulação ao vivo', () => {
   })
 
   test('setas do teclado no campo sobem e descem a quantidade', async ({ page }) => {
-    const { errors } = await openWithPhoto(page)
+    const { errors } = await openWithEveryPosition(page)
     await openRegion(page, 'Testa')
     await amountInput(page, 0).focus()
     await page.keyboard.press('ArrowUp')
@@ -425,42 +366,8 @@ test.describe('quantidade e simulação ao vivo', () => {
     expect(appErrors(errors)).toEqual([])
   })
 
-  test('toxina suaviza a pele sem borrar traço forte', async ({ page }) => {
-    const { errors, api, patient } = await prepare(page)
-    // Faixa escura como uma sobrancelha, sobre pele de textura fina, com o ponto de toxina em cima da faixa.
-    const dataUrl = await page.evaluate(() => {
-      const canvas = document.createElement('canvas')
-      canvas.width = 800
-      canvas.height = 1000
-      const ctx = canvas.getContext('2d')
-      ctx.fillStyle = '#d9b49a'
-      ctx.fillRect(0, 0, 800, 1000)
-      for (let i = 0; i < 9000; i++) {
-        ctx.fillStyle = i % 2 ? 'rgba(120, 70, 50, 0.12)' : 'rgba(255, 235, 215, 0.12)'
-        ctx.fillRect((i * 131) % 800, (i * 197) % 1000, 2 + (i % 7), 2 + ((i * 3) % 5))
-      }
-      ctx.fillStyle = '#2b1d16'
-      ctx.fillRect(250, 385, 300, 30)
-      return canvas.toDataURL('image/jpeg', 0.95)
-    })
-    const file = { name: 'faixa.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(dataUrl.split(',')[1], 'base64') }
-    const photo = await api.upload(`/patients/${patient.id}/photos`, file)
-    await api.post(`/patients/${patient.id}/plans`, {
-      photo_id: photo.id,
-      title: 'Plano E2E',
-      notes: '',
-      points: [{ region: 'glabela', point_key: 'procero', treatment: 'botox', x: 0.5, y: 0.4, amount: 10 }],
-    })
-    await page.goto(planningUrl(patient))
-    await expect.poll(() => simDiff(page, { x: 0.5, y: 0.33 }, 0.02), 'a pele perto do ponto suaviza').toBeGreaterThan(JPEG_NOISE)
-    const band = await simDiff(page, { x: 0.5, y: 0.4 }, 0.012)
-    measure('toxina: diferença dentro da faixa escura', band.toFixed(2))
-    expect(band, 'a faixa escura continua nítida').toBeLessThan(8) // sem a proteção de borda, 17,7
-    expect(appErrors(errors)).toEqual([])
-  })
-
   test('quantidade fora dos limites é contida entre 0 e 200', async ({ page }) => {
-    const { errors } = await openWithPhoto(page)
+    const { errors } = await openWithEveryPosition(page)
     await openRegion(page, 'Testa')
     await amountInput(page, 0).fill('999')
     await expect(amountInput(page, 0)).toHaveValue('200')
@@ -471,7 +378,7 @@ test.describe('quantidade e simulação ao vivo', () => {
   })
 
   test('tratamento escolhido na linha do ponto não é trocado ao aumentar a quantidade', async ({ page }) => {
-    const { errors } = await openWithPhoto(page)
+    const { errors } = await openWithEveryPosition(page)
     await openRegion(page, 'Testa')
     await row(page, 0).getByRole('combobox', { name: 'Tratamento do ponto 1' }).selectOption('botox')
     await plus(page, 0).click()
@@ -481,105 +388,29 @@ test.describe('quantidade e simulação ao vivo', () => {
     expect(appErrors(errors)).toEqual([])
   })
 
-  test('slider em 0 recorta toda a simulação; em 100 mostra toda', async ({ page }) => {
-    const { errors } = await openWithPhoto(page)
-    await openRegion(page, 'Testa')
-    await plus(page, 0).click()
-    const layer = page.locator('.sim-layer')
-    await expect(layer).toBeAttached()
-    await expect(layer).toHaveCSS('clip-path', 'inset(0px 0px 0px 0%)')
-
-    const slider = page.getByLabel('Comparar antes e depois')
-    await slider.fill('0')
-    await expect(layer).toHaveCSS('clip-path', 'inset(0px 0px 0px 100%)')
-    await slider.fill('100')
-    await expect(layer).toHaveCSS('clip-path', 'inset(0px 0px 0px 0%)')
-    expect(appErrors(errors)).toEqual([])
-  })
-
-  test('slider no meio mostra o divisor entre antes e depois, inclusive sem os pontos', async ({ page }) => {
-    const { errors } = await openWithPhoto(page)
-    await openRegion(page, 'Testa')
-    await plus(page, 0).click()
-    await expect(page.locator('.sim-layer')).toBeAttached()
-    const divider = page.locator('.sim-divider')
-    await expect(divider, 'em 100 só há o depois').toHaveCount(0)
-
-    const slider = page.getByLabel('Comparar antes e depois')
-    await slider.fill('30')
-    await expect(page.locator('.sim-layer')).toHaveCSS('clip-path', 'inset(0px 0px 0px 70%)')
-    await expect(divider).toBeVisible()
-    await expect(divider).toHaveAttribute('style', /left: 70%/)
-    await page.getByRole('button', { name: 'Ocultar pontos' }).click()
-    await expect(divider).toBeVisible()
-
-    await slider.fill('0')
-    await expect(divider, 'em 0 só há o antes').toHaveCount(0)
-    expect(appErrors(errors)).toEqual([])
-  })
-
-  test('preenchedor no sulco clareia o vinco, sem deformar nem apagar o que está em volta', async ({ page }) => {
-    const { errors, api, patient } = await prepare(page)
-    // Em volta do ponto: vinco fino e pouco escuro, traço branco que acusaria deslocamento e faixa bem escura como a boca.
-    const dataUrl = await page.evaluate(() => {
-      const canvas = document.createElement('canvas')
-      canvas.width = 800
-      canvas.height = 1000
-      const ctx = canvas.getContext('2d')
-      ctx.fillStyle = '#d9b49a'
-      ctx.fillRect(0, 0, 800, 1000)
-      ctx.fillStyle = '#af8770'
-      ctx.fillRect(250, 497, 300, 6)
-      ctx.fillStyle = '#ffffff'
-      ctx.fillRect(424, 440, 4, 45)
-      ctx.fillStyle = '#20120c'
-      ctx.fillRect(364, 515, 12, 40)
-      return canvas.toDataURL('image/jpeg', 0.95)
-    })
-    const file = { name: 'sulco.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(dataUrl.split(',')[1], 'base64') }
-    const photo = await api.upload(`/patients/${patient.id}/photos`, file)
-    await api.post(`/patients/${patient.id}/plans`, {
-      photo_id: photo.id,
-      title: 'Plano E2E',
-      notes: '',
-      points: [{ region: 'nasolabial', point_key: 'sulco', treatment: 'preenchimento', x: 0.5, y: 0.5, amount: 1 }],
-    })
-    await page.goto(planningUrl(patient))
-
-    await expect.poll(() => simDiff(page, { x: 0.5, y: 0.5 }, 0.003), 'o vinco clareia').toBeGreaterThan(8)
-    const white = await simDiff(page, { x: 0.5325, y: 0.4625 }, 0.002)
-    const dark = await simDiff(page, { x: 0.4625, y: 0.535 }, 0.004)
-    measure('sulco: vinco', (await simDiff(page, { x: 0.5, y: 0.5 }, 0.003)).toFixed(2), 'traço branco', white.toFixed(2), 'faixa escura', dark.toFixed(2))
-    expect(white, 'o traço branco não saiu do lugar').toBeLessThan(5)
-    expect(dark, 'a faixa bem escura continua igual').toBeLessThan(8)
-    expect(appErrors(errors)).toEqual([])
-  })
-
   test('a linha do ponto mostra a quantidade, e nada na tela fala em preço', async ({ page }) => {
-    const { errors } = await openWithPhoto(page)
+    const { errors } = await openWithEveryPosition(page)
     await openRegion(page, 'Testa')
     await expect(row(page, 0).locator('.amount')).toContainText('Quantidade')
     await expect(page.locator('.planning')).not.toContainText(/R\$|pre[cç]o/i)
     expect(appErrors(errors)).toEqual([])
   })
 
-  test('zerar todas as quantidades tira a simulação', async ({ page }) => {
-    const { errors } = await openWithPhoto(page)
+  test('zerar todas as quantidades tira a área do resumo', async ({ page }) => {
+    const { errors } = await openWithEveryPosition(page)
     await openRegion(page, 'Testa')
     await plus(page, 0).click()
     await treatmentButton(page, 'Botox').click()
     await plus(page, 1).click()
-    await expect(page.locator('.sim-layer')).toBeAttached()
+    await expect(summary(page, 'Número de áreas')).toHaveText('1 área')
 
     await minus(page, 0).click()
     await minus(page, 0).click()
     await expect(amountInput(page, 0)).toHaveValue('0')
     await expect(minus(page, 0)).toBeDisabled()
-    await expect(page.locator('.sim-layer'), 'ainda há um ponto com quantidade').toBeAttached()
+    await expect(summary(page, 'Número de áreas'), 'ainda há um ponto com quantidade').toHaveText('1 área')
 
     await amountInput(page, 1).fill('0')
-    await expect(page.locator('.sim-layer')).toHaveCount(0)
-    await expect(page.getByRole('button', { name: 'Simular resultado' })).toHaveAttribute('aria-pressed', 'false')
     await expect(summary(page, 'Número de áreas')).toHaveText('0 áreas')
     expect(appErrors(errors)).toEqual([])
   })
@@ -587,31 +418,13 @@ test.describe('quantidade e simulação ao vivo', () => {
 
 /** Centro de uma região no rosto de referência: a média das posições sugeridas dela. */
 function centerOf(region, side = 'C') {
-  // Posições do rosto de referência (os testes que usam centerOf abrem esse rosto).
   const pts = MODEL_TEMPLATE.filter((p) => p.region === region && p.side === side)
   return { x: pts.reduce((sum, p) => sum + p.x, 0) / pts.length, y: pts.reduce((sum, p) => sum + p.y, 0) / pts.length }
 }
 
-async function openModelFace(page) {
-  const context = await prepare(page)
-  await page.goto(planningUrl(context.patient))
-  await page.getByRole('button', { name: 'Rosto simétrico' }).click()
-  const face = page.getByAltText('Rosto simétrico de referência')
-  await expect(face).toBeVisible()
-  // Visível não é carregado: o palco muda de tamanho quando a imagem chega, e as posições em % mudam junto.
-  await expect.poll(() => face.evaluate((img) => img.complete && img.naturalWidth > 0)).toBe(true)
-  await expect.poll(async () => {
-    const a = await page.locator('.stage').boundingBox()
-    await page.waitForTimeout(100)
-    const b = await page.locator('.stage').boundingBox()
-    return a && b && a.width === b.width && a.height === b.height && a.x === b.x && a.y === b.y
-  }).toBe(true)
-  return context
-}
-
 test.describe('o rosto é o alvo', () => {
   test('com o plano vazio, o cursor mostra a região e o toque abre e amplia a mais próxima', async ({ page }) => {
-    const { errors } = await openModelFace(page)
+    const { errors } = await openEmpty(page)
     await expect(page.locator('.hotspot')).toHaveCount(0)
     const stage = await page.locator('.stage').boundingBox()
     const at = ({ x, y }) => ({ x: stage.width * x, y: stage.height * y })
@@ -630,7 +443,7 @@ test.describe('o rosto é o alvo', () => {
   })
 
   test('o tratamento escolhido sobre a imagem marca um ponto a cada toque, até concluir', async ({ page }) => {
-    const { errors } = await openModelFace(page)
+    const { errors } = await openEmpty(page)
     await page.getByLabel('Ir para região').selectOption({ label: 'Nariz' })
     await settled(page)
     await treatmentButton(page, 'Botox').click()
@@ -662,32 +475,9 @@ test.describe('o rosto é o alvo', () => {
   })
 })
 
-test.describe('posições sugeridas na região aberta', () => {
-  test('com tratamento escolhido, tocar na posição marca o ponto com nome; sem tratamento, não marca', async ({ page }) => {
-    const { errors } = await openModelFace(page)
-    await page.getByLabel('Ir para região').selectOption({ label: 'Nariz' })
-    await settled(page)
-    const spots = page.locator('.spot')
-    await expect(spots).toHaveCount(6)
-
-    // A dose inicial depende do produto: sem tratamento escolhido, o toque só chama a atenção para a escolha.
-    await spots.first().click()
-    await expect(page.locator('.prow')).toHaveCount(0)
-    await expect(page.locator('.hud-hint.nudge')).toBeVisible()
-
-    await treatmentButton(page, 'Preenchimento').click()
-    await spots.first().click()
-    await expect(page.locator('.prow')).toHaveCount(1)
-    await expect(page.locator('.prow .pname'), 'ponto vindo de posição sugerida tem nome anatômico').toHaveCount(1)
-    await expect(amountInput(page, 0)).toHaveValue('0,2')
-    await expect(spots, 'a posição usada deixa de ser alvo').toHaveCount(5)
-    expect(appErrors(errors)).toEqual([])
-  })
-})
-
 test.describe('ocultar pontos', () => {
-  test('sem hotspots nem marcas, com foto e simulação; "Mostrar pontos" restaura', async ({ page }) => {
-    const { errors } = await openWithPhoto(page)
+  test('sem hotspots nem marcas, só o rosto; "Mostrar pontos" restaura', async ({ page }) => {
+    const { errors } = await openWithEveryPosition(page)
     await openRegion(page, 'Testa')
     await plus(page, 0).click()
     await backToOverview(page).click()
@@ -697,8 +487,7 @@ test.describe('ocultar pontos', () => {
     await page.getByRole('button', { name: 'Ocultar pontos' }).click()
     await expect(page.locator('.hotspot')).toHaveCount(0)
     await expect(page.locator('.dot')).toHaveCount(0)
-    await expect(photoImage(page)).toBeVisible()
-    await expect(page.locator('.sim-layer')).toBeVisible()
+    await expect(referenceFace(page)).toBeVisible()
 
     await page.getByRole('button', { name: 'Mostrar pontos' }).click()
     await expect(page.locator('.hotspot')).toHaveCount(33)
@@ -706,16 +495,6 @@ test.describe('ocultar pontos', () => {
     expect(appErrors(errors)).toEqual([])
   })
 
-  test('depois de ocultar e mostrar de novo, zerar as quantidades ainda tira a simulação', async ({ page }) => {
-    const { errors } = await openWithPhoto(page)
-    await openRegion(page, 'Testa')
-    await plus(page, 0).click()
-    await page.getByRole('button', { name: 'Ocultar pontos' }).click()
-    await page.getByRole('button', { name: 'Mostrar pontos' }).click()
-    await amountInput(page, 0).fill('0')
-    await expect(page.locator('.sim-layer')).toHaveCount(0)
-    expect(appErrors(errors)).toEqual([])
-  })
 })
 
 test('hotspot vazio é um anel leve e o preenchido um círculo cheio, com a mesma área de toque', async ({ page }) => {
@@ -737,7 +516,7 @@ test('hotspot vazio é um anel leve e o preenchido um círculo cheio, com a mesm
 
 test.describe('edição na região ampliada', () => {
   test('arrastar um ponto entre os outros o move junto com o cursor', async ({ page }) => {
-    const { errors } = await openWithPhoto(page)
+    const { errors } = await openWithEveryPosition(page)
     await openRegion(page, 'Testa')
     const point = page.locator('.pt').nth(2) // central: fica dentro do enquadramento do zoom
     const before = await fractionOf(point)
@@ -755,7 +534,7 @@ test.describe('edição na região ampliada', () => {
   })
 
   test('ao arrastar um ponto para fora do enquadramento ele continua sob o cursor', async ({ page }) => {
-    const { errors } = await openWithPhoto(page)
+    const { errors } = await openWithEveryPosition(page)
     await openRegion(page, 'Testa')
     const point = page.locator('.pt').nth(2)
     const before = await fractionOf(point)
@@ -773,7 +552,7 @@ test.describe('edição na região ampliada', () => {
   })
 
   test('arrastar o único ponto de uma região o deixa sob o cursor', async ({ page }) => {
-    const { errors } = await openWithPhoto(page)
+    const { errors } = await openWithEveryPosition(page)
     await openRegion(page, 'Têmporas')
     const point = page.locator('.pt').first()
     const before = await fractionOf(point)
@@ -790,8 +569,8 @@ test.describe('edição na região ampliada', () => {
     expect(appErrors(errors)).toEqual([])
   })
 
-  test('tratamento sobre a imagem e clique na foto criam uma linha sem nome', async ({ page }) => {
-    const { errors } = await openWithPhoto(page)
+  test('tratamento sobre a imagem e clique no rosto criam uma linha sem nome', async ({ page }) => {
+    const { errors } = await openWithEveryPosition(page)
     await openRegion(page, 'Testa')
     await expect(page.locator('.prow')).toHaveCount(5)
 
@@ -817,7 +596,7 @@ test.describe('edição na região ampliada', () => {
   })
 
   test('remover tira a linha e o ponto; sem pontos a região avisa e o hotspot do lado some', async ({ page }) => {
-    const { errors } = await openWithPhoto(page)
+    const { errors } = await openWithEveryPosition(page)
     await openRegion(page, 'Testa')
     await plus(page, 0).click()
     await expect(summary(page, 'Total de ml')).toHaveText('0,2 ml')
@@ -840,7 +619,7 @@ test.describe('edição na região ampliada', () => {
 
 test.describe('salvar e recarregar', () => {
   test('quantidades persistem e os pontos do modelo têm point_key; o adicionado à mão não', async ({ page }) => {
-    const { errors, api, patient } = await openWithPhoto(page)
+    const { errors, api, patient } = await openWithEveryPosition(page)
     await openRegion(page, 'Testa')
     await plus(page, 0).click()
     await amountInput(page, 1).fill('0.5')
@@ -859,7 +638,6 @@ test.describe('salvar e recarregar', () => {
     await expect(summary(page, 'Total de ml')).toHaveText('0,9 ml')
     await expect(summary(page, 'Número de áreas')).toHaveText('1 área')
     await expect(unsavedNote(page)).toHaveCount(0)
-    await expect(page.locator('.sim-layer')).toBeAttached()
     await openRegion(page, 'Testa')
     await expect(page.locator('.prow')).toHaveCount(6)
     await expect(amountInput(page, 0)).toHaveValue('0,2')
@@ -873,12 +651,12 @@ test.describe('salvar e recarregar', () => {
     const byHand = plan.points.filter((p) => p.point_key === '')
     expect(byHand).toHaveLength(1)
     expect(byHand[0]).toMatchObject({ region: 'testa', amount: 0.2 })
-    expect(plan.points.filter((p) => p.point_key !== '')).toHaveLength(fallbackTemplate().length)
+    expect(plan.points.filter((p) => p.point_key !== '')).toHaveLength(MODEL_TEMPLATE.length)
     expect(appErrors(errors)).toEqual([])
   })
 
   test('pontos removidos de uma região continuam removidos depois de recarregar', async ({ page }) => {
-    const { errors } = await openWithPhoto(page)
+    const { errors } = await openWithEveryPosition(page)
     await openRegion(page, 'Mento')
     for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Remover ponto 1' }).click()
     await expect(page.locator('.prow')).toHaveCount(0)
@@ -927,7 +705,7 @@ for (const { width, height } of [
     test.use({ viewport: { width, height } })
 
     test('hotspots afastados, dentro do palco, clicáveis e sem rolagem horizontal', async ({ page }) => {
-      const { errors } = await openWithPhoto(page)
+      const { errors } = await openWithEveryPosition(page)
       await page.screenshot({ path: shot(`hotspots-vazio-${width}x${height}.png`), fullPage: true })
       const stage = await stageRect(page)
       const spots = await rectsOf(page, '.hotspot')
@@ -956,7 +734,6 @@ for (const { width, height } of [
       const { errors } = await openWithPlan(page, everyRegionFilled())
       await expect(page.locator('.hotspot')).toHaveCount(33)
       await expect(page.locator('.hotspot.filled')).toHaveCount(33)
-      await expect(page.locator('.sim-layer')).toBeAttached()
       await page.screenshot({ path: shot(`rotulos-preenchido-${width}x${height}.png`), fullPage: true })
       await page.locator('.stage').screenshot({ path: shot(`rotulos-palco-${width}x${height}.png`) })
 
@@ -1022,7 +799,7 @@ for (const { width, height } of [
     })
 
     test('região ampliada não cria rolagem horizontal e mantém os controles na tela', async ({ page }) => {
-      const { errors } = await openWithPhoto(page)
+      const { errors } = await openWithEveryPosition(page)
       await openRegion(page, 'Periorbital (pés de galinha)')
       await page.screenshot({ path: shot(`zoom-periorbital-${width}x${height}.png`), fullPage: true })
       const overflow = await horizontalOverflow(page)
@@ -1041,12 +818,14 @@ for (const { width, height } of [
 
 test.describe('marcar como aplicado', () => {
   test('baixa o lote, trava o plano e "Novo plano a partir deste" destrava', async ({ page }) => {
-    const { errors, api, patient } = await prepare(page)
-    const product = await api.post('/inventory/products', { brand: 'Marca E2E', name: 'Ácido hialurônico', kind: 'preenchedor', unit: 'ml' })
-    const lot = await api.post('/inventory/lots', { product_id: product.id, number: 'L-E2E', expires_on: '2099-12-31', quantity: 10 })
-    await page.goto(planningUrl(patient))
-    await page.locator('input[type=file]').setInputFiles(await syntheticPhoto(page))
-    await suggest(page)
+    let lot
+    // O lote existe antes de a tela abrir: a lista de lotes é carregada junto com o plano.
+    const { errors, api, patient } = await openWithEveryPosition(page, {
+      before: async ({ api }) => {
+        const product = await api.post('/inventory/products', { brand: 'Marca E2E', name: 'Ácido hialurônico', kind: 'preenchedor', unit: 'ml' })
+        lot = await api.post('/inventory/lots', { product_id: product.id, number: 'L-E2E', expires_on: '2099-12-31', quantity: 10 })
+      },
+    })
 
     await openRegion(page, 'Testa')
     await plus(page, 0).click()
@@ -1088,7 +867,6 @@ test.describe('marcar como aplicado', () => {
     await expect.soft(amountInput(page, 0), 'campo de quantidade num plano travado').toBeDisabled()
     await expect.soft(page.getByRole('button', { name: 'Remover ponto 1' }), 'remover ponto num plano travado').toBeDisabled()
     await expect.soft(page.getByRole('group', { name: 'Tratamento a aplicar' }), 'marcar ponto num plano travado').toHaveCount(0)
-    await expect.soft(page.getByRole('button', { name: 'Trocar foto' }), 'trocar foto num plano travado').toBeDisabled()
     const point = page.locator('.pt').first()
     const before = await fractionOf(point)
     await dragBy(page, point, 25, 25)
@@ -1102,7 +880,7 @@ test.describe('lote novo pelo planejamento', () => {
   const newLotDialog = (page) => page.getByRole('dialog', { name: 'Novo lote' })
 
   test('toxina sem estoque: produto e lote criados aqui, salvos no plano, baixados ao aplicar e rastreados', async ({ page }) => {
-    const { errors, patient } = await openWithPhoto(page)
+    const { errors, patient } = await openWithEveryPosition(page)
     await openRegion(page, 'Testa')
     await treatmentButton(page, 'Botox').click()
     await plus(page, 0).click()
@@ -1142,7 +920,7 @@ test.describe('lote novo pelo planejamento', () => {
   })
 
   test('ml com produto do estoque: recusa validade vencida e número repetido, e cria o lote nesse produto', async ({ page }) => {
-    const { errors, api } = await openWithPhoto(page)
+    const { errors, api } = await openWithEveryPosition(page)
     const product = await api.post('/inventory/products', { brand: 'Marca ML', name: 'Ácido hialurônico', kind: 'preenchedor', unit: 'ml' })
     await api.post('/inventory/products', { brand: 'Marca U', name: 'Toxina', kind: 'toxina', unit: 'U' })
     await api.post('/inventory/lots', { product_id: product.id, number: 'AH-01', expires_on: '2099-12-31', quantity: 1 })
@@ -1176,49 +954,5 @@ test.describe('lote novo pelo planejamento', () => {
     expect(lots).toHaveLength(2)
     expect(lots.find((l) => l.number === 'AH-02')).toMatchObject({ product_id: product.id, balance: 2.5 })
     expect(appErrors(errors).filter((line) => !line.includes('status of 409'))).toEqual([])
-  })
-})
-
-test.describe('detecção real', () => {
-  test('ajusta os pontos ao rosto e calcula a simetria', async ({ page }) => {
-    test.setTimeout(180_000)
-    const errors = collectPageErrors(page)
-    const api = await signIn(page)
-    const patient = await createPatient(api)
-    await page.goto(planningUrl(patient))
-    const portrait = await samplePortrait(page)
-    test.skip(!portrait, 'sem rede para baixar o retrato de exemplo')
-
-    await page.locator('input[type=file]').setInputFiles(portrait)
-    await expect(photoImage(page)).toBeVisible()
-    await page.getByRole('button', { name: 'Sugerir pontos' }).click()
-    await expect(page.locator('.hud-hint').filter({ hasText: 'Pontos sugeridos ajustados ao rosto' })).toBeVisible({ timeout: 120_000 })
-    await expect(page.locator('.hotspot')).toHaveCount(33)
-    expect(outside(await rectsOf(page, '.hotspot'), await stageRect(page))).toEqual([])
-
-    await page.getByRole('button', { name: 'Simetria' }).click()
-    await expect(page.locator('.symmetry-score')).toContainText('/100', { timeout: 30_000 })
-    await expect(page.locator('.symmetry-table tbody tr').first()).toBeVisible()
-    await page.screenshot({ path: shot('deteccao-real.png'), fullPage: true })
-    await page.locator('.stage').screenshot({ path: shot('deteccao-real-palco.png') })
-
-    await openRegion(page, 'Boca (lábios)')
-    await expect(page.locator('.pt')).toHaveCount(8)
-    await page.locator('.stage').screenshot({ path: shot('deteccao-real-boca.png') })
-    expect(outside(await rectsOf(page, '.pt'), await stageRect(page))).toEqual([])
-
-    // Antes e depois na foto real: dá para comparar a olho o tamanho do efeito da dose inicial.
-    const [upper, lower] = [await fractionOf(page.locator('.pt').nth(6)), await fractionOf(page.locator('.pt').nth(7))]
-    await plus(page, 6).click()
-    await plus(page, 7).click()
-    await expect.poll(() => simDiff(page, upper), 'lábio superior').toBeGreaterThan(JPEG_NOISE)
-    await expect.poll(() => simDiff(page, lower), 'lábio inferior').toBeGreaterThan(JPEG_NOISE)
-    measure('retrato, 0,2 ml nos lábios: superior', (await simDiff(page, upper)).toFixed(2), 'inferior', (await simDiff(page, lower)).toFixed(2))
-    await page.getByRole('button', { name: 'Ocultar pontos' }).click()
-    await page.locator('.stage').screenshot({ path: shot('deteccao-real-labios-depois.png') })
-    await page.getByLabel('Comparar antes e depois').fill('0')
-    await expect(page.locator('.sim-layer')).toHaveCSS('clip-path', 'inset(0px 0px 0px 100%)')
-    await page.locator('.stage').screenshot({ path: shot('deteccao-real-labios-antes.png') })
-    expect(errors).toEqual([])
   })
 })
