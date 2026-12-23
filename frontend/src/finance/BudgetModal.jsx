@@ -168,7 +168,7 @@ function PatientPicker({ value, onPick }) {
       <span>Paciente</span>
       <label className="search fin-search">
         <Search size={16} />
-        <input className="input" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar por nome, telefone ou e-mail" aria-label="Buscar paciente" autoFocus />
+        <input className="input" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar por nome, telefone, e-mail ou CPF" aria-label="Buscar paciente" autoFocus />
       </label>
       <ErrorList error={error} />
       <div className="fin-patients" role="group" aria-label="Pacientes">
