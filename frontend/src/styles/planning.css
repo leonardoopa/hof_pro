@@ -75,6 +75,10 @@
 .planner-stage .stage {
   width: 100%;
 }
+/* o rosto e o que fica sobre ele (ferramentas, dica): no celular a barra e o painel saem de cima do rosto */
+.stage-frame {
+  position: relative;
+}
 
 /* ---------- tratamentos ---------- */
 .treatments {
@@ -112,24 +116,6 @@
 }
 
 /* ---------- foto ---------- */
-.photo-empty {
-  display: grid;
-  justify-items: center;
-  gap: 10px;
-  padding: 44px var(--space-5);
-  border: 1.5px dashed var(--line-strong);
-  border-radius: var(--radius);
-  background: var(--surface-soft);
-  text-align: center;
-  color: var(--muted);
-}
-.photo-empty h2 {
-  font-size: var(--text-xl);
-  color: var(--text);
-}
-.photo-empty p {
-  max-width: 380px;
-}
 .photo-actions {
   display: flex;
   flex-wrap: wrap;
@@ -190,7 +176,7 @@
   user-select: none;
   -webkit-user-select: none;
 }
-.stage.adding {
+.stage.marking {
   cursor: crosshair;
 }
 .stage-inner {
@@ -359,6 +345,18 @@
   box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.85), 0 0 0 6px var(--c);
   z-index: 2;
 }
+/* pendente (ainda sem tratamento): cor neutra e borda tracejada, no rosto, na lista e no painel */
+.pt.pending {
+  border-style: dashed;
+  background: var(--c);
+}
+.pt.pending.selected {
+  box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.85), 0 0 0 6px var(--c);
+}
+.hotspot.pending::before {
+  border-style: dashed;
+  background: color-mix(in srgb, var(--pending) 75%, transparent);
+}
 .pt-n {
   font-size: var(--text-xs);
   font-weight: var(--weight-semibold);
@@ -378,21 +376,6 @@
   white-space: nowrap;
 }
 
-/* camada de simulação */
-.stage-inner .sim-layer {
-  z-index: 1;
-}
-.sim-divider {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  z-index: 2;
-  width: 3px;
-  background: #fff;
-  box-shadow: 0 0 4px rgba(0, 0, 0, 0.4);
-  transform: translateX(-50%) scaleX(calc(1 / var(--s)));
-  pointer-events: none;
-}
 .split {
   display: inline-flex;
   align-items: center;
@@ -527,6 +510,19 @@
   border-color: var(--primary);
   background: var(--surface-soft);
 }
+.prow.pending {
+  border-style: dashed;
+}
+.prow.pending select {
+  border-style: dashed;
+  border-color: var(--line-strong);
+  color: var(--muted);
+}
+.prow.pending .badge,
+.hud-point.pending .badge {
+  outline: 1.5px dashed var(--c);
+  outline-offset: 2px;
+}
 .prow .amount {
   grid-column: 1 / -1;
   display: flex;
@@ -597,12 +593,6 @@
 .treatment:hover:not(.active) {
   border-color: var(--line-strong);
   color: var(--text);
-}
-.photo-empty {
-  transition: border-color var(--dur), background-color var(--dur);
-}
-.photo-empty:hover {
-  border-color: var(--primary);
 }
 .input.mini:focus-visible,
 .split input:focus-visible {
@@ -678,90 +668,36 @@
   accent-color: var(--primary);
 }
 
-/* Painel de simetria (apoio ao profissional) */
-.symmetry-toggle {
-  width: 100%;
-  margin-bottom: 0;
-  border: 0;
-  background: transparent;
-  text-align: left;
-  cursor: pointer;
-  color: inherit;
-}
-.symmetry-body {
-  display: grid;
-  gap: var(--space-3);
-  margin-top: var(--space-3);
-}
-.symmetry-score {
-  margin: 0;
-  font-size: var(--text-sm);
-  color: var(--muted);
-}
-.symmetry-score b {
-  font-size: 1.6em;
-  color: var(--primary-strong);
-}
-.symmetry-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--text-sm);
-}
-.symmetry-table th,
-.symmetry-table td {
-  padding: 6px var(--space-2);
-  text-align: left;
-  border-bottom: 1px solid var(--line);
-}
-.symmetry-table th {
-  color: var(--muted);
-  font-weight: var(--weight-medium);
-}
-.symmetry-table tr.flagged td {
-  background: var(--warn-soft);
-  color: var(--warn);
-}
-.hotspot.suggest {
-  box-shadow: 0 0 0 3px var(--warn), var(--shadow-sm);
-}
-.region-row.suggest {
-  background: var(--warn-soft);
-}
-
-/* ---------- controles sobre a imagem ---------- */
-.hud-bottom,
+/* ---------- controles da região aberta ---------- */
 .hud-hint.hud-top {
   position: absolute;
   z-index: 6;
 }
+/* Painel do ponto logo abaixo do rosto, em qualquer largura: nada cobre a região, e todo o rosto aceita toque. */
 .hud-bottom {
-  left: var(--space-3);
-  right: var(--space-3);
-  bottom: var(--space-3);
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   gap: var(--space-2);
-  pointer-events: none;
+  margin-top: var(--space-3);
 }
-.hud-bottom > * {
-  pointer-events: auto;
+/* Com o painel embaixo, o rosto ampliado encolhe para os dois caberem na tela. */
+@media (min-width: 561px) {
+  .planner.zoomed .planner-stage {
+    --stage-h: clamp(420px, calc(100vh - 300px), 1100px);
+  }
 }
 .hud-bottom .treatments {
-  justify-content: center;
+  justify-content: flex-start;
+  gap: 6px;
   margin: 0;
-  padding: 6px;
-  border-radius: 22px;
-  background: var(--glass);
-  backdrop-filter: blur(12px);
-  box-shadow: var(--shadow);
 }
 .hud-bottom .treatment {
   animation: chip-in 0.4s var(--ease) both;
-  animation-delay: calc(var(--i) * 45ms);
+  animation-delay: calc(var(--i) * 40ms);
 }
-.hud-bottom .treatment.active i {
-  animation: armed 1.3s ease-in-out infinite;
+.hud-bottom .treatment.active {
+  box-shadow: inset 0 0 0 1px var(--c);
 }
 .hud-hint {
   display: inline-flex;
@@ -790,38 +726,132 @@
   white-space: nowrap;
   pointer-events: none;
 }
-/* ponto escolhido: quantidade à mão, sem sair da imagem */
-.hud-point {
+/* cartão abaixo da imagem: o ponto escolhido (tratamento, quantidade, remover) ou a escolha dos próximos pontos */
+.hud-card {
+  display: grid;
+  gap: var(--space-2);
+  width: min(100%, 640px);
+  padding: var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  animation: pop-in 0.3s var(--ease) both;
+}
+.hud-point-row {
   display: flex;
   align-items: center;
   gap: var(--space-2);
   min-width: 0;
-  max-width: 100%;
-  padding: 5px 6px 5px 5px;
-  border-radius: var(--radius-pill);
-  background: var(--surface);
-  box-shadow: var(--shadow-lg);
-  animation: pop-in 0.3s var(--ease) both;
+  padding-left: 2px;
 }
 .hud-point-name {
   display: grid;
+  flex: 1;
   min-width: 0;
-  max-width: 170px;
-  overflow: hidden;
   font-size: var(--text-sm);
   font-weight: var(--weight-semibold);
-  line-height: 1.2;
+  line-height: 1.25;
+}
+.hud-point-name,
+.hud-point-name small {
+  overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 .hud-point-name small {
   color: var(--muted);
+  font-size: var(--text-xs);
   font-weight: var(--weight-regular);
+}
+.hud-point-dose {
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
 .hud-point-amount {
   min-width: 58px;
   text-align: center;
   font-variant-numeric: tabular-nums;
+}
+.hud-remove:hover:not(:disabled) {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+.picker {
+  display: grid;
+  gap: 6px;
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--line);
+}
+.picker-title {
+  padding-inline: 2px;
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+.hud-next-picker {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+}
+/* sem cabeçalho de ponto em cima, a escolha dos próximos não precisa do divisor */
+.hud-next-picker .picker {
+  padding-top: 2px;
+  border-top: 0;
+}
+/* pendente: a pergunta é o assunto do cartão */
+.hud-point.pending {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  border-style: dashed;
+  border-color: var(--line-strong);
+}
+.hud-point.pending .badge {
+  margin: 4px 0 0 4px;
+}
+.hud-point.pending .picker {
+  padding-top: 4px;
+  border-top: 0;
+}
+.hud-point.pending .picker-title,
+.hud-next-picker .picker-title {
+  color: var(--text);
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+}
+/* aviso dos próximos pontos: mostra o que o próximo toque marca; tocar abre a troca */
+.hud-next {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 36px;
+  padding: 6px 12px 6px 13px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  color: var(--text);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  font-variant-numeric: tabular-nums;
+  animation: hud-fade 0.4s var(--ease) both;
+  transition: background-color var(--dur), border-color var(--dur);
+}
+.hud-next i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--c);
+}
+.hud-next svg {
+  color: var(--muted);
+}
+.hud-next:hover {
+  border-color: var(--c);
+  background: var(--surface);
+}
+.hud-next:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }
 
 /* visão geral: o rosto inteiro é alvo; o anel segue o cursor até a região mais próxima */
@@ -925,11 +955,6 @@
     transform: translate(-50%, -50%) scale(calc(0.3 / var(--s)));
   }
 }
-@keyframes armed {
-  50% {
-    box-shadow: 0 0 0 5px color-mix(in srgb, var(--c) 35%, transparent);
-  }
-}
 @keyframes aim-pulse {
   50% {
     transform: scale(1.12);
@@ -945,38 +970,75 @@
   .totals span {
     padding: 4px 9px;
   }
+  /* no celular o painel ocupa a largura toda, com alvo de toque de 44 px */
   .hud-bottom {
-    left: var(--space-2);
-    right: var(--space-2);
-    bottom: var(--space-2);
+    margin-top: var(--space-2);
     justify-items: stretch;
   }
+  .hud-card {
+    width: 100%;
+    animation-name: hud-fade;
+  }
   .hud-bottom .treatments {
-    flex-wrap: nowrap;
     justify-content: flex-start;
-    overflow-x: auto;
-    scrollbar-width: none;
   }
   .hud-bottom .treatment {
-    flex: none;
-    padding: 6px 11px;
+    min-height: 44px;
+    padding: 6px 13px;
+  }
+  .hud-card .icon-btn {
+    width: 44px;
+    height: 44px;
+  }
+  /* pendente: a pergunta divide a primeira linha com o número e o remover; os tratamentos usam a largura toda */
+  .hud-point.pending > .badge,
+  .hud-point.pending > .hud-remove {
+    grid-row: 1;
+    z-index: 1;
+  }
+  .hud-point.pending > .badge {
+    grid-column: 1;
+    margin-top: 10px;
+  }
+  .hud-point.pending > .hud-remove {
+    grid-column: 3;
+  }
+  .hud-point.pending .picker {
+    grid-row: 1;
+    grid-column: 1 / -1;
+    padding-top: 0;
+  }
+  .hud-point.pending .picker-title {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 52px 0 36px;
+  }
+  .hud-next-picker > .icon-btn {
+    grid-row: 1;
+    grid-column: 2;
+    z-index: 1;
+  }
+  .hud-next-picker .picker {
+    grid-row: 1;
+    grid-column: 1 / -1;
+  }
+  .hud-next-picker .picker-title {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding-right: 52px;
+  }
+
+  .hud-point-amount {
+    min-width: 50px;
   }
   .hud-bottom .hud-hint,
-  .hud-point {
+  .hud-next {
     justify-self: center;
   }
-  /* com um ponto escolhido, o editor dele toma o lugar da dica */
-  .hud-point ~ .hud-hint {
-    display: none;
-  }
-  .hud-point {
-    gap: 4px;
-  }
-  .hud-point-name {
-    max-width: 110px;
-  }
-  .hud-point-amount {
-    min-width: 48px;
+  .hud-next {
+    min-height: 44px;
   }
   .hud-hint.hud-top {
     white-space: normal;
@@ -1045,97 +1107,6 @@
   transform: translate(0, -50%);
 }
 
-/* comparação antes/depois, num canto da imagem */
-.sim-bar {
-  position: absolute;
-  top: var(--space-3);
-  right: var(--space-3);
-  z-index: 7;
-  display: grid;
-  justify-items: end;
-  gap: 4px;
-  max-width: 270px;
-  padding: 7px 12px;
-  border-radius: 16px;
-  background: var(--glass);
-  backdrop-filter: blur(10px);
-  box-shadow: var(--shadow-sm);
-  animation: hud-down 0.35s var(--ease) both;
-}
-.sim-bar small {
-  color: var(--muted);
-  font-size: 11px;
-  line-height: 1.25;
-  text-align: right;
-}
-.sim-bar .split input {
-  width: 120px;
-}
-.planner-stage.has-sim .stage-toolbar,
-.planner-stage.has-sim .hud-hint.hud-top {
-  right: 290px;
-}
-.planner-stage.has-sim .hud-hint.hud-top {
-  white-space: normal;
-}
-
-/* posições sugeridas da região aberta: alvos para marcar o ponto já com o nome anatômico */
-.spot {
-  position: absolute;
-  z-index: 3;
-  width: 30px;
-  height: 30px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: none;
-  cursor: pointer;
-  transform: translate(-50%, -50%) scale(calc(1 / var(--s)));
-  animation: ghost-in 0.5s var(--ease) both;
-}
-.spot::before {
-  content: '';
-  position: absolute;
-  inset: 7px;
-  border: 2px dashed #fff;
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--primary) 32%, transparent);
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35), 0 0 0 0 color-mix(in srgb, var(--primary) 55%, transparent);
-  animation: ghost-pulse 2.2s ease-out infinite;
-  transition: inset var(--dur), background-color var(--dur);
-}
-.spot:hover::before,
-.spot:focus-visible::before {
-  inset: 3px;
-  border-style: solid;
-  background: color-mix(in srgb, var(--primary) 75%, transparent);
-  animation: none;
-}
-.spot-name {
-  position: absolute;
-  top: calc(100% - 2px);
-  left: 50%;
-  padding: 2px 9px;
-  border-radius: var(--radius-pill);
-  background: var(--surface);
-  box-shadow: var(--shadow-sm);
-  color: var(--text);
-  font-size: 11px;
-  font-weight: var(--weight-semibold);
-  white-space: nowrap;
-  opacity: 0;
-  pointer-events: none;
-  transform: translateX(-50%);
-  transition: opacity var(--dur);
-}
-.spot:hover,
-.spot:focus-visible {
-  z-index: 5;
-}
-.spot:hover .spot-name,
-.spot:focus-visible .spot-name {
-  opacity: 1;
-}
 /* ponto marcado solta um anel que se abre uma vez */
 .pt.on::after {
   content: '';
@@ -1145,17 +1116,6 @@
   border-radius: 50%;
   pointer-events: none;
   animation: ripple 0.7s ease-out both;
-}
-@keyframes ghost-in {
-  from {
-    opacity: 0;
-    transform: translate(-50%, -50%) scale(calc(0.4 / var(--s)));
-  }
-}
-@keyframes ghost-pulse {
-  to {
-    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35), 0 0 0 9px color-mix(in srgb, var(--primary) 0%, transparent);
-  }
 }
 @keyframes ripple {
   from {
@@ -1188,32 +1148,9 @@
   .tool::after {
     display: none;
   }
-  .sim-bar {
-    top: 64px;
-  }
-  .planner-stage.has-sim .stage-toolbar,
-  .planner-stage.has-sim .hud-hint.hud-top {
-    right: var(--space-2);
-  }
 }
 @media (prefers-reduced-motion: reduce) {
-  .spot::before,
   .pt.on::after {
     animation: none;
-  }
-}
-
-/* tocou numa posição sugerida sem tratamento escolhido: a dica chama a atenção para a faixa de tratamentos */
-.hud-hint.nudge {
-  animation: nudge 0.45s var(--ease) both;
-  background: var(--primary);
-  color: #fff;
-}
-@keyframes nudge {
-  25% {
-    transform: translateX(-6px);
-  }
-  75% {
-    transform: translateX(6px);
   }
 }

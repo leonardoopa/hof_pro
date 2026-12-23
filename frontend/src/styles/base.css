@@ -794,7 +794,6 @@ textarea.input {
 /* ---------- estados vazios ---------- */
 /* Mesmo visual para qualquer "nada aqui ainda": ícone em círculo lavanda, título, texto e ação. */
 .empty > svg:first-child,
-.photo-empty > svg:first-child,
 .empty-state > svg:first-child {
   box-sizing: content-box;
   padding: var(--space-3);
@@ -863,7 +862,10 @@ textarea.input {
   *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
+    /* entradas escalonadas (chips, ferramentas) não ficam invisíveis esperando o atraso */
+    animation-delay: 0s !important;
     transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
     scroll-behavior: auto !important;
   }
 }
