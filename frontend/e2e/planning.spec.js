@@ -112,8 +112,29 @@ const amountInput = (page, index) => row(page, index).locator('.amount input')
 const settled = (page) =>
   page.evaluate(() => Promise.all(document.querySelector('.stage-inner').getAnimations().map((a) => a.finished.catch(() => {}))))
 
-/** Toque no palco numa fração dele (0..1). */
+/**
+ * Espera a página parar: nenhuma animação rodando e a rolagem (a suave do reveal não aparece em getAnimations) igual
+ * por dois quadros. Medir ou tocar antes disso pega o palco ou o painel no meio do caminho.
+ */
+async function pageSettled(page) {
+  await expect
+    .poll(
+      () =>
+        page.evaluate(async () => {
+          const frame = () => new Promise((resolve) => requestAnimationFrame(() => resolve()))
+          const y = window.scrollY
+          await frame()
+          await frame()
+          return window.scrollY === y && document.getAnimations().every((a) => a.playState !== 'running')
+        }),
+      { timeout: 15_000 },
+    )
+    .toBe(true)
+}
+
+/** Toque no palco numa fração dele (0..1), medido com a página parada. */
 async function tapStage(page, fx, fy) {
+  await pageSettled(page)
   const stage = await page.locator('.stage').boundingBox()
   const position = { x: stage.width * fx, y: stage.height * fy }
   await page.locator('.stage').click({ position })
@@ -124,6 +145,7 @@ async function openRegion(page, label) {
   await regionJump(page).selectOption({ label })
   await expect(page.locator('.stage-toolbar strong')).toHaveText(label)
   await settled(page)
+  await pageSettled(page)
 }
 
 const fractionOf = (locator) => locator.evaluate((el) => ({ x: parseFloat(el.style.left) / 100, y: parseFloat(el.style.top) / 100 }))
@@ -484,6 +506,7 @@ test.describe('ponto nasce do toque', () => {
     await expect(page.locator('.hud-bottom .hud-hint')).toHaveText('Toque no rosto para marcar um ponto.')
     await expect(page.locator('.pt')).toHaveCount(0)
 
+    await pageSettled(page)
     const inner = await page.locator('.stage-inner').boundingBox()
     const tap = await tapStage(page, 0.4, 0.45)
     await expect(page.locator('.pt')).toHaveCount(1)
@@ -649,7 +672,7 @@ test.describe('ponto nasce do toque', () => {
         await tapStage(page, 0.5, 0.5)
         await expect(page.locator('.pt')).toHaveCount(before + 1)
         await expect(page.locator('.hud-point')).toBeVisible()
-        await settled(page)
+        await pageSettled(page)
         const stage = await page.locator('.stage').boundingBox()
         const hud = await page.locator('.hud-bottom').boundingBox()
         expect(overlap(stage, hud), `painel sobre o rosto em ${label}`).toBe(false)
@@ -658,7 +681,7 @@ test.describe('ponto nasce do toque', () => {
         const inner = await page.locator('.stage-inner').boundingBox()
         const tap = await tapStage(page, 0.5, 0.9)
         await expect(page.locator('.pt')).toHaveCount(before + 2)
-        await settled(page)
+        await pageSettled(page)
         const stageAfter = await page.locator('.stage').boundingBox()
         const added = await page.locator('.pt.selected').boundingBox()
         const center = { x: added.x + added.width / 2, y: added.y + added.height / 2 }
@@ -682,18 +705,20 @@ test.describe('ponto nasce do toque', () => {
     const frame = () => page.locator('.stage-inner').evaluate((el) => el.style.transform)
     // Posição na tela relativa ao palco: a página pode rolar para mostrar o painel, o palco vai junto.
     const onStage = async (locator) => {
+      await pageSettled(page)
       const stage = await page.locator('.stage').boundingBox()
       const box = await locator.boundingBox()
       return { x: box.x + box.width / 2 - stage.x, y: box.y + box.height / 2 - stage.y }
     }
     const gap = (a, b) => Math.hypot(a.x - b.x, a.y - b.y)
     const before = await frame()
-    const stage = await page.locator('.stage').boundingBox()
 
     // Perto da borda de baixo à esquerda: antes, o ponto novo entrava no enquadramento e o zoom mudava.
+    await pageSettled(page)
+    const stage = await page.locator('.stage').boundingBox() // medido logo antes do toque
     await tapStage(page, 0.08, 0.92)
     await expect(page.locator('.pt')).toHaveCount(1)
-    await settled(page)
+    await pageSettled(page)
     expect(await frame(), 'zoom igual depois do toque').toBe(before)
     const first = await onStage(page.locator('.pt').first())
     expect(gap(first, { x: stage.width * 0.08, y: stage.height * 0.92 }), 'ponto sob o toque (px)').toBeLessThan(3)
@@ -701,7 +726,7 @@ test.describe('ponto nasce do toque', () => {
     await treatmentButton(page, 'Botox').click()
     await tapStage(page, 0.92, 0.08)
     await expect(page.locator('.pt')).toHaveCount(2)
-    await settled(page)
+    await pageSettled(page)
     expect(await frame(), 'zoom igual depois do segundo toque').toBe(before)
     expect(gap(await onStage(page.locator('.pt').first()), first), 'primeiro ponto no mesmo lugar (px)').toBeLessThan(3)
 
