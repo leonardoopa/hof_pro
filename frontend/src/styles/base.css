@@ -605,6 +605,21 @@ textarea.input {
 .patient-head .spacer {
   flex: 1;
 }
+.patient-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+@media (max-width: 560px) {
+  /* No celular as ações viram uma linha própria, alinhada ao texto do nome (o botão fantasma tem respiro lateral). */
+  .patient-actions {
+    width: calc(100% + var(--space-3));
+    margin-left: calc(-1 * var(--space-3));
+    gap: 0;
+  }
+}
+
 .stepper {
   display: flex;
   flex-wrap: wrap;

@@ -1,10 +1,11 @@
-import { Archive, ArchiveRestore, ChevronLeft, Eye, EyeOff } from 'lucide-react'
+import { Archive, ArchiveRestore, ChevronLeft, Eye, EyeOff, UserPen } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useNavigate, useParams } from 'react-router-dom'
 import { api } from '../api/client'
 import ConfirmModal from '../components/ConfirmModal'
 import ErrorList from '../components/ErrorList'
 import { formatCpf } from './cpf'
+import PatientDataModal from './PatientDataModal'
 import { ageFrom } from './PatientsPage'
 
 const STEPS = [
@@ -23,6 +24,7 @@ export default function PatientWorkspace() {
   const [patient, setPatient] = useState(null)
   const [error, setError] = useState(null)
   const [confirm, setConfirm] = useState(null) // 'archive' | 'anonymize'
+  const [editing, setEditing] = useState(false)
   const [notice, setNotice] = useState(null) // avisos da API (ex.: CPF que voltou vazio ao mostrar dados)
 
   useEffect(() => {
@@ -73,24 +75,31 @@ export default function PatientWorkspace() {
         </div>
         {patient.archived_at && <span className="chip warn">Arquivado</span>}
         <span className="spacer" />
-        {patient.anonymized_at ? (
-          <button className="btn ghost small" onClick={() => change(api.patients.reveal)}>
-            <Eye size={15} /> Mostrar dados
-          </button>
-        ) : (
-          <button className="btn ghost small" onClick={() => setConfirm('anonymize')}>
-            <EyeOff size={15} /> Ocultar dados
-          </button>
-        )}
-        {patient.archived_at ? (
-          <button className="btn ghost small" onClick={() => change(api.patients.unarchive)}>
-            <ArchiveRestore size={15} /> Reativar
-          </button>
-        ) : (
-          <button className="btn ghost small" onClick={() => setConfirm('archive')}>
-            <Archive size={15} /> Arquivar
-          </button>
-        )}
+        <div className="patient-actions">
+          {!patient.anonymized_at && (
+            <button className="btn ghost small" onClick={() => setEditing(true)}>
+              <UserPen size={15} /> Editar dados
+            </button>
+          )}
+          {patient.anonymized_at ? (
+            <button className="btn ghost small" onClick={() => change(api.patients.reveal)}>
+              <Eye size={15} /> Mostrar dados
+            </button>
+          ) : (
+            <button className="btn ghost small" onClick={() => setConfirm('anonymize')}>
+              <EyeOff size={15} /> Ocultar dados
+            </button>
+          )}
+          {patient.archived_at ? (
+            <button className="btn ghost small" onClick={() => change(api.patients.unarchive)}>
+              <ArchiveRestore size={15} /> Reativar
+            </button>
+          ) : (
+            <button className="btn ghost small" onClick={() => setConfirm('archive')}>
+              <Archive size={15} /> Arquivar
+            </button>
+          )}
+        </div>
       </div>
 
       <ErrorList error={error} />
@@ -107,6 +116,18 @@ export default function PatientWorkspace() {
 
       <Outlet context={{ patient }} />
 
+      {editing && (
+        <PatientDataModal
+          patient={patient}
+          onClose={() => setEditing(false)}
+          onSaved={(saved) => {
+            const { warnings: _, ...next } = saved
+            setPatient(next)
+            setNotice(null)
+            setEditing(false)
+          }}
+        />
+      )}
       {confirm === 'archive' && (
         <ConfirmModal
           title="Arquivar paciente"
