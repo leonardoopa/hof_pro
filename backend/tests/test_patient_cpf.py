@@ -137,6 +137,19 @@ def _assinar_uso_de_imagem(client, auth, patient_id):
     return r.json()
 
 
+def test_termo_impresso_mostra_cpf(client, auth):
+    com = criar(client, auth, full_name="Com Documento", cpf=CPF).json()
+    sig = _assinar_uso_de_imagem(client, auth, com["id"])
+    doc = client.get(f"/api/consents/{sig['id']}/document", headers=auth).text
+    assert "Paciente: Com Documento · CPF 529.982.247-25" in doc
+    assert "Hash conferido" in doc  # o hash não depende do CPF
+
+    sem = criar(client, auth, full_name="Sem Documento").json()
+    sig = _assinar_uso_de_imagem(client, auth, sem["id"])
+    doc = client.get(f"/api/consents/{sig['id']}/document", headers=auth).text
+    assert "Paciente: Sem Documento</p>" in doc and "CPF" not in doc
+
+
 def test_auditoria_nao_grava_cpf(client, auth):
     p = criar(client, auth, cpf=CPF_PONTUADO).json()
     client.patch(f"/api/patients/{p['id']}", json={"cpf": OUTRO_CPF}, headers=auth)
