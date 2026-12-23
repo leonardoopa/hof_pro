@@ -794,7 +794,6 @@ textarea.input {
 /* ---------- estados vazios ---------- */
 /* Mesmo visual para qualquer "nada aqui ainda": ícone em círculo lavanda, título, texto e ação. */
 .empty > svg:first-child,
-.photo-empty > svg:first-child,
 .empty-state > svg:first-child {
   box-sizing: content-box;
   padding: var(--space-3);

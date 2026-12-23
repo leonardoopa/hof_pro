@@ -50,17 +50,14 @@ function regionAnchors(template) {
 
 export default function FaceStage({
   imageUrl,
-  alt = 'Foto frontal do paciente',
+  alt = 'Rosto simétrico de referência',
   aspect,
   points,
   zone,
   selectedId,
   hoverRegion,
-  suggested = [],
   adding,
   readOnly = false,
-  simUrl,
-  split,
   showMarks = true,
   template = [],
   onPickRegion,
@@ -108,14 +105,9 @@ export default function FaceStage({
     return best
   }
 
-  // Pontos desenhados sobre a foto. Ocultos, sobra só a foto (ou a simulação); o zoom continua seguindo os pontos.
+  // Pontos desenhados sobre o rosto. Ocultos, sobra só o rosto; o zoom continua seguindo os pontos.
   const marks = showMarks ? points : []
   const zonePoints = zone ? marks.filter((p) => inZone(p, zone)) : []
-  // Região aberta: as posições sugeridas que ainda não viraram ponto aparecem como alvos; tocar num deles coloca o ponto nomeado ali.
-  const ghosts =
-    zone && showMarks && !readOnly
-      ? template.filter((t) => inZone(t, zone) && !zonePoints.some((p) => p.point_key === t.point_key))
-      : []
 
   // Visão geral: um hotspot por região e lado, afastados para não se sobreporem; rótulo fixo só onde cabe.
   const groups = zone
@@ -159,7 +151,12 @@ export default function FaceStage({
           if (target) onPickRegion(target.region, target.side)
           return
         }
-        if (!adding || !zone || e.target.closest('.pt')) return
+        if (!zone || readOnly || e.target.closest('.pt')) return
+        // Sem tratamento escolhido nada é marcado: a dose inicial depende do produto.
+        if (!adding) {
+          onIdleTap?.()
+          return
+        }
         const { x, y } = toNormalized(e)
         onAddPoint(x, y)
       }}
@@ -170,16 +167,6 @@ export default function FaceStage({
         style={{ '--s': s, transform: `translate(${tx * 100}%, ${ty * 100}%) scale(${s})` }}
       >
         <img src={imageUrl} alt={alt} draggable={false} />
-        {simUrl && (
-          <img
-            className="sim-layer"
-            src={simUrl}
-            alt="Simulação do resultado"
-            draggable={false}
-            style={{ clipPath: `inset(0 0 0 ${100 - split}%)` }}
-          />
-        )}
-        {simUrl && split > 0 && split < 100 && <i className="sim-divider" style={{ left: `${100 - split}%` }} />}
 
         {!zone &&
           marks
@@ -205,7 +192,7 @@ export default function FaceStage({
             <button
               key={`${key}-${side}`}
               type="button"
-              className={`hotspot side-${side} ${hoverRegion === key ? 'hover' : ''} ${total.areas ? 'filled' : ''} ${labelPlace[i] ? `show-label label-${labelPlace[i]}` : ''} ${suggested.includes(key) ? 'suggest' : ''}`}
+              className={`hotspot side-${side} ${hoverRegion === key ? 'hover' : ''} ${total.areas ? 'filled' : ''} ${labelPlace[i] ? `show-label label-${labelPlace[i]}` : ''}`}
               style={{ left: `${spots[i].x * 100}%`, top: `${spots[i].y * 100}%` }}
               onClick={() => onPickRegion(key, side)}
               onMouseEnter={() => onHoverRegion(key)}
@@ -230,27 +217,6 @@ export default function FaceStage({
                 style={{ left: `${p.x * 100}%`, top: `${p.y * 100}%`, '--c': treatmentOf(p.treatment).color }}
               />
             ))}
-
-        {ghosts.map((g) => {
-          const name = pointLabel(g.region, g.point_key)
-          return (
-            <button
-              key={`ghost-${g.point_key}`}
-              type="button"
-              className="spot"
-              style={{ left: `${g.x * 100}%`, top: `${g.y * 100}%` }}
-              aria-label={`${regionLabel(g.region)}, ${name || g.point_key}: marcar ponto sugerido`}
-              onClick={(e) => {
-                e.stopPropagation() // não cai no toque livre do palco
-                // Sem tratamento escolhido nada é marcado: a dose inicial depende do produto.
-                if (adding) onAddPoint(g.x, g.y, g.point_key)
-                else onIdleTap?.()
-              }}
-            >
-              {name && <span className="spot-name">{name}</span>}
-            </button>
-          )
-        })}
 
         {zonePoints.map((p, index) => (
           <button
