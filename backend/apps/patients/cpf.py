@@ -4,8 +4,9 @@ import re
 
 
 def normalize_cpf(value: str) -> str:
-    """Só os dígitos: `529.982.247-25` e `52998224725` são o mesmo CPF."""
-    return re.sub(r"\D", "", value or "")
+    """Só os dígitos 0-9: `529.982.247-25` e `52998224725` são o mesmo CPF. Dígito de outro alfabeto (largura
+    total, arábico) não conta: `\\d` e `int()` aceitariam."""
+    return re.sub(r"[^0-9]", "", value or "")
 
 
 def _check_digit(digits: str) -> int:
@@ -17,7 +18,7 @@ def _check_digit(digits: str) -> int:
 
 def is_valid_cpf(digits: str) -> bool:
     """11 dígitos com os dois verificadores certos. Sequências repetidas (`111.111.111-11`) passam na conta, mas não existem."""
-    if not re.fullmatch(r"\d{11}", digits or "") or len(set(digits)) == 1:
+    if not re.fullmatch(r"[0-9]{11}", digits or "") or len(set(digits)) == 1:
         return False
     return _check_digit(digits[:9]) == int(digits[9]) and _check_digit(digits[:10]) == int(digits[10])
 

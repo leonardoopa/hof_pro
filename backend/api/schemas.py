@@ -64,7 +64,7 @@ class PatientPatch(BaseModel):
     birth_date: date | None = None
     phone: str | None = Field(default=None, max_length=30)
     email: EmailStr | Literal[""] | None = None
-    cpf: str = Field(default="", max_length=20)
+    cpf: str | None = Field(default=None, max_length=20)  # null limpa, como nos outros campos
     notes: str | None = None
 
 

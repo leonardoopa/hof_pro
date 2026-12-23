@@ -164,3 +164,58 @@ def test_auditoria_nao_grava_cpf(client, auth):
         texto = " ".join(str(v) for v in row.values())
         for cpf in (CPF, OUTRO_CPF):
             assert cpf not in texto and format_cpf(cpf) not in texto
+
+
+# ---- rodada de correções ----
+def test_cpf_com_digitos_unicode_e_invalido(client, auth):
+    largos = "５２９９８２２４７２５"  # dígitos de largura total: int() aceita, o CPF não
+    assert normalize_cpf(largos) == ""
+    assert not is_valid_cpf(largos)
+    assert not is_valid_cpf("٥٢٩٩٨٢٢٤٧٢٥")  # dígitos arábicos
+    for ruim in (largos, "５２９.９８２.２４７-２５"):
+        r = criar(client, auth, cpf=ruim)
+        assert r.status_code == 422 and r.json()["detail"] == "CPF inválido.", (ruim, r.text)
+
+
+def test_patch_cpf_null_limpa(client, auth):
+    p = criar(client, auth, cpf=CPF).json()
+    r = client.patch(f"/api/patients/{p['id']}", json={"cpf": None}, headers=auth)
+    assert r.status_code == 200, r.text
+    assert r.json()["cpf"] == ""
+    assert client.get(f"/api/patients/{p['id']}", headers=auth).json()["cpf"] == ""
+
+
+def test_corrida_no_cadastro_vira_422(client, auth, monkeypatch):
+    from api.routers import patients as rota
+
+    # Simula dois cadastros simultâneos: a checagem prévia não vê o outro, e só a restrição do banco barra.
+    monkeypatch.setattr(rota, "_cpf_taken", lambda *args, **kwargs: False)
+    assert criar(client, auth, cpf=CPF).status_code == 201
+    r = criar(client, auth, full_name="Outra Pessoa", cpf=CPF_PONTUADO)
+    assert r.status_code == 422 and r.json()["detail"] == "Já existe um paciente com este CPF."
+
+
+def test_corrida_ao_mostrar_devolve_sem_cpf_e_aviso(client, auth, monkeypatch):
+    from api.routers import patients as rota
+
+    p = criar(client, auth, full_name="Primeira Pessoa", cpf=CPF).json()
+    assert client.post(f"/api/patients/{p['id']}/anonymize", headers=auth).status_code == 200
+    assert criar(client, auth, full_name="Segunda Pessoa", cpf=CPF).status_code == 201
+    monkeypatch.setattr(rota, "_cpf_taken", lambda *args, **kwargs: False)
+    r = client.post(f"/api/patients/{p['id']}/reveal", headers=auth)
+    assert r.status_code == 200, r.text
+    out = r.json()
+    assert out["full_name"] == "Primeira Pessoa" and out["anonymized_at"] is None
+    assert out["cpf"] == "" and out["warnings"] == [AVISO_CPF_TOMADO]
+    assert AccessLog.objects.filter(action=AccessLog.Action.REVEAL, resource_id=p["id"]).count() == 1
+
+
+def test_erro_de_integridade_de_outra_restricao_nao_vira_mensagem_de_cpf(client, auth):
+    from django.db import IntegrityError
+
+    from api.routers import patients as rota
+    from apps.patients.models import Patient
+
+    sem_dono = Patient(owner_id=999_999, full_name="Sem Dono", cpf=CPF)  # chave estrangeira quebrada
+    with pytest.raises(IntegrityError):
+        rota._save_patient(sem_dono)

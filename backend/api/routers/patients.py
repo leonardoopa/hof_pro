@@ -27,6 +27,11 @@ MAX_SIDE = 2000
 
 CPF_TAKEN = "Já existe um paciente com este CPF."
 CPF_TAKEN_ON_REVEAL = "O CPF deste paciente já está em outro cadastro; confira antes de preencher."
+CPF_CONSTRAINT = "uniq_patient_cpf_per_owner"
+
+
+def _cpf_taken(user: User, cpf: str, patient_id: int | None = None) -> bool:
+    return Patient.objects.filter(owner=user, cpf=cpf).exclude(pk=patient_id).exists()
 
 
 def _clean_cpf(user: User, raw: str, patient_id: int | None = None) -> str:
@@ -35,19 +40,37 @@ def _clean_cpf(user: User, raw: str, patient_id: int | None = None) -> str:
     if not raw.strip():
         return ""
     cpf = normalize_cpf(raw)
-    if re.search(r"[^\d.\-\s]", raw) or not is_valid_cpf(cpf):  # pontuação aceita: ponto, hífen e espaço
+    # pontuação aceita: ponto, hífen e espaço (ASCII; dígito de outro alfabeto é inválido)
+    if re.search(r"[^0-9.\-\s]", raw, re.ASCII) or not is_valid_cpf(cpf):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "CPF inválido.")
-    if Patient.objects.filter(owner=user, cpf=cpf).exclude(pk=patient_id).exists():
+    if _cpf_taken(user, cpf, patient_id):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, CPF_TAKEN)
     return cpf
 
 
-def _save_with_cpf(patient: Patient) -> None:
-    """Dois cadastros ao mesmo tempo com o mesmo CPF: a restrição do banco barra o segundo."""
+def _is_cpf_conflict(exc: IntegrityError) -> bool:
+    """Só a restrição de CPF por profissional. O PostgreSQL dá o nome dela; o SQLite (testes locais) só as colunas."""
+    diag = getattr(exc.__cause__, "diag", None)
+    if diag is not None and getattr(diag, "constraint_name", None):
+        return diag.constraint_name == CPF_CONSTRAINT
+    return "patients_patient.owner_id, patients_patient.cpf" in str(exc)
+
+
+def _save_patient(patient: Patient) -> bool:
+    """Grava; False se outro paciente da mesma profissional ganhou o mesmo CPF no meio do caminho (dois cadastros
+    ao mesmo tempo passam pela checagem prévia, e a restrição do banco barra o segundo). Outro erro sobe."""
     try:
         with transaction.atomic():
             patient.save()
-    except IntegrityError:
+    except IntegrityError as exc:
+        if not _is_cpf_conflict(exc):
+            raise
+        return False
+    return True
+
+
+def _save_with_cpf(patient: Patient) -> None:
+    if not _save_patient(patient):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, CPF_TAKEN)
 
 
@@ -172,9 +195,7 @@ def reveal_patient(patient_id: int, request: Request, user: User = Depends(curre
             raise HTTPException(status.HTTP_409_CONFLICT, "Os dados deste paciente foram apagados por uma versão antiga do sistema.")
         with transaction.atomic():
             # Enquanto estava oculto, outro cadastro pode ter recebido o mesmo CPF: volta tudo menos o CPF.
-            taken = bool(hidden.cpf) and (
-                Patient.objects.select_for_update().filter(owner=user, cpf=hidden.cpf).exclude(pk=patient.pk).exists()
-            )
+            taken = bool(hidden.cpf) and _cpf_taken(user, hidden.cpf, patient.pk)
             patient.full_name = hidden.full_name
             patient.birth_date = hidden.birth_date
             patient.phone = hidden.phone
@@ -182,7 +203,10 @@ def reveal_patient(patient_id: int, request: Request, user: User = Depends(curre
             patient.cpf = "" if taken else hidden.cpf
             patient.notes = hidden.notes
             patient.anonymized_at = None
-            patient.save()
+            if not _save_patient(patient):  # o outro cadastro chegou depois da checagem
+                taken = True
+                patient.cpf = ""
+                patient.save()
             log_access(user, AccessLog.Action.REVEAL, "paciente", patient.id, request)
         if taken:
             warnings.append(CPF_TAKEN_ON_REVEAL)
