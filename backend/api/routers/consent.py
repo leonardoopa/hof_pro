@@ -12,6 +12,7 @@ from PIL import Image
 from apps.accounts.models import User
 from apps.audit.models import AccessLog
 from apps.consent.models import Signature, Term, compute_hash
+from apps.patients.cpf import format_cpf
 from apps.patients.models import Patient
 
 from ..audit import client_ip, log_access
@@ -164,9 +165,11 @@ def document(signature_id: int, request: Request, user: User = Depends(current_u
         f"<p><strong>Autorização revogada em {esc(timezone.localtime(sig.revoked_at).strftime('%d/%m/%Y %H:%M'))}.</strong></p>"
         if sig.revoked_at else ""
     )
+    # O CPF só aparece no papel; o hash usa o id do paciente e não muda.
+    cpf = f" · CPF {esc(format_cpf(sig.patient.cpf))}" if sig.patient.cpf else ""
     body = (
         f"<h1>{esc(sig.term_title)}</h1>"
-        f'<p class="meta">Versão {sig.term.version} · Paciente: {esc(sig.patient.full_name)}</p>'
+        f'<p class="meta">Versão {sig.term.version} · Paciente: {esc(sig.patient.full_name)}{cpf}</p>'
         f'<div class="term">{esc(sig.term_content)}</div>{revoked}'
         f'<h2>Assinatura</h2><div class="sig"><img alt="Assinatura" src="data:image/png;base64,{img}"></div>'
         f"<p>{esc(sig.signer_name)}<br>Assinado em {esc(local)} (horário de Brasília) · {esc(utc)}"

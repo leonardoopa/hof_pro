@@ -86,6 +86,10 @@ export function buildTemplate(landmarks, width, height) {
 
     add('nasolabial', 'sulco', inward(mix(P(s.ala), P(s.mouth), 0.55), -0.04), side)
 
+    // Fossa piriforme: base da asa do nariz, um quarto do caminho da asa até a comissura (para fora e para baixo),
+    // entre o LLSAN e o sulco nasolabial.
+    add('fossa_piriforme', 'fossa', mix(P(s.ala), P(s.mouth), 0.25), side)
+
     // LLSAN: sulco alar-facial, logo por fora da asa do nariz.
     add('gengival', 'llsan', inward(mix(P(s.ala), P(s.alaTop), 0.5), -0.012), side)
 
@@ -155,6 +159,7 @@ function fallbackPoints() {
     ...at('malar', [[0.33, 0.52, 'lateral'], [0.67, 0.52, 'lateral'], [0.39, 0.57, 'medial'], [0.61, 0.57, 'medial']]),
     ...at('submalar', [[0.355, 0.6, 'depressao'], [0.645, 0.6, 'depressao']]),
     ...at('nasolabial', [[0.43, 0.61, 'sulco'], [0.57, 0.61, 'sulco']]),
+    ...at('fossa_piriforme', [[0.435, 0.5875, 'fossa'], [0.565, 0.5875, 'fossa']]),
     ...at('gengival', [[0.44, 0.565, 'llsan'], [0.56, 0.565, 'llsan']]),
     ...at('boca', [
       [0.5, 0.68, 'vermelhao_superior'], [0.5, 0.725, 'vermelhao_inferior'], [0.465, 0.667, 'arco_cupido_d'], [0.535, 0.667, 'arco_cupido_e'],

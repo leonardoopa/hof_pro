@@ -17,7 +17,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from apps.accounts.models import User
 from apps.audit.models import AccessLog
 from apps.clinical.models import FacialPlan, Region, Treatment
-from apps.finance.models import Budget, BudgetItem, Payment, PriceItem, line_total_cents
+from apps.finance.models import Budget, BudgetItem, Payment, PriceItem, Third, line_total_cents
 from apps.patients.models import Patient
 
 from ..audit import log_access
@@ -63,12 +63,29 @@ def _lock_owner(user: User) -> None:
 
 
 # ---- tabela de preços ----
-def _check_price_slot(user: User, treatment: str, region: str | None, exclude_id: int | None = None) -> None:
-    clash = PriceItem.objects.filter(owner=user, treatment=treatment, region=region, active=True)
+THIRD_RULE = "Preço de terço completo precisa do terço e não leva região."
+
+
+def _check_pricing(pricing: str, group: str | None, region: str | None) -> None:
+    """Terço completo: com terço e sem região. Por unidade: sem terço."""
+    ok = group is None if pricing == PriceItem.Pricing.UNIT else group is not None and region is None
+    if not ok:
+        raise HTTPException(UNPROCESSABLE, THIRD_RULE)
+
+
+def _check_price_slot(
+    user: User, treatment: str, region: str | None, pricing: str = PriceItem.Pricing.UNIT, group: str | None = None,
+    exclude_id: int | None = None,
+) -> None:
+    """Um ativo por tratamento + região (por unidade) e um por tratamento + terço (terço completo)."""
+    clash = PriceItem.objects.filter(owner=user, treatment=treatment, pricing=pricing, active=True)
+    if pricing == PriceItem.Pricing.THIRD:
+        clash, where = clash.filter(group=group), Third(group).label
+    else:
+        clash, where = clash.filter(region=region), Region(region).label if region else "qualquer região"
     if exclude_id:
         clash = clash.exclude(pk=exclude_id)
     if clash.exists():
-        where = Region(region).label if region else "qualquer região"
         raise HTTPException(
             status.HTTP_409_CONFLICT, f"Já existe um preço ativo de {Treatment(treatment).label} para {where}. Desative-o ou edite-o."
         )
@@ -90,12 +107,13 @@ def list_price_items(user: User = Depends(current_user)):
 @router.post("/price-items", response_model=PriceItemOut, status_code=status.HTTP_201_CREATED)
 @orm
 def create_price_item(data: PriceItemIn, request: Request, user: User = Depends(current_user)):
+    _check_pricing(data.pricing, data.group, data.region)
     with transaction.atomic():
         _lock_owner(user)
         if data.active:
-            _check_price_slot(user, data.treatment, data.region)
+            _check_price_slot(user, data.treatment, data.region, data.pricing, data.group)
         item = PriceItem.objects.create(
-            owner=user, name=data.name, treatment=data.treatment, region=data.region,
+            owner=user, name=data.name, treatment=data.treatment, region=data.region, pricing=data.pricing, group=data.group,
             unit_price_cents=data.unit_price_cents, active=data.active,
         )
         log_access(user, AccessLog.Action.CREATE, "preco", item.id, request)
@@ -106,15 +124,16 @@ def create_price_item(data: PriceItemIn, request: Request, user: User = Depends(
 @orm
 def update_price_item(price_id: int, data: PriceItemPatch, request: Request, user: User = Depends(current_user)):
     fields = data.model_dump(exclude_unset=True)
-    if any(fields.get(k, 0) is None for k in ("name", "treatment", "unit_price_cents", "active")):
+    if any(fields.get(k, 0) is None for k in ("name", "treatment", "pricing", "unit_price_cents", "active")):
         raise HTTPException(UNPROCESSABLE, "Valor inválido.")
     with transaction.atomic():
         _lock_owner(user)
         item = _own_price(user, price_id)
         for key, value in fields.items():
             setattr(item, key, value)
+        _check_pricing(item.pricing, item.group, item.region)  # o estado final, com o que não veio no PATCH
         if item.active:
-            _check_price_slot(user, item.treatment, item.region, exclude_id=item.id)
+            _check_price_slot(user, item.treatment, item.region, item.pricing, item.group, exclude_id=item.id)
         item.save()
         log_access(user, AccessLog.Action.UPDATE, "preco", item.id, request)
     return item
@@ -140,7 +159,7 @@ def _budget_out(b: Budget, warnings: list[str] | None = None) -> BudgetOut:
         items=[
             ItemOut(
                 id=i.id, description=i.description, quantity=i.quantity, unit=i.unit, unit_price_cents=i.unit_price_cents,
-                total_cents=i.total_cents,
+                total_cents=i.total_cents, treatment=i.treatment, region=i.region, group=i.group,
             )
             for i in items
         ],
@@ -210,7 +229,7 @@ def _new_items(budget: Budget, items: list[ItemIn], start: int = 0) -> None:
     BudgetItem.objects.bulk_create(
         BudgetItem(
             budget=budget, description=i.description, quantity=i.quantity, unit=i.unit, unit_price_cents=i.unit_price_cents,
-            position=start + n,
+            position=start + n, treatment=i.treatment, region=i.region, group=i.group,
         )
         for n, i in enumerate(items)
     )
@@ -246,7 +265,8 @@ def create_budget(data: BudgetIn, request: Request, user: User = Depends(current
 @orm
 def budget_from_plan(plan_id: int, request: Request, user: User = Depends(current_user)):
     """Uma linha por tratamento + região, com a soma das doses dos pontos. O preço é o ativo da região; sem ele, o
-    genérico do tratamento; sem nenhum, a linha entra com valor 0 e a resposta traz `warnings`."""
+    genérico do tratamento; sem nenhum, a linha entra com valor 0 e a resposta traz `warnings`. Só entra preço por
+    unidade: o de terço completo vira sugestão de troca no rascunho (front), pelas colunas `treatment`/`region`."""
     plan = FacialPlan.objects.filter(pk=plan_id, patient__owner=user).select_related("patient").prefetch_related("points").first()
     if plan is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Plano não encontrado.")
@@ -261,7 +281,8 @@ def budget_from_plan(plan_id: int, request: Request, user: User = Depends(curren
 
     specific: dict[tuple[str, str], int] = {}
     generic: dict[str, int] = {}
-    for p in PriceItem.objects.filter(owner=user, active=True, treatment__in={t for t, _ in groups}).order_by("id"):
+    unit_prices = PriceItem.objects.filter(owner=user, active=True, pricing=PriceItem.Pricing.UNIT, treatment__in={t for t, _ in groups})
+    for p in unit_prices.order_by("id"):
         if p.region:
             specific[(p.treatment, p.region)] = p.unit_price_cents
         else:
@@ -275,7 +296,12 @@ def budget_from_plan(plan_id: int, request: Request, user: User = Depends(curren
             unit_price = 0
             warnings.append(f"Sem preço cadastrado para {description}: o item entrou com valor zero.")
         try:
-            items.append(ItemIn(description=description, quantity=g["quantity"], unit=g["unit"], unit_price_cents=unit_price))
+            items.append(
+                ItemIn(
+                    description=description, quantity=g["quantity"], unit=g["unit"], unit_price_cents=unit_price,
+                    treatment=treatment, region=region,
+                )
+            )
         except ValidationError:  # dose somada fora do limite do item: 422 em vez de 500
             raise HTTPException(UNPROCESSABLE, f"A quantidade de {description} passa do limite de um item.")
     return _create_budget(user, plan.patient, plan, items, 0, "", request, warnings)
@@ -307,6 +333,9 @@ def update_budget(budget_id: int, data: BudgetUpdate, request: Request, user: Us
             row.description, row.quantity, row.unit, row.unit_price_cents, row.position = (
                 i.description, i.quantity, i.unit, i.unit_price_cents, position,
             )
+            for origin in ("treatment", "region", "group"):  # cliente que não manda a origem não a apaga
+                if origin in i.model_fields_set:
+                    setattr(row, origin, getattr(i, origin))
             row.save()
         for position, i in fresh:
             _new_items(b, [i], start=position)

@@ -33,8 +33,8 @@ def test_each_saved_change_becomes_a_version_and_older_ones_stay_as_they_were(cl
         "saved_by": "Ana Souza",
         "saved_at": saved["updated_at"],
         "answers": [
-            {"question_id": alergia.id, "question_text": "Possui alergias?", "answer": False, "detail": ""},
-            {"question_id": fumante.id, "question_text": "É fumante?", "answer": True, "detail": "10 por dia"},
+            {"question_id": alergia.id, "question_text": "Possui alergias?", "answer": False, "detail": "", "question_kind": "sim_nao", "choices": []},
+            {"question_id": fumante.id, "question_text": "É fumante?", "answer": True, "detail": "10 por dia", "question_kind": "sim_nao", "choices": []},
         ],
         "signature": None,  # o paciente ainda não assinou esta versão
     }
@@ -157,4 +157,4 @@ def test_deactivated_question_keeps_its_answer_and_does_not_block_saving(client,
     # Reativada, a resposta volta ao formulário.
     fumante.active = True
     fumante.save()
-    assert {"question_id": fumante.id, "answer": True, "detail": "10 por dia"} in client.get(url, headers=auth).json()["answers"]
+    assert {"question_id": fumante.id, "answer": True, "detail": "10 por dia", "choices": []} in client.get(url, headers=auth).json()["answers"]

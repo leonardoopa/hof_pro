@@ -70,7 +70,7 @@ def test_anamnesis_requires_detail_when_yes(client, auth, patient, questions):
 
     saved = client.get(url, headers=auth).json()
     by_q = {a["question_id"]: a for a in saved["answers"]}
-    assert by_q[alergia.id] == {"question_id": alergia.id, "answer": True, "detail": "Dipirona"}
+    assert by_q[alergia.id] == {"question_id": alergia.id, "answer": True, "detail": "Dipirona", "choices": []}
     assert by_q[fumante.id]["detail"] == ""
     assert saved["notes"] == "Paciente tranquila."
 
@@ -190,6 +190,16 @@ def test_plan_new_regions_and_point_key(client, auth, patient):
     for bad in ("Prócero!", "a" * 41):
         point = {"region": "glabela", "treatment": "botox", "x": 0.5, "y": 0.25, "amount": 4, "point_key": bad}
         assert client.post(url, json={"points": [point]}, headers=auth).status_code == 422
+
+
+def test_plano_aceita_fossa_piriforme(client, auth, patient):
+    url = f"/api/patients/{patient['id']}/plans"
+    point = {"region": "fossa_piriforme", "treatment": "preenchimento", "x": 0.41, "y": 0.64, "amount": 0.3, "point_key": "fossa"}
+    created = client.post(url, json={"points": [point, point | {"x": 0.59}]}, headers=auth)
+    assert created.status_code == 201, created.text
+    loaded = client.get(f"/api/plans/{created.json()['id']}", headers=auth).json()
+    assert [(p["region"], p["point_key"]) for p in loaded["points"]] == [("fossa_piriforme", "fossa")] * 2
+    assert (loaded["totals"]["total_ml"], loaded["totals"]["areas"]) == (0.6, 1)
 
 
 def test_region_key_matches_model_choices():

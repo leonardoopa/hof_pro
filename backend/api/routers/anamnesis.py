@@ -11,6 +11,8 @@ from apps.clinical.models import (
     AnamnesisQuestion,
     AnamnesisSignature,
     AnamnesisVersion,
+    QuestionKind,
+    QuestionSection,
     anamnesis_hash,
 )
 
@@ -23,6 +25,7 @@ from ..schemas import (
     AnamnesisSignatureOut,
     AnamnesisSignIn,
     AnamnesisVersionOut,
+    AnswerIn,
     AnswerOut,
     QuestionOut,
     VersionAnswerOut,
@@ -69,30 +72,50 @@ def get_anamnesis(patient_id: int, user: User = Depends(current_user)):
     return _out(Anamnesis.objects.filter(patient=patient).first())
 
 
+def _normalize(question: AnamnesisQuestion, a: AnswerIn) -> tuple[bool | None, str, list[str]] | None:
+    """(answer, detail, choices) como será gravado, conforme o tipo da pergunta; None = sem resposta, não grava."""
+    detail = a.detail.strip()
+    if question.kind == QuestionKind.YES_NO:
+        if a.answer is None:
+            if question.section == QuestionSection.PRE_PROCEDURE:
+                return None
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"Responda Sim ou Não: {question.text}")
+        return a.answer, detail if a.answer else "", []
+    if question.kind == QuestionKind.TEXT:
+        return (None, detail, []) if detail else None
+    chosen = [option for option in question.options if option in a.choices]  # na ordem da pergunta
+    if len(chosen) != len(a.choices) or (question.kind == QuestionKind.SINGLE and len(chosen) > 1):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"Opção inválida em: {question.text}")
+    return (None, "", chosen) if chosen else None
+
+
 @router.put("/patients/{patient_id}/anamnesis", response_model=AnamnesisOut)
 @orm
 def save_anamnesis(patient_id: int, data: AnamnesisIn, user: User = Depends(current_user)):
     patient = get_patient_or_404(user, patient_id)
     questions = {q.id: q for q in AnamnesisQuestion.objects.filter(active=True)}
 
-    seen, missing_detail = set(), []
+    seen, missing_detail, answers = set(), [], {}
     for a in data.answers:
         question = questions.get(a.question_id)
         if question is None or a.question_id in seen:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"Pergunta inválida ou repetida: {a.question_id}.")
         seen.add(a.question_id)
-        if a.answer and not a.detail.strip():
+        value = _normalize(question, a)
+        if value is None:
+            continue
+        if value[0] and not value[1]:
             missing_detail.append(question.text)
+        answers[a.question_id] = value
     if missing_detail:
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
             [f"Descreva a resposta: {text}" for text in missing_detail],
         )
 
-    answers = {a.question_id: (a.answer, a.detail.strip() if a.answer else "") for a in data.answers}
     with transaction.atomic():
         anamnesis, created = Anamnesis.objects.get_or_create(patient=patient)
-        current = {a.question_id: (a.answer, a.detail) for a in anamnesis.answers.all()}
+        current = {a.question_id: (a.answer, a.detail, a.choices) for a in anamnesis.answers.all()}
         # Pergunta desativada sai do formulário, mas a resposta já dada continua valendo.
         answers |= {question_id: value for question_id, value in current.items() if question_id not in questions}
         if created or data.notes != anamnesis.notes or answers != current:
@@ -100,8 +123,8 @@ def save_anamnesis(patient_id: int, data: AnamnesisIn, user: User = Depends(curr
             anamnesis.save()  # o UPDATE trava a linha: dois salvamentos ao mesmo tempo não pegam o mesmo número de versão
             anamnesis.answers.all().delete()
             AnamnesisAnswer.objects.bulk_create(
-                AnamnesisAnswer(anamnesis=anamnesis, question_id=question_id, answer=answer, detail=detail)
-                for question_id, (answer, detail) in answers.items()
+                AnamnesisAnswer(anamnesis=anamnesis, question_id=question_id, answer=answer, detail=detail, choices=choices)
+                for question_id, (answer, detail, choices) in answers.items()
             )
             anamnesis.record_version(user)
     return _out(anamnesis)
@@ -111,14 +134,18 @@ def save_anamnesis(patient_id: int, data: AnamnesisIn, user: User = Depends(curr
 @orm
 def list_versions(patient_id: int, user: User = Depends(current_user)):
     patient = get_patient_or_404(user, patient_id)
-    versions = AnamnesisVersion.objects.filter(anamnesis__patient=patient).select_related("saved_by").prefetch_related("answers")
+    versions = AnamnesisVersion.objects.filter(anamnesis__patient=patient).select_related("saved_by").prefetch_related("answers__question")
     return [
         AnamnesisVersionOut(
             number=v.number,
             notes=v.notes,
             saved_by=str(v.saved_by),
             saved_at=v.saved_at,
-            answers=[VersionAnswerOut.model_validate(a) for a in v.answers.all()],
+            # Avaliação pré-procedimento primeiro, como na tela. A ordem do banco (a do hash) não muda.
+            answers=[
+                VersionAnswerOut.model_validate(a)
+                for a in sorted(v.answers.all(), key=lambda a: a.question.section != QuestionSection.PRE_PROCEDURE)
+            ],
             signature=_signature_out(v),
         )
         for v in versions

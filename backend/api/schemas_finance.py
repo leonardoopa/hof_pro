@@ -5,6 +5,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field, PlainSerializer, StrictInt, StringConstraints
 
 from apps.clinical.models import Region, Treatment
+from apps.finance.models import PriceItem, Third
 
 # Dinheiro: centavos inteiros (JSON sem casas decimais). Quantidade: decimal com 2 casas, vai como número no JSON.
 Cents = Annotated[StrictInt, Field(ge=0, le=100_000_000)]
@@ -14,15 +15,22 @@ Description = Annotated[str, StringConstraints(strip_whitespace=True, min_length
 Reason = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
 TreatmentKey = Literal[tuple(Treatment.values)]
 RegionKey = Literal[tuple(Region.values)]
+PricingKey = Literal[tuple(PriceItem.Pricing.values)]
+ThirdKey = Literal[tuple(Third.values)]
 MethodKey = Literal["pix", "dinheiro", "debito", "credito", "boleto", "outro"]
 BudgetStatusKey = Literal["rascunho", "aprovado", "recusado", "cancelado"]
 
 
 # ---- tabela de preços ----
 class PriceItemIn(BaseModel):
+    """`pricing` "unidade": preço por U/ml, região opcional e sem `group`. "terco": valor fechado do terço `group`, sem
+    região. A regra é checada na rota (422), também depois de um PATCH."""
+
     name: Name
     treatment: TreatmentKey
     region: RegionKey | None = None
+    pricing: PricingKey = "unidade"
+    group: ThirdKey | None = None
     unit_price_cents: Cents
     active: bool = True
 
@@ -31,6 +39,8 @@ class PriceItemPatch(BaseModel):
     name: Name | None = None
     treatment: TreatmentKey | None = None
     region: RegionKey | None = None  # null explícito = preço genérico (qualquer região)
+    pricing: PricingKey | None = None
+    group: ThirdKey | None = None  # null explícito = preço por unidade
     unit_price_cents: Cents | None = None
     active: bool | None = None
 
@@ -41,6 +51,8 @@ class PriceItemOut(BaseModel):
     name: str
     treatment: str
     region: str | None
+    pricing: str
+    group: str | None
     unit_price_cents: int
     active: bool
 
@@ -52,6 +64,10 @@ class ItemIn(BaseModel):
     quantity: Decimal = Field(gt=0, le=100000, max_digits=8, decimal_places=2)
     unit: str = Field(default="", max_length=8)
     unit_price_cents: Cents
+    # Origem da linha (vazio = linha manual). No PUT, a linha existente que não trouxer o campo mantém o valor guardado.
+    treatment: Literal["", *Treatment.values] = ""
+    region: Literal["", *Region.values] = ""
+    group: Literal["", *Third.values] = ""
 
 
 class BudgetIn(BaseModel):
@@ -93,6 +109,9 @@ class ItemOut(BaseModel):
     unit: str
     unit_price_cents: int
     total_cents: int
+    treatment: str
+    region: str
+    group: str
 
 
 class PaymentOut(BaseModel):

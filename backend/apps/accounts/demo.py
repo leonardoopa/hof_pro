@@ -50,7 +50,7 @@ def _products(user) -> dict[str, Lot]:
 def _anamnesis(patient: Patient) -> None:
     anamnesis = Anamnesis.objects.create(patient=patient, notes="Paciente fictícia para demonstração.")
     AnamnesisAnswer.objects.bulk_create(
-        AnamnesisAnswer(anamnesis=anamnesis, question=q, answer=False) for q in AnamnesisQuestion.objects.filter(active=True)
+        AnamnesisAnswer(anamnesis=anamnesis, question=q, answer=False) for q in AnamnesisQuestion.objects.filter(active=True, kind="sim_nao", section="saude")
     )
     anamnesis.record_version(patient.owner)
 
