@@ -4,6 +4,7 @@ import { NavLink, Outlet, useNavigate, useParams } from 'react-router-dom'
 import { api } from '../api/client'
 import ConfirmModal from '../components/ConfirmModal'
 import ErrorList from '../components/ErrorList'
+import { formatCpf } from './cpf'
 import { ageFrom } from './PatientsPage'
 
 const STEPS = [
@@ -22,6 +23,7 @@ export default function PatientWorkspace() {
   const [patient, setPatient] = useState(null)
   const [error, setError] = useState(null)
   const [confirm, setConfirm] = useState(null) // 'archive' | 'anonymize'
+  const [notice, setNotice] = useState(null) // avisos da API (ex.: CPF que voltou vazio ao mostrar dados)
 
   useEffect(() => {
     setPatient(null)
@@ -31,8 +33,11 @@ export default function PatientWorkspace() {
   // Ocultar, mostrar e reativar devolvem o paciente atualizado e a tela continua aberta.
   async function change(action) {
     setError(null)
+    setNotice(null)
     try {
-      setPatient(await action(patient.id))
+      const { warnings = [], ...next } = await action(patient.id)
+      setPatient(next)
+      if (warnings.length) setNotice({ messages: warnings })
     } catch (err) {
       setError(err)
     }
@@ -60,7 +65,11 @@ export default function PatientWorkspace() {
         </button>
         <div>
           <h1>{patient.full_name}</h1>
-          <span className="meta">{[age != null && `${age} anos`, patient.phone, patient.email].filter(Boolean).join(' · ')}</span>
+          <span className="meta">
+            {[age != null && `${age} anos`, patient.cpf && `CPF ${formatCpf(patient.cpf)}`, patient.phone, patient.email]
+              .filter(Boolean)
+              .join(' · ')}
+          </span>
         </div>
         {patient.archived_at && <span className="chip warn">Arquivado</span>}
         <span className="spacer" />
@@ -85,6 +94,7 @@ export default function PatientWorkspace() {
       </div>
 
       <ErrorList error={error} />
+      <ErrorList error={notice} kind="warn" />
 
       <nav className="stepper" aria-label="Etapas do atendimento">
         {STEPS.map((step, i) => (

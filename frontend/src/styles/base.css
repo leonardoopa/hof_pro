@@ -326,7 +326,8 @@ button {
   gap: 6px;
   margin-bottom: 14px;
 }
-.field > span {
+.field > span,
+.field-label {
   font-size: var(--text-sm);
   font-weight: var(--weight-medium);
   color: var(--muted);
@@ -351,6 +352,20 @@ button {
 }
 .input.invalid {
   border-color: var(--danger);
+}
+.input.invalid:focus {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 22%, transparent);
+}
+.field-error {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--danger);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+.field-error svg {
+  flex: none;
 }
 textarea.input {
   resize: vertical;
@@ -590,7 +605,6 @@ textarea.input {
 .patient-head .spacer {
   flex: 1;
 }
-
 .stepper {
   display: flex;
   flex-wrap: wrap;

@@ -55,6 +55,7 @@ class PatientIn(BaseModel):
     birth_date: date | None = None
     phone: str = Field(default="", max_length=30)
     email: EmailStr | Literal[""] = ""
+    cpf: str = Field(default="", max_length=20)  # com ou sem pontuação; a rota normaliza e confere
     notes: str = ""
 
 
@@ -63,6 +64,7 @@ class PatientPatch(BaseModel):
     birth_date: date | None = None
     phone: str | None = Field(default=None, max_length=30)
     email: EmailStr | Literal[""] | None = None
+    cpf: str = Field(default="", max_length=20)
     notes: str | None = None
 
 
@@ -72,10 +74,12 @@ class PatientOut(ORM):
     birth_date: date | None
     phone: str
     email: str
+    cpf: str  # só dígitos; o front formata
     notes: str
     anonymized_at: datetime | None = None
     archived_at: datetime | None = None
     created_at: datetime
+    warnings: list[str] = []
 
 
 class PhotoOut(ORM):

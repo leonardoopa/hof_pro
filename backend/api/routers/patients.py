@@ -1,8 +1,9 @@
 import io
+import re
 
 from django.conf import settings
 from django.core.files.base import ContentFile
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import Count, Q
 from django.utils import timezone
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
@@ -11,6 +12,7 @@ from PIL import Image, ImageOps
 
 from apps.accounts.models import User
 from apps.audit.models import AccessLog
+from apps.patients.cpf import is_valid_cpf, normalize_cpf
 from apps.patients.models import Patient, PatientHiddenData, PatientPhoto
 
 from ..audit import log_access
@@ -22,6 +24,31 @@ router = APIRouter(tags=["pacientes"])
 
 ALLOWED_FORMATS = {"JPEG", "PNG", "WEBP"}
 MAX_SIDE = 2000
+
+CPF_TAKEN = "Já existe um paciente com este CPF."
+CPF_TAKEN_ON_REVEAL = "O CPF deste paciente já está em outro cadastro; confira antes de preencher."
+
+
+def _clean_cpf(user: User, raw: str, patient_id: int | None = None) -> str:
+    """Só dígitos, conferido. Vazio vale (pacientes antigos não têm). O banco garante a unicidade; esta checagem
+    só dá a mensagem certa antes de tentar gravar."""
+    if not raw.strip():
+        return ""
+    cpf = normalize_cpf(raw)
+    if re.search(r"[^\d.\-\s]", raw) or not is_valid_cpf(cpf):  # pontuação aceita: ponto, hífen e espaço
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "CPF inválido.")
+    if Patient.objects.filter(owner=user, cpf=cpf).exclude(pk=patient_id).exists():
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, CPF_TAKEN)
+    return cpf
+
+
+def _save_with_cpf(patient: Patient) -> None:
+    """Dois cadastros ao mesmo tempo com o mesmo CPF: a restrição do banco barra o segundo."""
+    try:
+        with transaction.atomic():
+            patient.save()
+    except IntegrityError:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, CPF_TAKEN)
 
 
 class PatientListOut(PatientOut):
@@ -47,14 +74,20 @@ def list_patients(q: str = "", archived: bool = False, user: User = Depends(curr
     )
     if q.strip():
         term = q.strip()
-        qs = qs.filter(Q(full_name__icontains=term) | Q(phone__icontains=term) | Q(email__icontains=term))
+        match = Q(full_name__icontains=term) | Q(phone__icontains=term) | Q(email__icontains=term)
+        digits = normalize_cpf(term)
+        if len(digits) >= 3:  # com ou sem pontuação; paciente oculto tem o CPF vazio e não aparece
+            match |= Q(cpf__startswith=digits)
+        qs = qs.filter(match)
     return [_list_item(p) for p in qs]
 
 
 @router.post("/patients", response_model=PatientOut, status_code=status.HTTP_201_CREATED)
 @orm
 def create_patient(data: PatientIn, user: User = Depends(current_user)):
-    return Patient.objects.create(owner=user, **data.model_dump())
+    patient = Patient(owner=user, **{**data.model_dump(), "cpf": _clean_cpf(user, data.cpf)})
+    _save_with_cpf(patient)
+    return patient
 
 
 @router.get("/patients/{patient_id}", response_model=PatientOut)
@@ -74,8 +107,10 @@ def update_patient(patient_id: int, data: PatientPatch, user: User = Depends(cur
             continue
         if value is None and field != "birth_date":
             value = ""
+        if field == "cpf":
+            value = _clean_cpf(user, value, patient.id)
         setattr(patient, field, value)
-    patient.save()
+    _save_with_cpf(patient)
     return patient
 
 
@@ -112,12 +147,13 @@ def anonymize_patient(patient_id: int, request: Request, user: User = Depends(cu
         with transaction.atomic():
             PatientHiddenData.objects.create(
                 patient=patient, hidden_by=user, full_name=patient.full_name, birth_date=patient.birth_date,
-                phone=patient.phone, email=patient.email, notes=patient.notes,
+                phone=patient.phone, email=patient.email, cpf=patient.cpf, notes=patient.notes,
             )
             patient.full_name = f"Paciente com dados ocultos #{patient.id}"
             patient.birth_date = None
             patient.phone = ""
             patient.email = ""
+            patient.cpf = ""
             patient.notes = ""
             patient.anonymized_at = timezone.now()
             patient.save()
@@ -129,20 +165,28 @@ def anonymize_patient(patient_id: int, request: Request, user: User = Depends(cu
 @orm
 def reveal_patient(patient_id: int, request: Request, user: User = Depends(current_user)):
     patient = get_patient_or_404(user, patient_id)
+    warnings = []
     if patient.anonymized_at is not None:
         hidden = patient.hidden_data.first()
         if hidden is None:  # anonimizado quando a rota ainda apagava
             raise HTTPException(status.HTTP_409_CONFLICT, "Os dados deste paciente foram apagados por uma versão antiga do sistema.")
         with transaction.atomic():
+            # Enquanto estava oculto, outro cadastro pode ter recebido o mesmo CPF: volta tudo menos o CPF.
+            taken = bool(hidden.cpf) and (
+                Patient.objects.select_for_update().filter(owner=user, cpf=hidden.cpf).exclude(pk=patient.pk).exists()
+            )
             patient.full_name = hidden.full_name
             patient.birth_date = hidden.birth_date
             patient.phone = hidden.phone
             patient.email = hidden.email
+            patient.cpf = "" if taken else hidden.cpf
             patient.notes = hidden.notes
             patient.anonymized_at = None
             patient.save()
             log_access(user, AccessLog.Action.REVEAL, "paciente", patient.id, request)
-    return patient
+        if taken:
+            warnings.append(CPF_TAKEN_ON_REVEAL)
+    return PatientOut.model_validate(patient).model_copy(update={"warnings": warnings})
 
 
 # ---- fotos ----
