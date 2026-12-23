@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { fitLabels, spreadHotspots } from './layout'
+import { PENDING_COLOR } from './pointFlow'
 import { REGIONS, SIDE_LABEL, describeTotals, pointLabel, regionLabel, totalsOf, treatmentOf, formatAmount } from './regions'
 
 const clamp = (n, min, max) => Math.min(max, Math.max(min, n))
 
 const inZone = (p, zone) => p.region === zone.region && p.side === zone.side
+
+const colorOf = (p) => (p.pending ? PENDING_COLOR : treatmentOf(p.treatment).color)
 
 /**
  * Janela (zoom + deslocamento, em frações da foto) que enquadra uma zona (região + lado). Entram os pontos colocados e a
@@ -56,7 +59,6 @@ export default function FaceStage({
   zone,
   selectedId,
   hoverRegion,
-  adding,
   readOnly = false,
   showMarks = true,
   template = [],
@@ -65,7 +67,6 @@ export default function FaceStage({
   onSelectPoint,
   onMovePoint,
   onAddPoint,
-  onIdleTap,
 }) {
   const innerRef = useRef(null)
   const dragging = useRef(null)
@@ -119,7 +120,7 @@ export default function FaceStage({
       ).map((g) => {
         const short = g.region.short ?? g.region.label
         // na foto: D/E, lado do paciente
-        return { ...g, ...centroid(g.pts), total: totalsOf(g.pts), shortName: g.side === 'C' ? short : `${short} ${g.side}` }
+        return { ...g, ...centroid(g.pts), total: totalsOf(g.pts), pending: g.pts.some((p) => p.pending), shortName: g.side === 'C' ? short : `${short} ${g.side}` }
       })
   const spots = spreadHotspots(groups, size)
   const labelPlace = fitLabels(
@@ -135,7 +136,7 @@ export default function FaceStage({
   return (
     <div
       ref={stageRef}
-      className={`stage ${adding ? 'adding' : ''} ${readOnly ? 'read-only' : ''} ${picking && aim ? 'aiming' : ''}`}
+      className={`stage ${zone && !readOnly ? 'marking' : ''} ${readOnly ? 'read-only' : ''} ${picking && aim ? 'aiming' : ''}`}
       style={{ '--aspect': aspect }}
       onPointerMove={(e) => {
         if (!picking || e.pointerType !== 'mouse') return
@@ -151,12 +152,8 @@ export default function FaceStage({
           if (target) onPickRegion(target.region, target.side)
           return
         }
+        // Na região ampliada, todo toque fora de um ponto cria um ponto ali.
         if (!zone || readOnly || e.target.closest('.pt')) return
-        // Sem tratamento escolhido nada é marcado: a dose inicial depende do produto.
-        if (!adding) {
-          onIdleTap?.()
-          return
-        }
         const { x, y } = toNormalized(e)
         onAddPoint(x, y)
       }}
@@ -175,7 +172,7 @@ export default function FaceStage({
               <i
                 key={p.uid}
                 className="dot"
-                style={{ left: `${p.x * 100}%`, top: `${p.y * 100}%`, '--c': treatmentOf(p.treatment).color }}
+                style={{ left: `${p.x * 100}%`, top: `${p.y * 100}%`, '--c': colorOf(p) }}
               />
             ))}
 
@@ -186,18 +183,18 @@ export default function FaceStage({
           </span>
         )}
 
-        {groups.map(({ region: { key, label }, side, total, shortName }, i) => {
+        {groups.map(({ region: { key, label }, side, total, pending, shortName }, i) => {
           const name = side === 'C' ? label : `${label} (${SIDE_LABEL[side].toLowerCase()})`
           return (
             <button
               key={`${key}-${side}`}
               type="button"
-              className={`hotspot side-${side} ${hoverRegion === key ? 'hover' : ''} ${total.areas ? 'filled' : ''} ${labelPlace[i] ? `show-label label-${labelPlace[i]}` : ''}`}
+              className={`hotspot side-${side} ${hoverRegion === key ? 'hover' : ''} ${total.areas ? 'filled' : ''} ${pending ? 'pending' : ''} ${labelPlace[i] ? `show-label label-${labelPlace[i]}` : ''}`}
               style={{ left: `${spots[i].x * 100}%`, top: `${spots[i].y * 100}%` }}
               onClick={() => onPickRegion(key, side)}
               onMouseEnter={() => onHoverRegion(key)}
               onMouseLeave={() => onHoverRegion(null)}
-              aria-label={`${name}: ${describeTotals(total)}. Abrir região`}
+              aria-label={`${name}: ${describeTotals(total)}. Abrir região${pending ? '. Tem ponto sem tratamento' : ''}`}
             >
               <span className="hotspot-label">
                 {shortName}
@@ -214,7 +211,7 @@ export default function FaceStage({
               <i
                 key={p.uid}
                 className="dot faded"
-                style={{ left: `${p.x * 100}%`, top: `${p.y * 100}%`, '--c': treatmentOf(p.treatment).color }}
+                style={{ left: `${p.x * 100}%`, top: `${p.y * 100}%`, '--c': colorOf(p) }}
               />
             ))}
 
@@ -222,10 +219,12 @@ export default function FaceStage({
           <button
             key={p.uid}
             type="button"
-            className={`pt ${p.amount > 0 ? 'on' : ''} ${selectedId === p.uid ? 'selected' : ''}`}
-            style={{ left: `${p.x * 100}%`, top: `${p.y * 100}%`, '--c': treatmentOf(p.treatment).color }}
+            className={`pt ${p.amount > 0 ? 'on' : ''} ${p.pending ? 'pending' : ''} ${selectedId === p.uid ? 'selected' : ''}`}
+            style={{ left: `${p.x * 100}%`, top: `${p.y * 100}%`, '--c': colorOf(p) }}
             title={pointLabel(p.region, p.point_key) || undefined}
-            aria-label={`${regionLabel(p.region)}, ${pointLabel(p.region, p.point_key) || `ponto ${index + 1}`}: ${formatAmount(p.amount)} ${treatmentOf(p.treatment).unit}`}
+            aria-label={`${regionLabel(p.region)}, ${pointLabel(p.region, p.point_key) || `ponto ${index + 1}`}: ${
+              p.pending ? 'sem tratamento' : `${formatAmount(p.amount)} ${treatmentOf(p.treatment).unit}`
+            }`}
             onPointerDown={(e) => {
               onSelectPoint(p.uid)
               if (readOnly) return

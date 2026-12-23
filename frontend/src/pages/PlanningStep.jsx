@@ -1,4 +1,4 @@
-import { AlertTriangle, Check, CheckCheck, ChevronLeft, Eye, EyeOff, MousePointerClick, Minus, PackagePlus, Pencil, Plus, Receipt, Save, ScanFace, Trash2 } from 'lucide-react'
+import { AlertTriangle, CheckCheck, ChevronLeft, ChevronUp, Eye, EyeOff, MousePointerClick, Minus, PackagePlus, Pencil, Plus, Receipt, Save, ScanFace, Trash2, X } from 'lucide-react'
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useOutletContext } from 'react-router-dom'
 import { api } from '../api/client'
@@ -9,6 +9,8 @@ import Modal from '../components/Modal'
 import FaceStage from '../planning/FaceStage'
 import { MODEL_FACE, MODEL_TEMPLATE } from '../planning/modelFace'
 import NewLotModal from '../planning/NewLotModal'
+import { PENDING_COLOR, hasPending, newPoint, nextLabel, withTreatment } from '../planning/pointFlow'
+import TreatmentPicker from '../planning/TreatmentPicker'
 import {
   BILATERAL,
   GROUPS,
@@ -34,6 +36,10 @@ const clamp = (n, min, max) => Math.min(max, Math.max(min, n))
 const round4 = (n) => Math.round(n * 10000) / 10000
 
 const clampAmount = (n) => clamp(round2(n), 0, 200)
+
+const colorOf = (p) => (p.pending ? PENDING_COLOR : treatmentOf(p.treatment).color)
+// Objeto fixo: o ErrorList rola até a mensagem quando ela muda, não a cada render.
+const SAVE_BLOCKED = { message: 'Escolha o tratamento do ponto marcado antes de salvar.' }
 
 /**
  * Quantidade de um ponto. É campo de texto de propósito: input type=number descarta a vírgula em navegador fora
@@ -84,14 +90,15 @@ export default function PlanningStep() {
   const [lots, setLots] = useState([]) // lotes disponíveis (saldo > 0 e válidos) do estoque
   const [lotFor, setLotFor] = useState(null) // ponto que recebe um lote novo, criado no modal
 
-  const [treatment, setTreatment] = useState('preenchimento')
+  // Tratamento dos próximos pontos: null até a primeira escolha da sessão (o primeiro ponto nasce pendente).
+  const [nextTreatment, setNextTreatment] = useState(null)
+  const [nextOpen, setNextOpen] = useState(false) // escolha do tratamento dos próximos pontos aberta
+  const [saveBlocked, setSaveBlocked] = useState(false) // tentou salvar com ponto pendente
   const [zone, setZone] = useState(null) // { region, side } em zoom
   const [hoverRegion, setHoverRegion] = useState(null)
   const [selected, setSelected] = useState(null)
-  const [adding, setAdding] = useState(false)
   const [showMarks, setShowMarks] = useState(true) // false = rosto limpo, sem pontos nem rótulos
   const [notesOpen, setNotesOpen] = useState(false)
-  const [nudge, setNudge] = useState(0) // conta os toques na região sem tratamento escolhido
 
   const [toast, toastNode] = useToast()
 
@@ -153,12 +160,12 @@ export default function PlanningStep() {
     return () => window.removeEventListener('beforeunload', warn)
   }, [dirty])
 
-  // Esc encerra a marcação de pontos; sem marcação, volta para o rosto inteiro. Modal aberto ou campo em edição ficam com a tecla.
+  // Esc fecha a escolha dos próximos pontos; sem ela, volta para o rosto inteiro. Modal aberto ou campo em edição ficam com a tecla.
   useEffect(() => {
     if (!zone) return
     const onKey = (e) => {
       if (e.key !== 'Escape' || document.querySelector('.overlay') || e.target.closest?.('input, select, textarea')) return
-      if (adding) setAdding(false)
+      if (nextOpen) setNextOpen(false)
       else {
         setZone(null)
         setSelected(null)
@@ -166,7 +173,13 @@ export default function PlanningStep() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [zone, adding])
+  }, [zone, nextOpen])
+
+  // O aviso de salvar bloqueado some quando não há mais ponto pendente.
+  const pending = hasPending(points)
+  useEffect(() => {
+    if (!pending) setSaveBlocked(false)
+  }, [pending])
 
   // Ao abrir uma região, o rosto inteiro vem para a tela, com os controles que ficam embaixo dele.
   const stageWrap = useRef(null)
@@ -188,23 +201,30 @@ export default function PlanningStep() {
   }
   const patchPoint = (id, patch) => edit((ps) => ps.map((p) => (p.uid === id ? { ...p, ...patch } : p)))
 
+  // Ponto zerado ganha a dose inicial do próprio tratamento; ponto pendente ainda não tem quantidade.
   const stepAmount = (id, direction) =>
     edit((ps) =>
       ps.map((p) => {
-        if (p.uid !== id) return p
-        if (p.amount === 0 && direction > 0) {
-          const t = treatmentOf(treatment)
-          return { ...p, treatment: t.key, amount: t.initial }
-        }
+        if (p.uid !== id || p.pending) return p
         const t = treatmentOf(p.treatment)
+        if (p.amount === 0 && direction > 0) return { ...p, amount: t.initial }
         return { ...p, amount: clampAmount(p.amount + direction * t.step) }
       }),
     )
 
-  const typeAmount = (id, amount) =>
+  const typeAmount = (id, amount) => edit((ps) => ps.map((p) => (p.uid === id && !p.pending ? { ...p, amount } : p)))
+
+  // Tratamento escolhido para um ponto vira o dos próximos: o toque seguinte repete o último tratamento.
+  function chooseTreatment(id, key) {
     edit((ps) =>
-      ps.map((p) => (p.uid === id ? { ...p, amount, treatment: p.amount === 0 && amount > 0 ? treatment : p.treatment } : p)),
+      ps.map((p) => {
+        if (p.uid !== id) return p
+        const next = withTreatment(p, key)
+        return UNIT_BY_TREATMENT[key] === UNIT_BY_TREATMENT[p.treatment] ? next : { ...next, lot_id: null }
+      }),
     )
+    setNextTreatment(key)
+  }
 
   const movePoint = (id, x, y) => patchPoint(id, { x, y })
   const removePoint = (id) => {
@@ -212,44 +232,44 @@ export default function PlanningStep() {
     setSelected(null)
   }
 
-  // Toque livre na região cria ponto sem nome.
+  // Toque livre na região cria um ponto sem nome, com o último tratamento escolhido (ou pendente, sem nenhum).
   function addPoint(x, y) {
-    const t = treatmentOf(treatment)
-    const point = withUid({ region: zone.region, side: zone.side, point_key: '', x, y, treatment: t.key, amount: t.initial })
+    const point = withUid(newPoint({ x, y, zone, nextTreatment }))
     edit((ps) => [...ps, point])
     setSelected(point.uid)
-  }
-
-  // O tratamento escolhido sobre a imagem arma a marcação: cada toque coloca um ponto dele. Tocar de novo desarma.
-  function pickTreatment(key) {
-    const again = adding && treatment === key
-    setTreatment(key)
-    setAdding(!again)
-    if (!again) setShowMarks(true) // o ponto novo precisa aparecer
+    setNextOpen(false)
+    setShowMarks(true) // o ponto novo precisa aparecer
   }
 
   function openRegion(region, side) {
     const sides = BILATERAL.has(region) ? ['D', 'E'] : ['C']
     const target = side ?? sides[0]
+    const here = points.filter((p) => p.region === region && p.side === target)
     setZone({ region, side: target })
-    setNudge(0)
-    setAdding(false)
-    setSelected(points.find((p) => p.region === region && p.side === target)?.uid ?? null)
+    setNextOpen(false)
+    setSelected((here.find((p) => p.pending) ?? here[0])?.uid ?? null)
   }
 
   const closeRegion = () => {
     setZone(null)
-    setAdding(false)
+    setNextOpen(false)
     setSelected(null)
   }
 
-  function toggleMarks() {
-    if (showMarks) setAdding(false)
-    setShowMarks(!showMarks)
-  }
+  const toggleMarks = () => setShowMarks(!showMarks)
 
   // ---- salvar ----
   async function save() {
+    // Ponto sem tratamento não vai para a API: o aviso leva até ele.
+    const waiting = points.find((p) => p.pending)
+    if (waiting) {
+      setSaveBlocked(true)
+      setZone({ region: waiting.region, side: waiting.side })
+      setNextOpen(false)
+      setSelected(waiting.uid)
+      setShowMarks(true)
+      return
+    }
     setBusy(true)
     setError(null)
     const body = {
@@ -441,6 +461,7 @@ export default function PlanningStep() {
           <div className="alert ok">Aplicado em {new Date(plan.applied_at).toLocaleString('pt-BR')}. Plano travado; estoque baixado.</div>
         )}
         <ErrorList error={error} />
+        <ErrorList error={saveBlocked && pending ? SAVE_BLOCKED : null} kind="warn" />
 
         <div className={`planner ${zone ? 'zoomed' : ''}`}>
           <div ref={stageWrap} className="planner-stage" style={{ '--aspect': image.naturalWidth / image.naturalHeight }}>
@@ -462,97 +483,130 @@ export default function PlanningStep() {
               </div>
             )}
 
-            <FaceStage
-              imageUrl={image.src}
-              alt="Rosto simétrico de referência"
-              aspect={image.naturalWidth / image.naturalHeight}
-              points={points}
-              zone={zone}
-              selectedId={selected}
-              hoverRegion={hoverRegion}
-              adding={adding && !applied}
-              readOnly={applied}
-              showMarks={showMarks}
-              template={MODEL_TEMPLATE}
-              onPickRegion={openRegion}
-              onHoverRegion={setHoverRegion}
-              onSelectPoint={setSelected}
-              onMovePoint={movePoint}
-              onAddPoint={addPoint}
-              onIdleTap={() => setNudge((n) => n + 1)}
-            />
+            <div className="stage-frame">
+              <FaceStage
+                imageUrl={image.src}
+                alt="Rosto simétrico de referência"
+                aspect={image.naturalWidth / image.naturalHeight}
+                points={points}
+                zone={zone}
+                selectedId={selected}
+                hoverRegion={hoverRegion}
+                readOnly={applied}
+                showMarks={showMarks}
+                template={MODEL_TEMPLATE}
+                onPickRegion={openRegion}
+                onHoverRegion={setHoverRegion}
+                onSelectPoint={setSelected}
+                onMovePoint={movePoint}
+                onAddPoint={addPoint}
+              />
 
-            <div className="stage-tools" role="toolbar" aria-label="Ferramentas da imagem">
-              <button
-                className={`tool ${showMarks ? '' : 'on'}`}
-                style={{ '--i': 0 }}
-                data-label={showMarks ? 'Ocultar pontos' : 'Mostrar pontos'}
-                aria-label={showMarks ? 'Ocultar pontos' : 'Mostrar pontos'}
-                aria-pressed={!showMarks}
-                onClick={toggleMarks}
-              >
-                {showMarks ? <EyeOff size={18} /> : <Eye size={18} />}
-              </button>
+              <div className="stage-tools" role="toolbar" aria-label="Ferramentas da imagem">
+                <button
+                  className={`tool ${showMarks ? '' : 'on'}`}
+                  style={{ '--i': 0 }}
+                  data-label={showMarks ? 'Ocultar pontos' : 'Mostrar pontos'}
+                  aria-label={showMarks ? 'Ocultar pontos' : 'Mostrar pontos'}
+                  aria-pressed={!showMarks}
+                  onClick={toggleMarks}
+                >
+                  {showMarks ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
+              </div>
+
+              {!zone && showMarks && (
+                <p className="hud-hint hud-top" key="overview">
+                  <MousePointerClick size={14} />
+                  Toque numa região do rosto para ampliar.
+                </p>
+              )}
             </div>
-
-            {!zone && showMarks && (
-              <p className="hud-hint hud-top" key="overview">
-                <MousePointerClick size={14} />
-                Toque numa região do rosto para ampliar.
-              </p>
-            )}
 
             {zone && !applied && (
               <div className="hud-bottom" key={`${zone.region}-${zone.side}`}>
-                {selectedPoint && (
-                  <div className="hud-point" key={selectedPoint.uid}>
-                    <span className="badge" style={{ '--c': treatmentOf(selectedPoint.treatment).color }}>
-                      {selectedIndex + 1}
-                    </span>
-                    <span className="hud-point-name">
-                      {pointLabel(selectedPoint.region, selectedPoint.point_key) || `Ponto ${selectedIndex + 1}`}
-                      <small>{treatmentOf(selectedPoint.treatment).label}</small>
-                    </span>
-                    <button className="icon-btn" onClick={() => stepAmount(selectedPoint.uid, -1)} disabled={selectedPoint.amount <= 0} aria-label="Diminuir o ponto selecionado">
-                      <Minus size={14} />
-                    </button>
-                    <b className="hud-point-amount" aria-live="polite">
-                      {formatAmount(selectedPoint.amount)} {treatmentOf(selectedPoint.treatment).unit}
-                    </b>
-                    <button className="icon-btn" onClick={() => stepAmount(selectedPoint.uid, 1)} aria-label="Aumentar o ponto selecionado">
-                      <Plus size={14} />
-                    </button>
-                    <button className="icon-btn" onClick={() => removePoint(selectedPoint.uid)} aria-label="Remover o ponto selecionado">
-                      <Trash2 size={14} />
+                {nextOpen ? (
+                  <div className="hud-card hud-next-picker">
+                    <TreatmentPicker
+                      title="Tratamento dos próximos pontos"
+                      value={nextTreatment}
+                      onPick={(key) => {
+                        setNextTreatment(key)
+                        setNextOpen(false)
+                      }}
+                    />
+                    <button className="icon-btn" onClick={() => setNextOpen(false)} aria-label="Fechar sem trocar">
+                      <X size={16} />
                     </button>
                   </div>
-                )}
-                <div className="treatments" role="group" aria-label="Tratamento a aplicar">
-                  {TREATMENTS.map((t, i) => (
-                    <button
-                      key={t.key}
-                      type="button"
-                      className={`treatment ${adding && treatment === t.key ? 'active' : ''}`}
-                      style={{ '--c': t.color, '--i': i }}
-                      aria-pressed={adding && treatment === t.key}
-                      onClick={() => pickTreatment(t.key)}
-                    >
-                      <i /> {t.label} <small>{t.unit}</small>
-                    </button>
-                  ))}
-                </div>
-                <p className={`hud-hint ${nudge && !adding ? 'nudge' : ''}`} key={`hint-${adding ? 'on' : nudge}`}>
-                  {adding ? (
-                    <>
-                      Toque na imagem para marcar cada ponto de {treatmentOf(treatment).label}.
-                      <button type="button" className="btn small" onClick={() => setAdding(false)}>
-                        <Check size={14} /> Concluir
+                ) : (
+                  selectedPoint &&
+                  (selectedPoint.pending ? (
+                    // Pendente: a pergunta é o cartão inteiro; número e remover ficam nas laterais.
+                    <div className="hud-card hud-point pending" key={selectedPoint.uid}>
+                      <span className="badge" style={{ '--c': colorOf(selectedPoint) }}>
+                        {selectedIndex + 1}
+                      </span>
+                      <TreatmentPicker title="Qual tratamento neste ponto?" value={null} onPick={(key) => chooseTreatment(selectedPoint.uid, key)} />
+                      <button className="icon-btn hud-remove" onClick={() => removePoint(selectedPoint.uid)} aria-label="Remover o ponto selecionado">
+                        <Trash2 size={16} />
                       </button>
-                    </>
+                    </div>
                   ) : (
-                    'Escolha o tratamento e toque na imagem para marcar os pontos.'
-                  )}
-                </p>
+                    <div className="hud-card hud-point" key={selectedPoint.uid}>
+                      <div className="hud-point-row">
+                        <span className="badge" style={{ '--c': colorOf(selectedPoint) }}>
+                          {selectedIndex + 1}
+                        </span>
+                        <span className="hud-point-name">
+                          {pointLabel(selectedPoint.region, selectedPoint.point_key) || `Ponto ${selectedIndex + 1}`}
+                          <small>{treatmentOf(selectedPoint.treatment).label}</small>
+                        </span>
+                        <span className="hud-point-dose">
+                          <button className="icon-btn" onClick={() => stepAmount(selectedPoint.uid, -1)} disabled={selectedPoint.amount <= 0} aria-label="Diminuir o ponto selecionado">
+                            <Minus size={16} />
+                          </button>
+                          <b className="hud-point-amount" aria-live="polite">
+                            {formatAmount(selectedPoint.amount)} {treatmentOf(selectedPoint.treatment).unit}
+                          </b>
+                          <button className="icon-btn" onClick={() => stepAmount(selectedPoint.uid, 1)} aria-label="Aumentar o ponto selecionado">
+                            <Plus size={16} />
+                          </button>
+                        </span>
+                        <button className="icon-btn hud-remove" onClick={() => removePoint(selectedPoint.uid)} aria-label="Remover o ponto selecionado">
+                          <Trash2 size={16} />
+                        </button>
+                      </div>
+                      <TreatmentPicker
+                        title="Tratamento deste ponto"
+                        value={selectedPoint.treatment}
+                        onPick={(key) => chooseTreatment(selectedPoint.uid, key)}
+                      />
+                    </div>
+                  ))
+                )}
+                {!nextOpen &&
+                  (nextTreatment ? (
+                    <button
+                      type="button"
+                      className="hud-next"
+                      style={{ '--c': treatmentOf(nextTreatment).color }}
+                      onClick={() => setNextOpen(true)}
+                      aria-haspopup="true"
+                      title="Trocar o tratamento dos próximos pontos"
+                    >
+                      <i aria-hidden="true" />
+                      <span>{nextLabel(nextTreatment)}</span>
+                      <ChevronUp size={15} aria-hidden="true" />
+                    </button>
+                  ) : (
+                    !selectedPoint && (
+                      <p className="hud-hint" key="hint">
+                        <MousePointerClick size={14} />
+                        Toque no rosto para marcar um ponto.
+                      </p>
+                    )
+                  ))}
               </div>
             )}
           </div>
@@ -575,26 +629,22 @@ export default function PlanningStep() {
                   const name = pointLabel(p.region, p.point_key)
                   return (
                     <Fragment key={p.uid}>
-                      <div className={`prow ${selected === p.uid ? 'selected' : ''}`} onClick={() => setSelected(p.uid)}>
+                      <div className={`prow ${selected === p.uid ? 'selected' : ''} ${p.pending ? 'pending' : ''}`} onClick={() => setSelected(p.uid)}>
                         {name && <span className="pname">{name}</span>}
-                        <span className="badge" style={{ '--c': t.color }}>
+                        <span className="badge" style={{ '--c': colorOf(p) }}>
                           {index + 1}
                         </span>
                         <select
                           className="input mini"
-                          value={p.treatment}
-                          onChange={(e) => {
-                            // Ponto zerado recebe o tratamento ativo ao ganhar quantidade: o ativo acompanha a escolha feita aqui.
-                            if (p.amount === 0) setTreatment(e.target.value)
-                            patchPoint(
-                              p.uid,
-                              UNIT_BY_TREATMENT[e.target.value] === UNIT_BY_TREATMENT[p.treatment]
-                                ? { treatment: e.target.value }
-                                : { treatment: e.target.value, lot_id: null },
-                            )
-                          }}
+                          value={p.treatment ?? ''}
+                          onChange={(e) => chooseTreatment(p.uid, e.target.value)}
                           aria-label={`Tratamento do ponto ${index + 1}`}
                         >
+                          {p.pending && (
+                            <option value="" disabled>
+                              Escolher tratamento
+                            </option>
+                          )}
                           {TREATMENTS.map((opt) => (
                             <option key={opt.key} value={opt.key}>
                               {opt.label}
@@ -603,17 +653,18 @@ export default function PlanningStep() {
                         </select>
                         <div className="amount">
                           <span className="amount-name">Quantidade</span>
-                          <button className="icon-btn" onClick={() => stepAmount(p.uid, -1)} disabled={p.amount <= 0} aria-label="Diminuir">
+                          <button className="icon-btn" onClick={() => stepAmount(p.uid, -1)} disabled={p.pending || p.amount <= 0} aria-label="Diminuir">
                             <Minus size={14} />
                           </button>
                           <AmountField
                             value={p.amount}
                             onChange={(amount) => typeAmount(p.uid, amount)}
                             onStep={(direction) => stepAmount(p.uid, direction)}
+                            disabled={p.pending}
                             aria-label={`Quantidade do ponto ${index + 1} em ${t.unit}`}
                           />
                           <span className="unit">{t.unit}</span>
-                          <button className="icon-btn" onClick={() => stepAmount(p.uid, 1)} aria-label="Aumentar">
+                          <button className="icon-btn" onClick={() => stepAmount(p.uid, 1)} disabled={p.pending} aria-label="Aumentar">
                             <Plus size={14} />
                           </button>
                         </div>
@@ -645,28 +696,30 @@ export default function PlanningStep() {
                               ))}
                             </select>
                           </label>
-                          <div className="lot">
-                            <label>
-                              <span>Lote (opcional)</span>
-                              <select
-                                className="input mini"
-                                value={p.lot_id ?? ''}
-                                onChange={(e) => patchPoint(p.uid, { lot_id: e.target.value ? Number(e.target.value) : null })}
-                              >
-                                <option value="">Sem lote</option>
-                                {lotOptions(p).map((l) => (
-                                  <option key={l.id} value={l.id}>
-                                    {l.stale ? `Lote #${l.id} (indisponível)` : lotLabel(l)}
-                                  </option>
-                                ))}
-                              </select>
-                            </label>
-                            {!applied && (
-                              <button type="button" className="btn small" onClick={() => setLotFor({ uid: p.uid, treatment: p.treatment })}>
-                                <PackagePlus size={15} /> Novo lote
-                              </button>
-                            )}
-                          </div>
+                          {!p.pending && (
+                            <div className="lot">
+                              <label>
+                                <span>Lote (opcional)</span>
+                                <select
+                                  className="input mini"
+                                  value={p.lot_id ?? ''}
+                                  onChange={(e) => patchPoint(p.uid, { lot_id: e.target.value ? Number(e.target.value) : null })}
+                                >
+                                  <option value="">Sem lote</option>
+                                  {lotOptions(p).map((l) => (
+                                    <option key={l.id} value={l.id}>
+                                      {l.stale ? `Lote #${l.id} (indisponível)` : lotLabel(l)}
+                                    </option>
+                                  ))}
+                                </select>
+                              </label>
+                              {!applied && (
+                                <button type="button" className="btn small" onClick={() => setLotFor({ uid: p.uid, treatment: p.treatment })}>
+                                  <PackagePlus size={15} /> Novo lote
+                                </button>
+                              )}
+                            </div>
+                          )}
                           {/* O select fechado corta o texto em tela estreita: o lote escolhido aparece inteiro aqui. */}
                           {pickedLot(p) && <p className="lot-picked">{lotLabel(pickedLot(p))}</p>}
                         </div>
@@ -675,7 +728,7 @@ export default function PlanningStep() {
                   )
                 })}
                 {!zonePoints.length && (
-                  <p className="note">Nenhum ponto nesta região. Escolha o tratamento sobre a imagem e toque nela para marcar.</p>
+                  <p className="note">Nenhum ponto nesta região. Toque no rosto para marcar um ponto.</p>
                 )}
               </fieldset>
             </aside>
