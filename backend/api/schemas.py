@@ -10,7 +10,7 @@ Amount = Annotated[Decimal, PlainSerializer(float, return_type=float, when_used=
 RegionKey = Literal[
     "testa", "temporas", "olheiras", "malar", "nasolabial", "mandibula", "mento", "boca",
     "glabela", "periorbital", "nariz", "zigomatico", "submalar", "gengival",
-    "marionete", "dao", "prejowl", "masseter", "platisma",
+    "marionete", "dao", "prejowl", "masseter", "platisma", "fossa_piriforme",
 ]
 TreatmentKey = Literal["botox", "preenchimento", "bioestimulador", "skinbooster", "outro"]
 TechniqueKey = Literal["bolus", "retroinjecao", "leque", "canula", "microgotas", "papula", "outra", ""]

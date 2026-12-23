@@ -33,6 +33,7 @@ POINT_LABELS = {
     "malar": {"lateral": "Malar lateral", "medial": "Malar medial"},
     "submalar": {"depressao": "Depressão submalar"},
     "nasolabial": {"sulco": "Sulco nasolabial"},
+    "fossa_piriforme": {"fossa": "Fossa piriforme"},
     "gengival": {"llsan": "LLSAN"},
     "boca": {
         "arco_cupido_d": "Arco do cupido D",

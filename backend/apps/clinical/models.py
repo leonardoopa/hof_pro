@@ -132,6 +132,7 @@ class Region(models.TextChoices):
     PREJOWL = "prejowl", "Pré-jowl"
     MASSETER = "masseter", "Masseter"
     PLATYSMA = "platisma", "Platisma (pescoço)"
+    PYRIFORM_FOSSA = "fossa_piriforme", "Fossa piriforme"
 
 
 class Treatment(models.TextChoices):

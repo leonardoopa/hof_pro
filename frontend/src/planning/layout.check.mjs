@@ -39,7 +39,7 @@ const STAGES = [
 ]
 
 for (const [name, items] of Object.entries(SURFACES)) {
-  assert.equal(items.length, 33, `${name}: esperava 33 hotspots`)
+  assert.equal(items.length, 35, `${name}: esperava 35 hotspots`)
   for (const stage of STAGES) {
     const where = `${name} em ${stage.width}x${stage.height}`
     const spread = spreadHotspots(items, stage)

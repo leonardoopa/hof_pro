@@ -192,6 +192,16 @@ def test_plan_new_regions_and_point_key(client, auth, patient):
         assert client.post(url, json={"points": [point]}, headers=auth).status_code == 422
 
 
+def test_plano_aceita_fossa_piriforme(client, auth, patient):
+    url = f"/api/patients/{patient['id']}/plans"
+    point = {"region": "fossa_piriforme", "treatment": "preenchimento", "x": 0.41, "y": 0.64, "amount": 0.3, "point_key": "fossa"}
+    created = client.post(url, json={"points": [point, point | {"x": 0.59}]}, headers=auth)
+    assert created.status_code == 201, created.text
+    loaded = client.get(f"/api/plans/{created.json()['id']}", headers=auth).json()
+    assert [(p["region"], p["point_key"]) for p in loaded["points"]] == [("fossa_piriforme", "fossa")] * 2
+    assert (loaded["totals"]["total_ml"], loaded["totals"]["areas"]) == (0.6, 1)
+
+
 def test_region_key_matches_model_choices():
     # As duas listas de regiões (API e modelo) não podem divergir.
     assert sorted(get_args(RegionKey)) == sorted(Region.values)

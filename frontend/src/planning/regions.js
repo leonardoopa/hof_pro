@@ -111,6 +111,14 @@ export const REGIONS = [
     points: { sulco: 'Sulco nasolabial' },
   },
   {
+    key: 'fossa_piriforme',
+    label: 'Fossa piriforme',
+    group: 'medio',
+    bilateral: true,
+    risk: 'Preenchedor: risco vascular alto (artéria angular).',
+    points: { fossa: 'Fossa piriforme' },
+  },
+  {
     key: 'gengival',
     label: 'Sorriso gengival (LLSAN)',
     short: 'LLSAN',

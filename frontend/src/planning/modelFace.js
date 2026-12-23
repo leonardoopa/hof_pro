@@ -4,7 +4,9 @@
 //
 // MODEL_TEMPLATE guarda as posições sugeridas já calculadas para essa imagem: são as mesmas que `buildTemplate`
 // (template.js) gera a partir dos 478 pontos do MediaPipe, gravadas uma vez para o rosto de referência abrir igual em
-// qualquer máquina, com ou sem rede. Trocou a imagem? Rode a detecção de novo e grave a lista nova.
+// qualquer máquina, com ou sem rede. Os pontos detectados ficam em fixtures/reference-face.json, e modelFace.check.mjs
+// confere que estas linhas são a saída de buildTemplate sobre eles. Mudou o template? Grave as linhas novas a partir
+// dessa saída. Trocou a imagem? Rode a detecção de novo e grave os pontos e a lista nova.
 const W = 756
 const H = 870
 
@@ -37,6 +39,7 @@ const ROWS = [
   ['malar', 'D', 'medial', 0.3606, 0.5796],
   ['submalar', 'D', 'depressao', 0.3084, 0.6552],
   ['nasolabial', 'D', 'sulco', 0.3858, 0.6803],
+  ['fossa_piriforme', 'D', 'fossa', 0.4143, 0.6496],
   ['gengival', 'D', 'llsan', 0.4173, 0.6184],
   ['marionete', 'D', 'superior', 0.3917, 0.7519],
   ['marionete', 'D', 'inferior', 0.3869, 0.7842],
@@ -64,6 +67,7 @@ const ROWS = [
   ['malar', 'E', 'medial', 0.631, 0.5786],
   ['submalar', 'E', 'depressao', 0.6822, 0.654],
   ['nasolabial', 'E', 'sulco', 0.6037, 0.6813],
+  ['fossa_piriforme', 'E', 'fossa', 0.5774, 0.6498],
   ['gengival', 'E', 'llsan', 0.5764, 0.6181],
   ['marionete', 'E', 'superior', 0.5953, 0.7534],
   ['marionete', 'E', 'inferior', 0.6011, 0.7849],

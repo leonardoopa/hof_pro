@@ -105,6 +105,19 @@ assert.ok(D('platisma', 'banda').y > L(152).y && E('platisma', 'banda').y > L(15
 assert.ok(D('zigomatico', 'arco').x < D('zigomatico', 'eminencia').x, 'arco zigomático lateral à eminência')
 assert.ok(D('olheiras', 'sulco_lacrimal').y > L(145).y, 'sulco lacrimal abaixo da pálpebra inferior (145)')
 assert.ok(D('gengival', 'llsan').x < L(129).x, 'LLSAN por fora da asa do nariz (129)')
+// Fossa piriforme: base da asa do nariz, um pouco para fora e para baixo da asa (129/358), acima do sulco nasolabial.
+const fossa = REGIONS.find((r) => r.key === 'fossa_piriforme')
+assert.ok(fossa, 'região fossa_piriforme no catálogo')
+assert.deepEqual(
+  { label: fossa.label, group: fossa.group, bilateral: fossa.bilateral, points: fossa.points, risk: fossa.risk },
+  { label: 'Fossa piriforme', group: 'medio', bilateral: true, points: { fossa: 'Fossa piriforme' }, risk: 'Preenchedor: risco vascular alto (artéria angular).' },
+)
+assert.equal(REGIONS[REGIONS.findIndex((r) => r.key === 'nasolabial') + 1].key, 'fossa_piriforme', 'fossa piriforme logo depois de nasolabial')
+assert.equal(REGIONS.length, 20, '20 regiões no catálogo')
+assert.ok(D('fossa_piriforme', 'fossa').x <= L(129).x && E('fossa_piriforme', 'fossa').x >= L(358).x, 'fossa por fora da asa do nariz (129/358)')
+assert.ok(D('fossa_piriforme', 'fossa').y > L(129).y && D('fossa_piriforme', 'fossa').y > D('gengival', 'llsan').y, 'fossa abaixo da asa e do LLSAN')
+assert.ok(D('fossa_piriforme', 'fossa').y < D('nasolabial', 'sulco').y, 'fossa acima do sulco nasolabial')
+assert.ok(D('fossa_piriforme', 'fossa').x > D('nasolabial', 'sulco').x, 'fossa mais perto da linha média que o sulco nasolabial')
 assert.ok(D('marionete', 'superior').y < D('marionete', 'inferior').y && D('marionete', 'superior').y > L(61).y, 'marionete abaixo da comissura (61)')
 assert.ok(D('dao', 'dao').y > D('marionete', 'superior').y, 'DAO abaixo da marionete superior')
 const pogonio = find(built, 'mento', 'pogonio')
