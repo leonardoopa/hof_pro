@@ -42,6 +42,10 @@ test('anamnese: "Sim" exige descrição e depois salva', async ({ page }) => {
   await expect(toast(page, 'Anamnese salva')).toBeVisible()
   const saved = await api.get(`/patients/${patient.id}/anamnesis`)
   expect(saved.answers).toContainEqual({ question_id: question.id, answer: true, detail: 'Alergia a lidocaína' })
+
+  // Salva a anamnese, o atalho leva à etapa seguinte.
+  await page.getByRole('button', { name: 'Ir para prontuário e termos' }).click()
+  await expect(page).toHaveURL(new RegExp(`/pacientes/${patient.id}/prontuario$`))
   expect(errors).toEqual([])
 })
 

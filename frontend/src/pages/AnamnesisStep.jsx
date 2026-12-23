@@ -238,8 +238,8 @@ export default function AnamnesisStep() {
           </button>
           {savedAt && (
             <>
-              <button className="btn" onClick={() => navigate('../planejamento')}>
-                Ir para o planejamento
+              <button className="btn" onClick={() => navigate('../prontuario')}>
+                Ir para prontuário e termos
               </button>
               <span className="hint">
                 Versão {version}, salva em {new Date(savedAt).toLocaleString('pt-BR')}
