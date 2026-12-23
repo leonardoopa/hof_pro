@@ -538,8 +538,8 @@ test('paciente: "Mostrar dados" com a tela de planejamento aberta mantém o rasc
   await expect(page.getByAltText('Rosto simétrico de referência')).toBeVisible()
   // Um ponto marcado e as observações são o rascunho que precisa sobreviver a ocultar e mostrar.
   await page.getByLabel('Ir para região').selectOption({ label: 'Nariz' })
-  await page.getByRole('group', { name: 'Tratamento a aplicar' }).getByRole('button', { name: /^Botox/ }).click()
   await page.locator('.stage').click()
+  await page.getByRole('group', { name: 'Qual tratamento neste ponto?' }).getByRole('button', { name: /^Botox/ }).click()
   await expect(page.locator('.prow')).toHaveCount(1)
   await page.getByRole('button', { name: 'Todas as regiões' }).click()
   await expect(page.locator('.hotspot')).toHaveCount(1)

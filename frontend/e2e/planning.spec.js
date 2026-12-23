@@ -92,8 +92,13 @@ const regionSpot = (page, label, total) => page.getByRole('button', { name: `${l
 const regionJump = (page) => page.getByLabel('Ir para região')
 // Totais do cabeçalho; o título diz qual é qual.
 const summary = (page, label) => page.getByTitle(new RegExp(`^${label}`))
-const treatmentButton = (page, name) =>
-  page.getByRole('group', { name: 'Tratamento a aplicar' }).getByRole('button', { name: new RegExp(`^${name}`) })
+// Escolha do tratamento do ponto selecionado, no painel sobre a imagem (pendente: a pergunta é o título).
+const pointPicker = (page) => page.getByRole('group', { name: /^(Qual tratamento neste ponto\?|Tratamento deste ponto)$/ })
+const treatmentButton = (page, name) => pointPicker(page).getByRole('button', { name: new RegExp(`^${name}`) })
+const nextPicker = (page) => page.getByRole('group', { name: 'Tratamento dos próximos pontos' })
+const nextNotice = (page) => page.getByRole('button', { name: /^Próximos pontos:/ })
+const PENDING_QUESTION = 'Qual tratamento neste ponto?'
+const SAVE_BLOCKED = 'Escolha o tratamento do ponto marcado antes de salvar.'
 const backToOverview = (page) => page.getByRole('button', { name: 'Todas as regiões' })
 const saveButton = (page) => page.getByRole('button', { name: 'Salvar plano' })
 const unsavedNote = (page) => page.getByText('Alterações não salvas')
@@ -105,6 +110,14 @@ const amountInput = (page, index) => row(page, index).locator('.amount input')
 /** Espera o zoom terminar: medir durante a transição daria posições intermediárias. */
 const settled = (page) =>
   page.evaluate(() => Promise.all(document.querySelector('.stage-inner').getAnimations().map((a) => a.finished.catch(() => {}))))
+
+/** Toque no palco numa fração dele (0..1). */
+async function tapStage(page, fx, fy) {
+  const stage = await page.locator('.stage').boundingBox()
+  const position = { x: stage.width * fx, y: stage.height * fy }
+  await page.locator('.stage').click({ position })
+  return { x: stage.x + position.x, y: stage.y + position.y }
+}
 
 async function openRegion(page, label) {
   await regionJump(page).selectOption({ label })
@@ -193,9 +206,8 @@ test.describe('rosto de referência', () => {
   test('ao salvar, o plano vai sem foto', async ({ page }) => {
     const { errors, api, patient } = await openEmpty(page)
     await openRegion(page, 'Testa')
+    await tapStage(page, 0.5, 0.5)
     await treatmentButton(page, 'Botox').click()
-    const stage = await page.locator('.stage').boundingBox()
-    await page.locator('.stage').click({ position: { x: stage.width * 0.5, y: stage.height * 0.5 } })
     await expect(page.locator('.prow')).toHaveCount(1)
     await saveButton(page).click()
     await expect(page.getByRole('status').filter({ hasText: 'Plano salvo' })).toBeVisible()
@@ -284,19 +296,24 @@ test.describe('zoom de região', () => {
 })
 
 test.describe('quantidade', () => {
-  test('+ usa a dose inicial do tratamento escolhido; o resumo acompanha; toxina em U e o resto em ml', async ({ page }) => {
-    const { errors } = await openWithEveryPosition(page)
+  test('+ num ponto zerado usa a dose inicial do tratamento dele; o resumo acompanha; toxina em U e o resto em ml', async ({ page }) => {
+    const keys = ['preenchimento', 'botox', 'bioestimulador', 'skinbooster', 'outro']
+    const testa = MODEL_TEMPLATE.filter((p) => p.region === 'testa')
+    const nariz = MODEL_TEMPLATE.find((p) => p.region === 'nariz')
+    const { errors } = await openWithPlan(page, [
+      ...testa.map(({ region, point_key, x, y }, i) => ({ region, point_key, x, y, treatment: keys[i], amount: 0 })),
+      { region: 'nariz', point_key: nariz.point_key, x: nariz.x, y: nariz.y, treatment: 'preenchimento', amount: 0 },
+    ])
     await openRegion(page, 'Testa')
 
     const steps = [
-      { name: 'Preenchimento', key: 'preenchimento', value: '0,2', unit: 'ml', ml: '0,2 ml', units: '0 U' },
-      { name: 'Botox', key: 'botox', value: '2', unit: 'U', ml: '0,2 ml', units: '2 U' },
-      { name: 'Bioestimulador', key: 'bioestimulador', value: '0,5', unit: 'ml', ml: '0,7 ml', units: '2 U' },
-      { name: 'Skinbooster', key: 'skinbooster', value: '0,1', unit: 'ml', ml: '0,8 ml', units: '2 U' },
-      { name: 'Outro', key: 'outro', value: '0,1', unit: 'ml', ml: '0,9 ml', units: '2 U' },
+      { key: 'preenchimento', value: '0,2', unit: 'ml', ml: '0,2 ml', units: '0 U' },
+      { key: 'botox', value: '2', unit: 'U', ml: '0,2 ml', units: '2 U' },
+      { key: 'bioestimulador', value: '0,5', unit: 'ml', ml: '0,7 ml', units: '2 U' },
+      { key: 'skinbooster', value: '0,1', unit: 'ml', ml: '0,8 ml', units: '2 U' },
+      { key: 'outro', value: '0,1', unit: 'ml', ml: '0,9 ml', units: '2 U' },
     ]
     for (const [index, step] of steps.entries()) {
-      await treatmentButton(page, step.name).click()
       await plus(page, index).click()
       await expect(amountInput(page, index)).toHaveValue(step.value)
       await expect(row(page, index).locator('.unit')).toHaveText(step.unit)
@@ -318,7 +335,6 @@ test.describe('quantidade', () => {
     await backToOverview(page).click()
     await expect(regionSpot(page, 'Testa', '2 U · 1 ml')).toBeVisible()
     await openRegion(page, 'Nariz')
-    await treatmentButton(page, 'Preenchimento').click()
     await plus(page, 0).click()
     await expect(summary(page, 'Número de áreas')).toHaveText('2 áreas')
     await expect(summary(page, 'Total de ml')).toHaveText('1,2 ml')
@@ -377,14 +393,15 @@ test.describe('quantidade', () => {
     expect(appErrors(errors)).toEqual([])
   })
 
-  test('tratamento escolhido na linha do ponto não é trocado ao aumentar a quantidade', async ({ page }) => {
+  test('tratamento trocado na linha para outra unidade usa a dose inicial, e + continua nele', async ({ page }) => {
     const { errors } = await openWithEveryPosition(page)
     await openRegion(page, 'Testa')
     await row(page, 0).getByRole('combobox', { name: 'Tratamento do ponto 1' }).selectOption('botox')
+    await expect(amountInput(page, 0)).toHaveValue('2')
     await plus(page, 0).click()
     await expect(row(page, 0).getByRole('combobox', { name: 'Tratamento do ponto 1' })).toHaveValue('botox')
-    await expect(amountInput(page, 0)).toHaveValue('2')
-    await expect(summary(page, 'Total de unidades')).toHaveText('2 U')
+    await expect(amountInput(page, 0)).toHaveValue('3')
+    await expect(summary(page, 'Total de unidades')).toHaveText('3 U')
     expect(appErrors(errors)).toEqual([])
   })
 
@@ -400,8 +417,8 @@ test.describe('quantidade', () => {
     const { errors } = await openWithEveryPosition(page)
     await openRegion(page, 'Testa')
     await plus(page, 0).click()
-    await treatmentButton(page, 'Botox').click()
-    await plus(page, 1).click()
+    await row(page, 1).getByRole('combobox', { name: 'Tratamento do ponto 2' }).selectOption('botox')
+    await expect(amountInput(page, 1)).toHaveValue('2')
     await expect(summary(page, 'Número de áreas')).toHaveText('1 área')
 
     await minus(page, 0).click()
@@ -441,36 +458,213 @@ test.describe('o rosto é o alvo', () => {
     await expect(page.getByText('Nenhum ponto nesta região')).toBeVisible()
     expect(appErrors(errors)).toEqual([])
   })
+})
 
-  test('o tratamento escolhido sobre a imagem marca um ponto a cada toque, até concluir', async ({ page }) => {
+/** Pedidos que gravariam o plano (POST/PUT em /plans). */
+function planWrites(page) {
+  const writes = []
+  page.on('request', (request) => {
+    if (['POST', 'PUT'].includes(request.method()) && /\/plans(\/\d+)?$/.test(new URL(request.url()).pathname)) writes.push(request.url())
+  })
+  return writes
+}
+
+const NEUTRAL = 'rgb(139, 134, 150)' // #8b8696, ponto pendente
+
+test.describe('ponto nasce do toque', () => {
+  test('primeiro toque cria ponto pendente e pergunta o tratamento', async ({ page }) => {
     const { errors } = await openEmpty(page)
-    await page.getByLabel('Ir para região').selectOption({ label: 'Nariz' })
+    const writes = planWrites(page)
+    const stage = await page.locator('.stage').boundingBox()
+    await page.locator('.stage').click({ position: { x: stage.width * centerOf('nariz').x, y: stage.height * centerOf('nariz').y } })
+    await expect(page.locator('.stage-toolbar strong')).toHaveText('Nariz')
     await settled(page)
+    await expect(page.locator('.hud-bottom .hud-hint')).toHaveText('Toque no rosto para marcar um ponto.')
+    await expect(page.locator('.pt')).toHaveCount(0)
+
+    const inner = await page.locator('.stage-inner').boundingBox()
+    const tap = await tapStage(page, 0.4, 0.45)
+    await expect(page.locator('.pt')).toHaveCount(1)
+    const added = await fractionOf(page.locator('.pt'))
+    expect(added.x).toBeCloseTo((tap.x - inner.x) / inner.width, 2)
+    expect(added.y).toBeCloseTo((tap.y - inner.y) / inner.height, 2)
+
+    // Pendente: cor neutra e borda tracejada no rosto, na lista e no painel; sem quantidade nem total.
+    const point = page.locator('.pt.pending')
+    await expect(point).toHaveCount(1)
+    await expect(point).toHaveCSS('background-color', NEUTRAL)
+    await expect(point).toHaveCSS('border-top-style', 'dashed')
+    await expect(page.getByText(PENDING_QUESTION, { exact: true })).toBeVisible()
+    await expect(pointPicker(page).getByRole('button', { pressed: true })).toHaveCount(0)
+    await expect(row(page, 0).getByRole('combobox', { name: 'Tratamento do ponto 1' }).locator('option:checked')).toHaveText('Escolher tratamento')
+    await expect(row(page, 0).locator('.pname')).toHaveCount(0)
+    await expect(row(page, 0).locator('.badge')).toHaveCSS('background-color', NEUTRAL)
+    await expect(plus(page, 0)).toBeDisabled()
+    await expect(summary(page, 'Total de unidades')).toHaveText('0 U')
+    await expect(summary(page, 'Total de ml')).toHaveText('0 ml')
+    await expect(summary(page, 'Número de áreas')).toHaveText('0 áreas')
+    await expect(unsavedNote(page)).toBeVisible()
+
+    await saveButton(page).click()
+    await expect(page.getByText(SAVE_BLOCKED)).toBeVisible()
+    await page.waitForTimeout(300)
+    expect(writes, 'nada é gravado com ponto pendente').toEqual([])
+    await expect(unsavedNote(page)).toBeVisible()
+    expect(appErrors(errors)).toEqual([])
+  })
+
+  test('depois da escolha, novos toques repetem tratamento e dose', async ({ page }) => {
+    const { errors } = await openEmpty(page)
+    await openRegion(page, 'Nariz')
+    await tapStage(page, 0.3, 0.45)
     await treatmentButton(page, 'Botox').click()
+    await expect(page.getByText(PENDING_QUESTION)).toHaveCount(0)
+    await expect(treatmentButton(page, 'Botox')).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.locator('.pt.pending')).toHaveCount(0)
+    await expect(page.locator('.pt-amount')).toHaveText(['2'])
+    await expect(page.locator('.hud-point-amount')).toHaveText('2 U')
+    await expect(nextNotice(page)).toHaveText('Próximos pontos: Botox 2 U')
+
+    await settled(page)
+    await tapStage(page, 0.5, 0.6)
+    await settled(page)
+    await tapStage(page, 0.7, 0.45)
+    await expect(page.locator('.pt')).toHaveCount(3)
+    await expect(page.locator('.pt.pending')).toHaveCount(0)
+    for (const index of [0, 1, 2]) {
+      await expect(amountInput(page, index)).toHaveValue('2')
+      await expect(row(page, index).locator('.unit')).toHaveText('U')
+    }
+    await expect(page.locator('.hud-point-amount'), 'o ponto novo fica escolhido').toHaveText('2 U')
+    await expect(summary(page, 'Total de unidades')).toHaveText('6 U')
+    await expect(page.getByText('Próximos pontos: Botox 2 U')).toBeVisible()
+    expect(appErrors(errors)).toEqual([])
+  })
+
+  test('trocar os próximos pontos', async ({ page }) => {
+    const { errors } = await openEmpty(page)
+    await openRegion(page, 'Nariz')
+    await tapStage(page, 0.3, 0.45)
+    await treatmentButton(page, 'Botox').click()
+    await settled(page)
+    await tapStage(page, 0.7, 0.45)
+    await expect(page.locator('.pt')).toHaveCount(2)
+
+    await nextNotice(page).click()
+    await expect(nextPicker(page).getByRole('button', { name: /^Botox/ })).toHaveAttribute('aria-pressed', 'true')
+    await nextPicker(page).getByRole('button', { name: /^Preenchimento/ }).click()
+    await expect(nextPicker(page)).toHaveCount(0)
+    await expect(nextNotice(page)).toHaveText('Próximos pontos: Preenchimento 0,2 ml')
+
+    await settled(page)
+    await tapStage(page, 0.5, 0.6)
+    await expect(page.locator('.pt')).toHaveCount(3)
+    await expect(amountInput(page, 2)).toHaveValue('0,2')
+    await expect(row(page, 2).locator('.unit')).toHaveText('ml')
+    for (const index of [0, 1]) {
+      await expect(row(page, index).getByRole('combobox', { name: `Tratamento do ponto ${index + 1}` })).toHaveValue('botox')
+      await expect(amountInput(page, index)).toHaveValue('2')
+    }
+    await expect(summary(page, 'Total de unidades')).toHaveText('4 U')
+    await expect(summary(page, 'Total de ml')).toHaveText('0,2 ml')
+    expect(appErrors(errors)).toEqual([])
+  })
+
+  test('trocar o tratamento de um ponto entre unidades usa a dose inicial', async ({ page }) => {
+    const { errors } = await openWithPlan(page, [{ region: 'testa', treatment: 'botox', x: 0.5, y: 0.25, amount: 6 }])
+    await openRegion(page, 'Testa')
+    await expect(page.locator('.hud-point-amount')).toHaveText('6 U')
     await expect(treatmentButton(page, 'Botox')).toHaveAttribute('aria-pressed', 'true')
 
-    const stage = await page.locator('.stage').boundingBox()
-    await page.locator('.stage').click({ position: { x: stage.width * 0.4, y: stage.height * 0.45 } })
-    await page.locator('.stage').click({ position: { x: stage.width * 0.6, y: stage.height * 0.45 } })
-    await expect(page.locator('.prow')).toHaveCount(2)
-    await expect(amountInput(page, 1)).toHaveValue('2')
-    await expect(row(page, 1).locator('.unit')).toHaveText('U')
+    await treatmentButton(page, 'Preenchimento').click()
+    await expect(page.locator('.hud-point-amount')).toHaveText('0,2 ml')
+    await expect(amountInput(page, 0)).toHaveValue('0,2')
+    await expect(summary(page, 'Total de unidades')).toHaveText('0 U')
+    await expect(summary(page, 'Total de ml')).toHaveText('0,2 ml')
 
-    // O ponto marcado fica escolhido, com a quantidade à mão sobre a imagem.
-    await page.getByRole('button', { name: 'Aumentar o ponto selecionado' }).click()
-    await expect(page.locator('.hud-point-amount')).toHaveText('3 U')
-    await expect(amountInput(page, 1)).toHaveValue('3')
+    // Mesma unidade: a quantidade fica.
+    await plus(page, 0).click()
+    await treatmentButton(page, 'Skinbooster').click()
+    await expect(page.locator('.hud-point-amount')).toHaveText('0,3 ml')
+    await treatmentButton(page, 'Botox').click()
+    await expect(page.locator('.hud-point-amount')).toHaveText('2 U')
+    expect(appErrors(errors)).toEqual([])
+  })
 
-    await page.getByRole('button', { name: 'Concluir' }).click()
-    await expect(treatmentButton(page, 'Botox')).toHaveAttribute('aria-pressed', 'false')
-    await page.locator('.stage').click({ position: { x: stage.width * 0.5, y: stage.height * 0.3 } })
-    await expect(page.locator('.prow'), 'sem tratamento escolhido, tocar não marca').toHaveCount(2)
-    await expect(summary(page, 'Total de unidades')).toHaveText('5 U')
+  test('ponto pendente continua pendente ao trocar de região', async ({ page }) => {
+    const { errors } = await openEmpty(page)
+    const writes = planWrites(page)
+    await openRegion(page, 'Nariz')
+    await tapStage(page, 0.4, 0.45)
+    await expect(page.locator('.pt.pending')).toHaveCount(1)
 
-    await page.keyboard.press('Escape')
-    await expect(backToOverview(page)).toHaveCount(0)
-    await expect(regionSpot(page, 'Nariz', '5 U')).toBeVisible()
-    await expect(page.locator('.hotspot')).toHaveCount(1)
+    await backToOverview(page).click()
+    await expect(page.locator('.hotspot.pending')).toHaveCount(1)
+    await expect(page.locator('.dot'), 'pendente não tem quantidade para desenhar').toHaveCount(0)
+    await openRegion(page, 'Testa')
+    await expect(page.locator('.pt')).toHaveCount(0)
+
+    await saveButton(page).click()
+    await expect(page.getByText(SAVE_BLOCKED)).toBeVisible()
+    await page.waitForTimeout(300)
+    expect(writes).toEqual([])
+    // O aviso leva até o ponto pendente.
+    await expect(page.locator('.stage-toolbar strong')).toHaveText('Nariz')
+    await expect(page.locator('.pt.pending.selected')).toHaveCount(1)
+    await expect(page.getByText(PENDING_QUESTION, { exact: true })).toBeVisible()
+
+    await page.getByRole('button', { name: 'Remover o ponto selecionado' }).click()
+    await expect(page.locator('.pt')).toHaveCount(0)
+    await expect(page.getByText(SAVE_BLOCKED)).toHaveCount(0)
+    await saveButton(page).click()
+    await expect(page.getByRole('status').filter({ hasText: 'Plano salvo' })).toBeVisible()
+    expect(writes).toHaveLength(1)
+    expect(appErrors(errors)).toEqual([])
+  })
+
+  test('plano aplicado não cria ponto ao tocar', async ({ page }) => {
+    const { errors } = await openWithPlan(page, everyRegionFilled(), { apply: true })
+    await openRegion(page, 'Nariz')
+    const before = await page.locator('.pt').count()
+    expect(before).toBeGreaterThan(0)
+    await tapStage(page, 0.15, 0.2)
+    await tapStage(page, 0.85, 0.7)
+    await expect(page.locator('.pt')).toHaveCount(before)
+    await expect(page.locator('.prow')).toHaveCount(before)
+    await expect(unsavedNote(page)).toHaveCount(0)
+    expect(appErrors(errors)).toEqual([])
+  })
+
+  test('salvar e recarregar', async ({ page }) => {
+    const { errors, api, patient } = await openEmpty(page)
+    await openRegion(page, 'Nariz')
+    await tapStage(page, 0.3, 0.45)
+    await treatmentButton(page, 'Botox').click()
+    await settled(page)
+    await tapStage(page, 0.7, 0.45)
+    await expect(page.locator('.pt')).toHaveCount(2)
+    await saveButton(page).click()
+    await expect(page.getByRole('status').filter({ hasText: 'Plano salvo' })).toBeVisible()
+
+    await page.reload()
+    await faceReady(page)
+    await expect(regionSpot(page, 'Nariz', '4 U')).toBeVisible()
+    await openRegion(page, 'Nariz')
+    await expect(page.locator('.pt')).toHaveCount(2)
+    for (const index of [0, 1]) {
+      await expect(amountInput(page, index)).toHaveValue('2')
+      await expect(row(page, index).locator('.unit')).toHaveText('U')
+    }
+    await expect(page.locator('.pname')).toHaveCount(0)
+    // Cada carregamento da tela começa sem tratamento para os próximos: o toque cria um ponto pendente.
+    await expect(nextNotice(page)).toHaveCount(0)
+    await tapStage(page, 0.5, 0.6)
+    await expect(page.locator('.pt.pending')).toHaveCount(1)
+
+    const [summaryRow] = await api.get(`/patients/${patient.id}/plans`)
+    const plan = await api.get(`/plans/${summaryRow.id}`)
+    expect(plan.points).toHaveLength(2)
+    for (const p of plan.points) expect(p).toMatchObject({ region: 'nariz', point_key: '', treatment: 'botox', amount: 2 })
     expect(appErrors(errors)).toEqual([])
   })
 })
@@ -569,32 +763,6 @@ test.describe('edição na região ampliada', () => {
     expect(appErrors(errors)).toEqual([])
   })
 
-  test('tratamento sobre a imagem e clique no rosto criam uma linha sem nome', async ({ page }) => {
-    const { errors } = await openWithEveryPosition(page)
-    await openRegion(page, 'Testa')
-    await expect(page.locator('.prow')).toHaveCount(5)
-
-    await treatmentButton(page, 'Preenchimento').click()
-    await expect(page.locator('.stage')).toHaveClass(/adding/)
-    const stage = await page.locator('.stage').boundingBox()
-    const inner = await page.locator('.stage-inner').boundingBox()
-    const position = { x: stage.width * 0.2, y: stage.height * 0.62 }
-    await page.locator('.stage').click({ position })
-
-    await expect(page.locator('.prow')).toHaveCount(6)
-    await expect(page.locator('.pt')).toHaveCount(6)
-    await expect(page.locator('.pname')).toHaveCount(5)
-    await expect(row(page, 5).locator('.pname')).toHaveCount(0)
-    await expect(amountInput(page, 5)).toHaveValue('0,2')
-    await expect(treatmentButton(page, 'Preenchimento'), 'a marcação continua armada').toHaveAttribute('aria-pressed', 'true')
-    const added = await fractionOf(page.locator('.pt').last())
-    expect(added.x).toBeCloseTo((stage.x + position.x - inner.x) / inner.width, 2)
-    expect(added.y).toBeCloseTo((stage.y + position.y - inner.y) / inner.height, 2)
-    await settled(page)
-    expect(outside(await rectsOf(page, '.pt'), await stageRect(page))).toEqual([])
-    expect(appErrors(errors)).toEqual([])
-  })
-
   test('remover tira a linha e o ponto; sem pontos a região avisa e o hotspot do lado some', async ({ page }) => {
     const { errors } = await openWithEveryPosition(page)
     await openRegion(page, 'Testa')
@@ -623,9 +791,8 @@ test.describe('salvar e recarregar', () => {
     await openRegion(page, 'Testa')
     await plus(page, 0).click()
     await amountInput(page, 1).fill('0.5')
+    await tapStage(page, 0.2, 0.62)
     await treatmentButton(page, 'Preenchimento').click()
-    const stage = await page.locator('.stage').boundingBox()
-    await page.locator('.stage').click({ position: { x: stage.width * 0.2, y: stage.height * 0.62 } })
     await expect(page.locator('.prow')).toHaveCount(6)
     await expect(summary(page, 'Total de ml')).toHaveText('0,9 ml')
 
@@ -807,8 +974,8 @@ for (const { width, height } of [
       for (const name of ['Todas as regiões', 'Lado direito', 'Lado esquerdo']) {
         await expect.soft(page.getByRole('button', { name })).toBeInViewport({ ratio: 1 })
       }
-      await expect.soft(treatmentButton(page, 'Botox'), 'tratamentos sobre a imagem, na tela').toBeInViewport({ ratio: 1 })
-      const strip = await page.getByRole('group', { name: 'Tratamento a aplicar' }).boundingBox()
+      await expect.soft(treatmentButton(page, 'Botox'), 'tratamentos do ponto, na tela').toBeInViewport({ ratio: 1 })
+      const strip = await pointPicker(page).boundingBox()
       const frame = await stageRect(page)
       expect.soft(strip.x >= frame.left - 0.5 && strip.x + strip.width <= frame.right + 0.5, 'faixa de tratamentos dentro da imagem').toBe(true)
       expect(appErrors(errors)).toEqual([])
@@ -866,7 +1033,7 @@ test.describe('marcar como aplicado', () => {
     await expect.soft(plus(page, 0), 'botão de aumentar num plano travado').toBeDisabled()
     await expect.soft(amountInput(page, 0), 'campo de quantidade num plano travado').toBeDisabled()
     await expect.soft(page.getByRole('button', { name: 'Remover ponto 1' }), 'remover ponto num plano travado').toBeDisabled()
-    await expect.soft(page.getByRole('group', { name: 'Tratamento a aplicar' }), 'marcar ponto num plano travado').toHaveCount(0)
+    await expect.soft(page.locator('.hud-bottom'), 'painel do ponto num plano travado').toHaveCount(0)
     const point = page.locator('.pt').first()
     const before = await fractionOf(point)
     await dragBy(page, point, 25, 25)
@@ -883,7 +1050,7 @@ test.describe('lote novo pelo planejamento', () => {
     const { errors, patient } = await openWithEveryPosition(page)
     await openRegion(page, 'Testa')
     await treatmentButton(page, 'Botox').click()
-    await plus(page, 0).click()
+    await expect(amountInput(page, 0)).toHaveValue('2')
     await page.getByRole('button', { name: 'Novo lote' }).click()
 
     const dialog = newLotDialog(page)
