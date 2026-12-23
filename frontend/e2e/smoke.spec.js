@@ -615,3 +615,16 @@ test('paciente de outro profissional: mostra "não encontrado" sem quebrar a tel
   // o 404 é a própria resposta correta deste cenário; o navegador sempre o registra no console
   expect(errors.filter((line) => !line.includes('status of 404'))).toEqual([])
 })
+
+test('as abas seguem a ordem do atendimento', async ({ page }) => {
+  const api = await signIn(page)
+  const patient = await createPatient(api)
+  await page.goto(`/pacientes/${patient.id}/anamnese`)
+
+  const tabs = page.getByRole('navigation', { name: 'Etapas do atendimento' }).getByRole('link')
+  await expect(tabs).toHaveText(
+    ['Anamnese', 'Prontuário / Termos', 'Planejamento', 'Evolução', 'Resumo e Orientações', 'Intercorrências', 'Histórico'].map(
+      (label, i) => `${i + 1}${label}`,
+    ),
+  )
+})
