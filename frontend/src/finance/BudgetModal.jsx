@@ -1,10 +1,12 @@
-import { Check, Plus, Search, Trash2, TriangleAlert } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { Check, Layers, Plus, Search, Trash2, TriangleAlert, Undo2 } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../api/client'
 import ConfirmModal from '../components/ConfirmModal'
 import ErrorList from '../components/ErrorList'
 import Modal from '../components/Modal'
+import { REGIONS, TREATMENTS } from '../planning/regions'
 import { centsToInput, formatBRL, formatQty, lineTotalCents, parseBRL, parseQty } from './money'
+import { applyThird, suggestThirds, undoThird } from './tercos'
 
 export const STATUS_LABEL = { rascunho: 'Rascunho', aprovado: 'Aprovado', recusado: 'Recusado', cancelado: 'Cancelado' }
 export const METHOD_LABEL = { pix: 'Pix', dinheiro: 'Dinheiro', debito: 'Débito', credito: 'Crédito', boleto: 'Boleto', outro: 'Outro' }
@@ -20,7 +22,8 @@ export function StatusChip({ status }) {
 
 // ---- itens do orçamento ----
 let rowSeq = 0
-const blankRow = () => ({ key: ++rowSeq, id: null, description: '', quantity: '1', unit: '', price: '' })
+// treatment/region/group: origem da linha (do plano ou de terço completo); a linha manual fica com eles vazios.
+const blankRow = () => ({ key: ++rowSeq, id: null, description: '', quantity: '1', unit: '', price: '', treatment: '', region: '', group: '' })
 const rowOf = (item) => ({
   key: ++rowSeq,
   id: item.id,
@@ -28,9 +31,13 @@ const rowOf = (item) => ({
   quantity: formatQty(item.quantity),
   unit: item.unit,
   price: centsToInput(item.unit_price_cents),
+  treatment: item.treatment ?? '',
+  region: item.region ?? '',
+  group: item.group ?? '',
 })
 const snapshot = (rows, discount, notes) =>
-  JSON.stringify([rows.map((r) => [r.id, r.description, r.quantity, r.unit, r.price]), discount, notes])
+  JSON.stringify([rows.map((r) => [r.id, r.description, r.quantity, r.unit, r.price, r.treatment, r.region, r.group]), discount, notes])
+const treatmentLabel = (key) => TREATMENTS.find((t) => t.key === key)?.label ?? key
 
 const lineOf = (row) => {
   const qty = parseQty(row.quantity)
@@ -61,7 +68,17 @@ function buildItems(rows) {
       errors.push(`Item ${n + 1}: preço inválido (ex.: 1.234,56).`)
     }
     if (marks.size) bad[row.key] = marks
-    else items.push({ ...(row.id ? { id: row.id } : {}), description, quantity, unit: row.unit.trim(), unit_price_cents: price })
+    else
+      items.push({
+        ...(row.id ? { id: row.id } : {}),
+        description,
+        quantity,
+        unit: row.unit.trim(),
+        unit_price_cents: price,
+        treatment: row.treatment ?? '',
+        region: row.region ?? '',
+        group: row.group ?? '',
+      })
   })
   return { items, errors, bad }
 }
@@ -103,6 +120,44 @@ function ItemsEditor({ rows, setRows, bad }) {
       <button type="button" className="btn small fin-add" onClick={() => setRows((prev) => [...prev, blankRow()])} disabled={rows.length >= 100}>
         <Plus size={14} /> Adicionar item
       </button>
+    </div>
+  )
+}
+
+/**
+ * Sugestão de trocar as linhas por unidade de um terço pela linha de terço completo (rascunho). Depois da troca, o
+ * aviso vira a confirmação com Desfazer, que volta as linhas de antes.
+ */
+function ThirdNotices({ suggestions, done, onSwap, onUndo, disabled }) {
+  if (!suggestions.length && !done) return null
+  return (
+    <div className="fin-thirds" role="group" aria-label="Terço completo">
+      {done && (
+        <div className="fin-third done" role="status">
+          <Check size={16} aria-hidden="true" />
+          <p>
+            {done.count} linhas trocadas por <strong>"{done.label}"</strong>.
+          </p>
+          <button type="button" className="btn small" onClick={onUndo} disabled={disabled}>
+            <Undo2 size={14} aria-hidden="true" /> Desfazer
+          </button>
+        </div>
+      )}
+      {suggestions.map((s) => {
+        const textId = `fin-third-${s.treatment}-${s.group}`
+        return (
+          <div key={textId} className="fin-third">
+            <Layers size={16} aria-hidden="true" />
+            <p id={textId}>
+              Trocar por <strong>"{`${treatmentLabel(s.treatment)} — ${s.label}`}"</strong>: <span className="fin-money">{formatBRL(s.priceCents)}</span> (no lugar de{' '}
+              <span className="fin-money">{formatBRL(s.replacedCents)}</span>)
+            </p>
+            <button type="button" className="btn small primary" onClick={() => onSwap(s)} disabled={disabled} aria-describedby={textId}>
+              Trocar
+            </button>
+          </div>
+        )
+      })}
     </div>
   )
 }
@@ -379,6 +434,8 @@ export default function BudgetModal({ budgetId = null, initialWarnings = [], onC
   const [ask, setAsk] = useState(null)
   const [reversing, setReversing] = useState(null)
   const [loading, setLoading] = useState(Boolean(budgetId))
+  const [prices, setPrices] = useState([])
+  const [swaps, setSwaps] = useState([]) // pilha de trocas por terço completo: { label, count, previousRows }
   const busyRef = useRef(false)
 
   const apply = useCallback((b) => {
@@ -405,7 +462,44 @@ export default function BudgetModal({ budgetId = null, initialWarnings = [], onC
   }, [budgetId, apply])
 
   const isNew = !id
-  const editable = isNew || budget?.status === 'rascunho'
+  const draft = budget?.status === 'rascunho'
+  const editable = isNew || draft
+
+  // Preços de terço completo para a sugestão. Sem eles (erro de rede), o rascunho só fica sem sugestão.
+  useEffect(() => {
+    if (!draft) return undefined
+    let stale = false
+    api.finance
+      .priceItems()
+      .then((list) => !stale && setPrices(list))
+      .catch(() => {})
+    return () => {
+      stale = true
+    }
+  }, [draft])
+
+  const suggestions = useMemo(() => (draft ? suggestThirds(rows, prices, REGIONS) : []), [draft, rows, prices])
+
+  // Editar as linhas depois da troca fecha o Desfazer: voltar às linhas de antes apagaria a edição.
+  const editRows = useCallback((update) => {
+    setSwaps([])
+    setRows(update)
+  }, [])
+
+  function swapThird(suggestion) {
+    const name = treatmentLabel(suggestion.treatment)
+    setSwaps((prev) => [...prev, { label: `${name} — ${suggestion.label}`, count: suggestion.rowKeys.length, previousRows: rows }])
+    setRows(applyThird(rows, suggestion, name))
+  }
+
+  function undoSwap() {
+    const last = swaps.at(-1)
+    if (!last) return
+    // Se o rascunho foi salvo depois da troca, as linhas trocadas já saíram do orçamento: voltam como linhas novas.
+    const live = new Set(budget.items.map((i) => i.id))
+    setRows(undoThird(rows, last.previousRows).map((r) => (r.id && !live.has(r.id) ? { ...r, id: null } : r)))
+    setSwaps((prev) => prev.slice(0, -1))
+  }
   const dirty = editable && (Boolean(patient) || snapshot(rows, discount, notes) !== baseline)
   const { items, errors, bad } = buildItems(rows)
 
@@ -533,8 +627,10 @@ export default function BudgetModal({ budgetId = null, initialWarnings = [], onC
 
             {isNew && <PatientPicker value={patient} onPick={setPatient} />}
 
+            {draft && <ThirdNotices suggestions={suggestions} done={swaps.at(-1)} onSwap={swapThird} onUndo={undoSwap} disabled={busy} />}
+
             {editable ? (
-              <ItemsEditor rows={rows} setRows={setRows} bad={showErrors ? bad : {}} />
+              <ItemsEditor rows={rows} setRows={editRows} bad={showErrors ? bad : {}} />
             ) : (
               <ItemsView items={budget.items} />
             )}
