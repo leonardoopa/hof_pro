@@ -70,7 +70,7 @@ def test_anamnesis_requires_detail_when_yes(client, auth, patient, questions):
 
     saved = client.get(url, headers=auth).json()
     by_q = {a["question_id"]: a for a in saved["answers"]}
-    assert by_q[alergia.id] == {"question_id": alergia.id, "answer": True, "detail": "Dipirona"}
+    assert by_q[alergia.id] == {"question_id": alergia.id, "answer": True, "detail": "Dipirona", "choices": []}
     assert by_q[fumante.id]["detail"] == ""
     assert saved["notes"] == "Paciente tranquila."
 

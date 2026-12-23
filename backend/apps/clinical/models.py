@@ -7,14 +7,29 @@ from django.db import models
 from apps.patients.models import Patient, PatientPhoto
 
 
+class QuestionKind(models.TextChoices):
+    YES_NO = "sim_nao", "Sim ou não"
+    TEXT = "texto", "Texto"
+    SINGLE = "escolha_unica", "Escolha única"
+    MULTIPLE = "escolha_multipla", "Escolha múltipla"
+
+
+class QuestionSection(models.TextChoices):
+    HEALTH = "saude", "Saúde"
+    PRE_PROCEDURE = "pre_procedimento", "Avaliação pré-procedimento"
+
+
 class AnamnesisQuestion(models.Model):
-    """Pergunta sim/não. Se a resposta for sim, o profissional descreve (detail_prompt)."""
+    """Pergunta da anamnese. Nas de sim/não, se a resposta for sim, o profissional descreve (detail_prompt)."""
 
     key = models.SlugField(unique=True)
     text = models.CharField(max_length=255)
     detail_prompt = models.CharField(max_length=120, default="Qual?")
     order = models.PositiveSmallIntegerField(default=0)
     active = models.BooleanField(default=True)
+    kind = models.CharField(max_length=20, choices=QuestionKind.choices, default=QuestionKind.YES_NO)
+    options = models.JSONField(default=list, blank=True)  # só das perguntas de escolha
+    section = models.CharField(max_length=20, choices=QuestionSection.choices, default=QuestionSection.HEALTH)
 
     class Meta:
         ordering = ["order", "id"]
@@ -42,7 +57,14 @@ class Anamnesis(models.Model):
         )
         AnamnesisVersionAnswer.objects.bulk_create(
             AnamnesisVersionAnswer(
-                version=version, question_id=a.question_id, question_text=a.question.text, answer=a.answer, detail=a.detail
+                version=version,
+                question_id=a.question_id,
+                question_text=a.question.text,
+                question_kind=a.question.kind,
+                options=a.question.options,
+                answer=a.answer,
+                detail=a.detail,
+                choices=a.choices,
             )
             for a in self.answers.select_related("question")
         )
@@ -51,8 +73,9 @@ class Anamnesis(models.Model):
 class AnamnesisAnswer(models.Model):
     anamnesis = models.ForeignKey(Anamnesis, on_delete=models.CASCADE, related_name="answers")
     question = models.ForeignKey(AnamnesisQuestion, on_delete=models.PROTECT, related_name="answers")
-    answer = models.BooleanField()
-    detail = models.CharField(max_length=500, blank=True)
+    answer = models.BooleanField(null=True, blank=True)  # só nas de sim/não
+    detail = models.CharField(max_length=2000, blank=True)
+    choices = models.JSONField(default=list, blank=True)
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["anamnesis", "question"], name="uniq_answer_per_question")]
@@ -77,8 +100,12 @@ class AnamnesisVersionAnswer(models.Model):
     question = models.ForeignKey(AnamnesisQuestion, on_delete=models.PROTECT, related_name="+")
     # Texto como foi perguntado: a pergunta pode ser reescrita no admin depois.
     question_text = models.CharField(max_length=255)
-    answer = models.BooleanField()
-    detail = models.CharField(max_length=500, blank=True)
+    # Tipo e opções como eram no momento da resposta.
+    question_kind = models.CharField(max_length=20, choices=QuestionKind.choices, default=QuestionKind.YES_NO)
+    options = models.JSONField(default=list, blank=True)
+    answer = models.BooleanField(null=True, blank=True)
+    detail = models.CharField(max_length=2000, blank=True)
+    choices = models.JSONField(default=list, blank=True)
 
     class Meta:
         ordering = ["question__order", "question_id"]
@@ -107,7 +134,13 @@ class AnamnesisSignature(models.Model):
 def anamnesis_hash(*, version: "AnamnesisVersion", patient_id: int, declaration: str, signer_name: str, signed_at, image: bytes) -> str:
     """SHA-256 das respostas da versão, da declaração e da assinatura: muda se qualquer uma delas mudar."""
     parts = ["anamnese", str(patient_id), str(version.number), declaration, version.notes]
-    parts += [f"{a.question_text}|{'Sim' if a.answer else 'Não'}|{a.detail}" for a in version.answers.all()]
+    # A linha de sim/não não pode mudar: é o que as assinaturas já colhidas cobrem.
+    parts += [
+        f"{a.question_text}|{'Sim' if a.answer else 'Não'}|{a.detail}"
+        if a.question_kind == QuestionKind.YES_NO
+        else f"{a.question_text}|{a.question_kind}|{a.detail}|{';'.join(a.choices)}"
+        for a in version.answers.all()
+    ]
     parts += [signer_name, signed_at.isoformat(), hashlib.sha256(bytes(image)).hexdigest()]
     return hashlib.sha256("\n".join(parts).encode("utf-8")).hexdigest()
 

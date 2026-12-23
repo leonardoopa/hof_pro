@@ -96,12 +96,16 @@ class QuestionOut(ORM):
     key: str
     text: str
     detail_prompt: str
+    kind: str
+    options: list[str]
+    section: str
 
 
 class AnswerIn(BaseModel):
     question_id: int
-    answer: bool
-    detail: str = Field(default="", max_length=500)
+    answer: bool | None = None
+    detail: str = Field(default="", max_length=2000)
+    choices: list[str] = []
 
 
 class AnamnesisIn(BaseModel):
@@ -111,8 +115,9 @@ class AnamnesisIn(BaseModel):
 
 class AnswerOut(ORM):
     question_id: int
-    answer: bool
+    answer: bool | None
     detail: str
+    choices: list[str]
 
 
 class AnamnesisSignatureOut(BaseModel):
@@ -141,8 +146,10 @@ class AnamnesisOut(BaseModel):
 class VersionAnswerOut(ORM):
     question_id: int
     question_text: str
-    answer: bool
+    question_kind: str
+    answer: bool | None
     detail: str
+    choices: list[str]
 
 
 class AnamnesisVersionOut(BaseModel):
