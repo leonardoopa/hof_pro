@@ -3,6 +3,7 @@ import { Outlet, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { api } from '../api/client'
 import ConfirmModal from '../components/ConfirmModal'
 import ErrorList from '../components/ErrorList'
+import { rememberPatient } from '../components/quickFind'
 import Skeleton from '../components/Skeleton'
 import PatientDataModal from './PatientDataModal'
 import PatientHeader from './PatientHeader'
@@ -37,7 +38,13 @@ export default function PatientWorkspace() {
 
   useEffect(() => {
     setPatient(null)
-    api.patients.get(patientId).then(setPatient).catch(setError)
+    api.patients
+      .get(patientId)
+      .then((found) => {
+        setPatient(found)
+        rememberPatient(found.id)
+      })
+      .catch(setError)
   }, [patientId])
 
   // Ocultar, mostrar e reativar devolvem o paciente atualizado e a tela continua aberta.

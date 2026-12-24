@@ -49,8 +49,32 @@
   overflow-y: auto;
 }
 .rail > .logo {
-  padding: 0 12px 34px;
+  padding: 0 12px 26px;
   font-size: 44px;
+}
+.rail-search {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  margin-bottom: 14px;
+  padding: 8px 12px;
+  border: 1px solid color-mix(in srgb, var(--field) 26%, transparent);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--frame-muted);
+  font-weight: var(--weight-medium);
+  text-align: left;
+  transition: background-color var(--dur), color var(--dur);
+}
+.rail-search:hover {
+  background: color-mix(in srgb, var(--field) 11%, transparent);
+  color: var(--text);
+}
+.rail-search kbd {
+  margin-left: auto;
+  font-family: inherit;
+  font-size: var(--text-xs);
 }
 
 .nav {
@@ -231,6 +255,178 @@
   margin-top: var(--space-4);
   padding-top: var(--space-4);
   border-top: 1px solid var(--line);
+}
+
+/* ---------- busca rápida ---------- */
+.modal.quick {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 330px;
+  align-self: start;
+  width: min(900px, 100%);
+  height: min(560px, 84vh);
+  margin-top: min(9vh, 90px);
+  padding: 0;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+}
+.quick > h2 {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+.quick-main {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.quick-field {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px 26px 14px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+}
+.quick-field svg {
+  flex: none;
+}
+.quick-field input {
+  width: 100%;
+  min-width: 0;
+  padding: 4px 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--text);
+  font-family: var(--display);
+  font-size: 32px;
+  font-weight: var(--weight-light);
+  line-height: 1.2;
+}
+.quick-field input::placeholder {
+  color: var(--muted);
+  opacity: 0.75;
+}
+.quick .alert {
+  margin: var(--space-4) 26px 0;
+}
+.quick-main ul {
+  flex: 1;
+  margin: 0;
+  padding: 10px 14px;
+  overflow-y: auto;
+  list-style: none;
+}
+.quick-row {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  min-height: 54px;
+  padding: 4px 12px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.quick-row > svg:not(.line-face) {
+  justify-self: center;
+  color: var(--primary);
+}
+.quick-row .line-face {
+  height: 44px;
+}
+.quick-row strong {
+  overflow-wrap: anywhere;
+  font-family: var(--display);
+  font-size: 20px;
+  font-weight: var(--weight-regular);
+  line-height: 1.2;
+}
+.quick-row > span {
+  color: var(--muted);
+  font-size: var(--text-md);
+  white-space: nowrap;
+}
+.quick-row[aria-selected='true'] {
+  background: var(--field);
+  color: var(--field-text);
+}
+.quick-row[aria-selected='true'] > :not(strong) {
+  --face-line: var(--field-face);
+  color: var(--field-muted);
+}
+.quick-row[aria-selected='true'] .line-face {
+  color: var(--field-face);
+}
+.quick-none:empty {
+  display: none;
+}
+.quick-none {
+  flex: 1000;
+  padding: 0 26px;
+  color: var(--muted);
+}
+.quick-hint {
+  padding: 12px 26px 16px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.quick-face {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) 62px;
+  align-items: end;
+  overflow: hidden;
+}
+.quick-face .line-face {
+  width: 124%;
+  margin-left: -12%;
+}
+.quick-face p {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  gap: 2px 16px;
+  justify-content: center;
+  height: 100%;
+  padding: 0 18px;
+  font-size: var(--text-md);
+}
+.quick-face span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+@media (max-width: 900px) {
+  .overlay:has(> .quick) {
+    align-items: start;
+    padding: 0;
+  }
+  /* no celular a busca vem de cima, onde fica o botão, e o teclado não a cobre */
+  .modal.quick {
+    grid-template-columns: minmax(0, 1fr);
+    width: 100%;
+    height: min(560px, 74dvh);
+    margin: 0;
+    border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  }
+  .quick-face {
+    display: none;
+  }
+  .quick-field {
+    padding: calc(14px + env(safe-area-inset-top)) 18px 12px;
+  }
+  .quick-field input {
+    font-size: 27px;
+  }
+  .quick-main ul {
+    padding: 8px;
+  }
+  .quick-row {
+    gap: 10px;
+    padding-inline: 10px;
+  }
 }
 
 @media print {
