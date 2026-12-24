@@ -1,6 +1,6 @@
-import { Archive, ArchiveRestore, Check, ChevronLeft, Ellipsis, Eye, EyeOff, UserPen } from 'lucide-react'
+import { Archive, ArchiveRestore, Check, ChevronLeft, Ellipsis, Eye, EyeOff, FileText, UserPen } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { NavLink, useLocation, useNavigate } from 'react-router-dom'
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import ClinicalAlerts from '../components/ClinicalAlerts'
 import LineFace from '../components/LineFace'
 import { faceMapPoints } from '../planning/faceMap'
@@ -110,6 +110,9 @@ export default function PatientHeader({ patient, overview, onEdit, onHide, onRev
             <Ellipsis size={20} />
           </button>
           <div className="patient-menu" onClick={() => setMenu(false)}>
+            <Link className="btn ghost small" to={`/pacientes/${patient.id}/ficha`} state={{ from: pathname }}>
+              <FileText size={16} /> Ficha completa
+            </Link>
             {!patient.anonymized_at && (
               <button className="btn ghost small" onClick={onEdit}>
                 <UserPen size={16} /> Editar dados

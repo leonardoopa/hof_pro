@@ -6,9 +6,9 @@ const short = (text) => (text.length > MAX ? `${text.slice(0, MAX).trimEnd()}…
 
 /**
  * O que a anamnese diz e precisa ser visto antes de aplicar. Anamnese ausente não é "sem alertas": o aviso leva até ela.
- * Enquanto a visão geral não chega (overview nulo), guarda o lugar da linha.
+ * Enquanto a visão geral não chega (overview nulo), guarda o lugar da linha. full: num documento a resposta sai inteira.
  */
-export default function ClinicalAlerts({ overview, patientId }) {
+export default function ClinicalAlerts({ overview, patientId, full = false }) {
   if (!overview) return <div className="clinical-alerts" aria-hidden="true" />
   if (overview.anamnesis === 'ausente') {
     return (
@@ -26,7 +26,7 @@ export default function ClinicalAlerts({ overview, patientId }) {
         <li key={alert.key} className={`chip ${alert.level === 'alergia' ? 'danger' : 'warn'}`}>
           <TriangleAlert size={15} aria-hidden="true" />
           <span>
-            {alert.label} {alert.detail && <b>{short(alert.detail)}</b>}
+            {alert.label} {alert.detail && <b>{full ? alert.detail : short(alert.detail)}</b>}
           </span>
         </li>
       ))}

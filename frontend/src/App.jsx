@@ -1,4 +1,4 @@
-import { lazy, useEffect } from 'react'
+import { Suspense, lazy, useEffect } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { useAuth } from './auth/AuthContext'
 import AppLayout from './components/AppLayout'
@@ -20,6 +20,7 @@ const screens = {
   EvolutionPage: () => import('./evolution/EvolutionPage'),
   GuidancePage: () => import('./guidance/GuidancePage'),
   PlanningStep: () => import('./pages/PlanningStep'),
+  RecordPage: () => import('./record/RecordPage'),
   ReportsPage: () => import('./reports/ReportsPage'),
   SafetyStep: () => import('./pages/SafetyStep'),
 }
@@ -34,6 +35,7 @@ const TimelineStep = lazy(screens.TimelineStep)
 const EvolutionPage = lazy(screens.EvolutionPage)
 const GuidancePage = lazy(screens.GuidancePage)
 const PlanningStep = lazy(screens.PlanningStep)
+const RecordPage = lazy(screens.RecordPage)
 const ReportsPage = lazy(screens.ReportsPage)
 const SafetyStep = lazy(screens.SafetyStep)
 
@@ -81,6 +83,18 @@ export default function App() {
         <Route path="/pendencias" element={<CompliancePage />} />
         <Route path="/financeiro" element={<FinancePage />} />
       </Route>
+
+      {/* documento: sem menu, para ler e imprimir */}
+      <Route
+        path="/pacientes/:patientId/ficha"
+        element={
+          <Protected>
+            <Suspense fallback={<div className="boot">Carregando…</div>}>
+              <RecordPage />
+            </Suspense>
+          </Protected>
+        }
+      />
 
       <Route path="*" element={<Navigate to="/hoje" replace />} />
     </Routes>

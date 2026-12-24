@@ -1,7 +1,7 @@
 // Evolução: comparar as fotos na própria imagem e montar a arte de antes e depois, que só sai com autorização e CRO.
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
-import { blockFaceDetection, collectPageErrors, createPatient, signIn, syntheticPhoto } from './helpers.js'
+import { blockFaceDetection, collectPageErrors, createPatient, signIn, signTerm, syntheticPhoto } from './helpers.js'
 
 const appErrors = (errors) => errors.filter((line) => !line.includes('net::ERR_FAILED'))
 const CRO = { full_name: 'Ana Prado', professional_title: 'Cirurgiã-Dentista', license_number: 'CRO-SP 12345' }
@@ -17,16 +17,7 @@ async function patientWithPhotos(page, api) {
   return { patient, before, after, url: `/pacientes/${patient.id}/evolucao` }
 }
 
-async function authorizeImage(page, api, patient) {
-  const terms = await api.get(`/patients/${patient.id}/consents/terms`)
-  const signature = await page.evaluate(() => {
-    const canvas = document.createElement('canvas')
-    canvas.getContext('2d').fillRect(10, 10, 200, 4)
-    return canvas.toDataURL('image/png')
-  })
-  const term_id = terms.find((t) => t.kind === 'uso_imagem').id
-  return api.post(`/patients/${patient.id}/consents`, { term_id, signer_name: patient.full_name, signature })
-}
+const authorizeImage = (page, api, patient) => signTerm(page, api, patient, 'uso_imagem')
 
 /** Tamanho da imagem baixada, lido pelo próprio navegador. */
 async function imageSize(page, download) {

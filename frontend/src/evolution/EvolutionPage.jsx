@@ -14,15 +14,9 @@ import '../styles/evolution.css'
 import CompareStage from './CompareStage'
 import { FOCUS, compareView } from './framing'
 import LabelPhotos, { LABEL_CAMERA, LABEL_KIND } from './LabelPhotos'
+import { PHOTO_KINDS, kindLabel } from './photoKinds'
 import ShareArt from './ShareArt'
 
-const KINDS = [
-  { value: 'frontal', label: 'Frontal' },
-  { value: 'perfil_direito', label: 'Perfil direito' },
-  { value: 'perfil_esquerdo', label: 'Perfil esquerdo' },
-  { value: 'outra', label: 'Outra' },
-]
-const kindLabel = (kind) => KINDS.find((k) => k.value === kind)?.label ?? kind
 // A etiqueta do produto não é foto do rosto: fica na própria seção e fora da comparação.
 const isFace = (p) => p.kind !== LABEL_KIND
 
@@ -223,7 +217,7 @@ export default function EvolutionPage() {
       <label className="field">
         <span>Tipo da nova foto</span>
         <select className="input" value={uploadKind} onChange={(e) => setUploadKind(e.target.value)}>
-          {KINDS.map((k) => (
+          {PHOTO_KINDS.map((k) => (
             <option key={k.value} value={k.value}>
               {k.label}
             </option>

@@ -2,6 +2,8 @@
 export const hhmm = (iso) => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
 export const ddmm = (iso) => new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
 export const ddmmyyyy = (iso) => new Date(iso).toLocaleDateString('pt-BR')
+/** "10 de dezembro de 2026" */
+export const longDate = (iso) => new Date(iso).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' })
 export const weekday = (value) => new Date(value).toLocaleDateString('pt-BR', { weekday: 'long' })
 export const isSameDay = (iso, day) => new Date(iso).toDateString() === day.toDateString()
 

@@ -455,3 +455,10 @@
     display: none;
   }
 }
+
+/* os documentos impressos de cada etapa trazem o próprio cabeçalho */
+@media print {
+  .patient-band {
+    display: none;
+  }
+}

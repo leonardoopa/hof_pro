@@ -98,3 +98,15 @@ export async function stopClock(page, api) {
 /** Agendamento de meia hora a partir de `starts`. */
 export const book = (api, starts, body) =>
   api.post('/appointments', { starts_at: starts.toISOString(), ends_at: new Date(+starts + 1_800_000).toISOString(), ...body })
+
+/** Assinatura do paciente num termo, pela API. O termo de um procedimento só existe depois que ele entra num plano. */
+export async function signTerm(page, api, patient, kind) {
+  const terms = await api.get(`/patients/${patient.id}/consents/terms`)
+  const signature = await page.evaluate(() => {
+    const canvas = Object.assign(document.createElement('canvas'), { width: 300, height: 120 })
+    canvas.getContext('2d').fillRect(20, 50, 200, 6)
+    return canvas.toDataURL('image/png')
+  })
+  const term_id = terms.find((t) => t.kind === kind).id
+  return api.post(`/patients/${patient.id}/consents`, { term_id, signer_name: patient.full_name, signature })
+}
