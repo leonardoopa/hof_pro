@@ -1,0 +1,23 @@
+{
+  "name": "HOF PRO",
+  "short_name": "HOF PRO",
+  "description": "Prontuário e planejamento facial para harmonização orofacial.",
+  "lang": "pt-BR",
+  "id": "/hoje",
+  "start_url": "/hoje",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#e2d6f5",
+  "background_color": "#ffffff",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "/icons/icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ],
+  "shortcuts": [
+    { "name": "Hoje", "url": "/hoje" },
+    { "name": "Agenda", "url": "/agenda" },
+    { "name": "Pacientes", "url": "/pacientes" }
+  ]
+}

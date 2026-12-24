@@ -5,9 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>HOF PRO</title>
     <meta name="description" content="Prontuário e planejamento facial para harmonização orofacial." />
-    <meta name="theme-color" content="#e8e0f4" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#1c1626" media="(prefers-color-scheme: dark)" />
+    <!-- Cor da moldura (--frame em src/styles/tokens.css). Quando a pessoa escolhe o tema no app, src/theme.js troca as duas. -->
+    <meta name="theme-color" content="#e2d6f5" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#120e18" media="(prefers-color-scheme: dark)" />
     <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <!-- Dá para instalar só com o manifesto. Sem service worker, de propósito: nada de paciente é guardado para abrir sem internet. -->
+    <link rel="manifest" href="/manifest.webmanifest" />
   </head>
   <body>
     <div id="root"></div>
