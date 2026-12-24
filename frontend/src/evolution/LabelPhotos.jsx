@@ -1,4 +1,4 @@
-import { Camera, Tag, Upload, X } from 'lucide-react'
+import { Camera, Upload, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { api } from '../api/client'
 import Modal from '../components/Modal'
@@ -62,17 +62,15 @@ export default function LabelPhotos({ photos, busy, onUpload, onCamera }) {
   const [open, setOpen] = useState(null)
 
   return (
-    <section className="card evo-labels" aria-label="Etiquetas dos produtos">
-      <div className="card-title">
-        <Tag size={18} /> Etiquetas dos produtos
-      </div>
-      <p className="note evo-labels-note">Foto da etiqueta da caixa (marca, lote e validade) para guardar com o paciente.</p>
-      <div className="photo-actions evo-actions">
-        <button className="btn" onClick={onUpload} disabled={busy}>
-          <Upload size={16} /> Enviar foto da etiqueta
+    <section className="evo-labels" aria-label="Etiquetas dos produtos">
+      <h2>Etiquetas dos produtos</h2>
+      <p className="muted">Foto da etiqueta da caixa, com marca, lote e validade, guardada com o paciente.</p>
+      <div className="evo-actions">
+        <button type="button" className="btn" onClick={onCamera} disabled={busy}>
+          <Camera size={17} aria-hidden="true" /> Tirar foto da etiqueta
         </button>
-        <button className="btn" onClick={onCamera} disabled={busy}>
-          <Camera size={16} /> Tirar foto da etiqueta
+        <button type="button" className="btn" onClick={onUpload} disabled={busy}>
+          <Upload size={17} aria-hidden="true" /> Enviar foto da etiqueta
         </button>
       </div>
       {photos.length ? (
@@ -82,7 +80,7 @@ export default function LabelPhotos({ photos, busy, onUpload, onCamera }) {
           ))}
         </div>
       ) : (
-        <p className="note">Nenhuma etiqueta registrada para este paciente.</p>
+        <p className="muted">Nenhuma etiqueta registrada para este paciente.</p>
       )}
 
       {open && (

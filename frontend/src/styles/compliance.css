@@ -1,108 +1,127 @@
-/* Pendências do prontuário. Usa as variáveis de tokens.css/base.css. */
-.compliance {
-  display: grid;
-  gap: var(--space-4);
-}
-.compliance .page-head {
-  margin-bottom: var(--space-2);
-}
-.compliance-loading {
-  color: var(--muted);
-}
-
-.compliance-stats {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: var(--space-3);
-}
-.compliance-stats .stat {
-  display: grid;
-  gap: 2px;
-  padding: var(--space-3) 14px;
-  border-radius: var(--radius-sm);
-  background: var(--primary-soft);
-}
-.compliance-stats .stat strong {
-  font-size: var(--text-4xl);
-  font-variant-numeric: tabular-nums;
-  color: var(--primary-strong);
-}
-.compliance-stats .stat span {
-  font-size: var(--text-sm);
-  color: var(--muted);
-}
-.compliance-stats .stat.alta {
-  background: var(--danger-soft);
-}
-.compliance-stats .stat.alta strong {
-  color: var(--danger);
-}
-.compliance-stats .stat.media {
-  background: var(--warn-soft);
-}
-.compliance-stats .stat.media strong {
-  color: var(--warn);
-}
-
+/* Pendências: três prioridades na coluna da esquerda e, ao lado, os pacientes de cada uma. O botão "Atualizar" está em returns.css. */
 .compliance-group {
-  border-left: 4px solid var(--primary);
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  align-items: start;
+  column-gap: var(--space-8);
+  margin-top: 52px;
 }
-.compliance-group.alta {
-  border-left-color: var(--danger);
+.compliance .page-head + .compliance-group {
+  margin-top: 0;
 }
-.compliance-group.alta .card-title svg {
+/* com muitos pacientes, a prioridade acompanha a leitura da lista */
+.compliance-group > header {
+  position: sticky;
+  top: 16px;
+  padding-top: 14px;
+}
+.compliance-group h2 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-family: var(--display);
+  font-size: 25px;
+  font-weight: var(--weight-regular);
+  line-height: 1.2;
+}
+.compliance-group h2 svg {
+  flex: none;
+}
+.compliance-group.alta h2 {
   color: var(--danger);
 }
-.compliance-group.media {
-  border-left-color: var(--warn);
+.compliance-group > header p {
+  margin-top: 4px;
+  color: var(--muted);
 }
-.compliance-group.media .card-title svg {
-  color: var(--warn);
-}
-.compliance-group.baixa .card-title svg {
-  color: var(--primary-strong);
-}
-
-.compliance-list {
-  display: grid;
+.compliance ul {
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.compliance-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding: 10px 0;
+.compliance-group > ul {
   border-top: 1px solid var(--line);
 }
-.compliance-item:first-child {
-  border-top: 0;
-}
-.compliance-text {
+
+/* Um botão por pendência, todos na mesma coluna. O primeiro fica no meio do nome e do que falta. */
+.compliance-item {
   display: grid;
-  gap: 2px;
-  min-width: 0;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px var(--space-6);
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
 }
-.compliance-text > span {
+.compliance-item ul,
+.compliance-item li {
+  display: contents;
+}
+.compliance-item strong {
+  font-family: var(--display);
+  font-size: 21px;
+  font-weight: var(--weight-regular);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.compliance-item .hidden-data {
+  color: var(--muted);
+  font-style: italic;
+}
+.compliance-item p {
+  grid-column: 1;
+  max-width: 74ch;
   color: var(--muted);
   font-size: var(--text-md);
   overflow-wrap: anywhere;
 }
-.compliance-name.hidden {
-  color: var(--muted);
-  font-style: italic;
-  font-weight: var(--weight-semibold);
-}
 .compliance-item .btn {
-  flex: none;
-  white-space: nowrap;
+  grid-column: 2;
+  min-width: 162px;
+}
+.compliance-item li:first-child .btn {
+  grid-row: 1 / 3;
+}
+.compliance-item li + li > * {
+  margin-top: 8px;
 }
 
-@media (max-width: 560px) {
+.compliance-clear {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+}
+.compliance-clear svg {
+  flex: none;
+  color: var(--ok);
+}
+
+/* sem lugar ao lado, a prioridade vira título da lista */
+@media (max-width: 1100px) {
+  .compliance-group {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 12px;
+    margin-top: 44px;
+  }
+  .compliance-group > header {
+    position: static;
+    padding: 0;
+  }
+}
+@media (max-width: 700px) {
   .compliance-item {
-    flex-direction: column;
-    align-items: flex-start;
+    grid-template-columns: minmax(0, 1fr);
+    padding: 16px 0;
+  }
+  .compliance-item .btn,
+  .compliance-item li:first-child .btn {
+    grid-row: auto;
+    grid-column: 1;
+    justify-self: start;
+    min-height: 44px;
+    margin-top: 8px;
+  }
+  .compliance-item li + li p {
+    margin-top: 14px;
   }
 }

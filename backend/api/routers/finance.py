@@ -451,5 +451,6 @@ def summary(month: str | None = Query(None), user: User = Depends(current_user))
         by_day[timezone.localtime(paid_at).date()] += amount
     return SummaryOut(
         month=f"{year:04d}-{mon:02d}", billed_cents=billed, received_cents=sum(by_method.values()), open_cents=open_cents,
-        by_method=by_method, by_day=[DayRow(date=d, received_cents=v) for d, v in sorted(by_day.items())],
+        open_budgets=sum(b.balance_cents > 0 for b in approved), approved_budgets=len(approved), by_method=by_method,
+        by_day=[DayRow(date=d, received_cents=v) for d, v in sorted(by_day.items())],
     )

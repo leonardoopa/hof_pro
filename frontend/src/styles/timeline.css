@@ -1,157 +1,183 @@
-/* ---------- histórico do paciente ---------- */
+/* Histórico do paciente: os meses, o dia em número grande à esquerda e as linhas do que houve nele. */
 .timeline {
-  display: grid;
-  gap: var(--space-4);
+  --day: 92px;
 }
-.timeline-head {
-  display: grid;
-  gap: var(--space-2);
-}
-.timeline-head h2 {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  font-size: var(--text-xl);
-}
-.timeline .alert {
-  margin-bottom: 0;
-}
-
-.tl-month h3 {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-2);
-  margin-bottom: var(--space-3);
-  font-size: var(--text-lg);
-}
-.tl-month h3 span {
+.tl-says {
   color: var(--muted);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-regular);
 }
-
-/* Linha vertical com um marcador por item. A cor de cada tipo vem de --tl-fg e --tl-bg. */
-.tl-list {
+.tl-filters {
   position: relative;
-  display: grid;
-  gap: var(--space-3);
+  margin-top: 14px;
+}
+.timeline section {
+  margin-top: 40px;
+}
+.timeline section > h2 {
+  margin-bottom: 10px;
+  font-family: var(--display);
+  font-size: 25px;
+  font-weight: var(--weight-regular);
+  line-height: 1.2;
+}
+.timeline section > h2::first-letter {
+  text-transform: uppercase;
+}
+.tl-days,
+.tl-day ul {
   margin: 0;
-  padding: 0 0 0 40px;
+  padding: 0;
   list-style: none;
 }
-.tl-list::before {
-  content: '';
-  position: absolute;
-  top: 6px;
-  bottom: 6px;
-  left: 15px;
-  width: 2px;
-  border-radius: 1px;
-  background: var(--line);
-}
-.tl-item {
-  --tl-fg: var(--primary-strong);
-  --tl-bg: var(--primary-soft);
-  position: relative;
-  animation: pop-in 0.3s var(--ease) both;
-}
-.tl-icon {
-  position: absolute;
-  top: 10px;
-  left: -40px;
+.tl-day {
   display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border: 2px solid var(--bg);
-  border-radius: 50%;
-  background: var(--tl-bg);
-  color: var(--tl-fg);
+  grid-template-columns: var(--day) minmax(0, 1fr);
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
 }
-.tl-item.upcoming .tl-icon {
-  border: 2px dashed var(--tl-fg);
+/* com muitos registros no mesmo dia, o número acompanha a leitura */
+.tl-day > h3 {
+  position: sticky;
+  top: 12px;
+  align-self: start;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding-top: 11px;
+  color: var(--muted);
+  font-size: var(--text-md);
+  font-weight: var(--weight-regular);
+}
+.tl-day > h3 .figure {
+  color: var(--text);
+  font-size: 36px;
 }
 
-.tl-body {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--line);
+.tl-day ul {
+  margin-right: -14px; /* a hora termina na beira do fio do dia; quem passa da beira é só o fundo da linha */
+}
+.tl-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 14px;
+  min-height: 60px;
+  padding: 10px 14px;
   border-radius: var(--radius-sm);
-  background: var(--surface);
-  box-shadow: var(--shadow-sm);
-  color: var(--text);
+  color: inherit;
   text-decoration: none;
+  transition: background-color var(--dur);
 }
-a.tl-body {
-  transition: border-color var(--dur), background-color var(--dur), transform var(--dur);
+.tl-day li + li .tl-row::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 14px;
+  left: 14px;
+  height: 1px;
+  background: var(--line);
 }
-a.tl-body:hover {
-  border-color: var(--tl-fg);
+a.tl-row:hover {
   background: var(--surface-soft);
 }
-a.tl-body:active {
-  transform: translateY(1px);
+.tl-row > svg {
+  margin-top: 2px;
+  color: var(--primary);
+}
+.tl-row.intercorrencia > svg {
+  color: var(--danger);
 }
 .tl-text {
   display: grid;
-  gap: 2px;
+  gap: 1px;
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 .tl-text strong {
-  overflow-wrap: anywhere;
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-medium);
 }
-.tl-detail {
-  color: var(--text);
+.tl-text > span {
+  color: var(--muted);
   font-size: var(--text-md);
-  overflow-wrap: anywhere;
 }
-.tl-when {
+.tl-row > .num {
   color: var(--muted);
-  font-size: var(--text-xs);
-  font-variant-numeric: tabular-nums;
-}
-.tl-go {
-  flex: none;
-  color: var(--muted);
+  font-size: var(--text-md);
 }
 
-.tl-item.kind-aplicacao,
-.tl-item.kind-pagamento {
-  --tl-fg: var(--ok);
-  --tl-bg: var(--ok-soft);
+/* o que ainda vai acontecer fica numa faixa própria, fora da linha do tempo */
+.timeline .tl-next {
+  --day: 128px; /* aqui o número leva o mês junto */
+  padding: 18px 20px 8px;
+  border-radius: var(--radius);
+  background: var(--primary-soft);
 }
-.tl-item.kind-intercorrencia {
-  --tl-fg: var(--danger);
-  --tl-bg: var(--danger-soft);
+.tl-next .tl-day {
+  border-top-color: var(--line-strong);
 }
-.tl-item.kind-agendamento,
-.tl-item.kind-orcamento {
-  --tl-fg: var(--warn);
-  --tl-bg: var(--warn-soft);
+.tl-next a.tl-row:hover {
+  background: color-mix(in srgb, var(--bg) 55%, transparent);
 }
-.tl-item.kind-foto {
-  --tl-fg: var(--muted);
-  --tl-bg: var(--surface-soft);
+.tl-next .tl-day > h3,
+.tl-next .tl-text > span {
+  color: var(--frame-muted);
+}
+.tl-next .tl-day > h3 .figure {
+  font-size: 30px;
+}
+.tl-next .tl-row > .figure {
+  font-size: 26px;
 }
 
-@media (max-width: 560px) {
-  .tl-list {
-    padding-left: 34px;
+.tl-more {
+  margin-top: 28px;
+}
+
+@media (max-width: 700px) {
+  .timeline {
+    --day: 52px;
   }
-  .tl-list::before {
-    left: 12px;
+  /* os tipos correm numa linha só, de borda a borda */
+  .tl-filters {
+    flex-wrap: nowrap;
+    margin-inline: calc(-1 * var(--main-x));
+    padding: 2px var(--main-x);
+    overflow-x: auto;
+    scrollbar-width: none;
   }
-  .tl-icon {
-    left: -34px;
-    width: 28px;
-    height: 28px;
+  .tl-filters .filter {
+    flex: none;
   }
-  .tl-body {
-    padding: var(--space-3);
+  .timeline section {
+    margin-top: 30px;
+  }
+  .tl-day > h3 {
+    display: grid;
+    gap: 0;
+    padding-top: 9px;
+  }
+  .tl-day > h3 .figure {
+    font-size: 30px;
+  }
+  .tl-day ul {
+    margin-right: 0;
+  }
+  .tl-row {
+    gap: 10px;
+    padding-inline: 8px 0;
+  }
+  .tl-day li + li .tl-row::before {
+    right: 0;
+    left: 8px;
+  }
+  .timeline .tl-next {
+    --day: 80px;
+    padding: 16px 14px 6px;
+  }
+  .tl-next .tl-day > h3 .figure {
+    font-size: 26px;
+  }
+  .tl-next .tl-row > .figure {
+    font-size: 23px;
   }
 }

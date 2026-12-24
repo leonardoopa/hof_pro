@@ -73,3 +73,40 @@ export async function syntheticPhoto(page, { width = 800, height = 1000 } = {}) 
   )
   return { name: 'sintetica.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(dataUrl.split(',')[1], 'base64') }
 }
+
+/** Anamnese salva com "não" em tudo, menos nas chaves de `yes` ({ alergias: 'Dipirona' }). */
+export async function saveAnamnesis(api, patient, yes = {}) {
+  const questions = (await api.get('/anamnesis/questions')).filter((q) => q.section === 'saude')
+  const answers = questions.map((q) => ({ question_id: q.id, answer: q.key in yes, detail: yes[q.key] ?? '' }))
+  return api.put(`/patients/${patient.id}/anamnesis`, { answers, notes: '' })
+}
+
+/** Plano com um ponto por par [região, tratamento]. */
+export const createPlan = (api, patient, ...pairs) =>
+  api.post(`/patients/${patient.id}/plans`, {
+    points: pairs.map(([region, treatment], i) => ({ region, treatment, x: 0.4 + i * 0.05, y: 0.36, amount: 2 })),
+  })
+
+/** Para o relógio do navegador às 10h e devolve at('14:00', dias) no dia do servidor. Pede timezoneId 'America/Sao_Paulo'. */
+export async function stopClock(page, api) {
+  const { date } = await api.get('/today')
+  const at = (time, days = 0) => new Date(+new Date(`${date}T${time}:00-03:00`) + days * 86_400_000)
+  await page.clock.setFixedTime(at('10:00'))
+  return at
+}
+
+/** Agendamento de meia hora a partir de `starts`. */
+export const book = (api, starts, body) =>
+  api.post('/appointments', { starts_at: starts.toISOString(), ends_at: new Date(+starts + 1_800_000).toISOString(), ...body })
+
+/** Assinatura do paciente num termo, pela API. O termo de um procedimento só existe depois que ele entra num plano. */
+export async function signTerm(page, api, patient, kind) {
+  const terms = await api.get(`/patients/${patient.id}/consents/terms`)
+  const signature = await page.evaluate(() => {
+    const canvas = Object.assign(document.createElement('canvas'), { width: 300, height: 120 })
+    canvas.getContext('2d').fillRect(20, 50, 200, 6)
+    return canvas.toDataURL('image/png')
+  })
+  const term_id = terms.find((t) => t.kind === kind).id
+  return api.post(`/patients/${patient.id}/consents`, { term_id, signer_name: patient.full_name, signature })
+}

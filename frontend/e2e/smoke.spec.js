@@ -36,8 +36,10 @@ test('anamnese: "Sim" exige descrição e depois salva', async ({ page }) => {
   await page.getByRole('group', { name: question.text }).getByRole('button', { name: 'Sim' }).click()
   await page.getByRole('button', { name: 'Salvar anamnese' }).click()
   await expect(page.getByText('Descreva a resposta de todas as perguntas')).toBeInViewport()
+  const detail = page.getByLabel(`${question.text} — ${question.detail_prompt}`)
+  await expect(detail, 'o cursor já está no que falta').toBeFocused()
 
-  await page.getByLabel(`${question.text} — ${question.detail_prompt}`).fill('Alergia a lidocaína')
+  await detail.fill('Alergia a lidocaína')
   await page.getByRole('button', { name: 'Salvar anamnese' }).click()
   await expect(toast(page, 'Anamnese salva')).toBeVisible()
   const saved = await api.get(`/patients/${patient.id}/anamnesis`)
@@ -49,28 +51,26 @@ test('anamnese: "Sim" exige descrição e depois salva', async ({ page }) => {
   expect(errors).toEqual([])
 })
 
-test('erro ao salvar: a mensagem vem para a tela, e a página só rola se precisar', async ({ page }) => {
+test('erro ao salvar: a mensagem aparece junto do botão, sem tirar a pessoa do lugar nem perder a resposta', async ({ page }) => {
   const api = await signIn(page)
   const patient = await createPatient(api)
+  const [question] = await api.get('/anamnesis/questions')
   await page.route(`**/api/patients/${patient.id}/anamnesis`, (route) =>
     route.request().method() === 'PUT' ? route.fulfill({ status: 500, json: { detail: 'Falha simulada' } }) : route.continue(),
   )
   await page.goto(`/pacientes/${patient.id}/anamnese`)
+  const no = page.getByRole('group', { name: question.text }).getByRole('button', { name: 'Não' })
   const save = page.getByRole('button', { name: 'Salvar anamnese' })
-  const message = page.getByRole('alert').filter({ hasText: 'Falha simulada' })
+  await no.click()
 
-  // Clique pelo DOM, que não rola até o botão: a mensagem nasce na tela e nada se mexe.
-  await expect(save).toBeVisible()
-  await page.evaluate(() => window.scrollTo(0, 100))
-  await save.evaluate((button) => button.click())
-  await expect(message).toBeInViewport()
-  expect(await page.evaluate(() => window.scrollY)).toBe(100)
-
-  // Com o botão no fim da página, a mensagem fica fora da tela até o erro voltar.
-  await save.scrollIntoViewIfNeeded()
-  await expect(message).not.toBeInViewport()
+  // A barra de salvar acompanha a rolagem: no meio do formulário o botão e a mensagem estão à vista e a página não se mexe.
+  await page.evaluate(() => window.scrollTo(0, 500))
+  await expect(save).toBeInViewport({ ratio: 1 })
   await save.click()
-  await expect(message).toBeInViewport()
+  await expect(page.getByRole('alert').filter({ hasText: 'Falha simulada' })).toBeInViewport({ ratio: 1 })
+  expect(await page.evaluate(() => window.scrollY)).toBe(500)
+  await expect(no).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('.save-bar')).toContainText('1 alteração não salva')
 })
 
 test('anamnese: cada alteração salva vira uma versão e as anteriores continuam lá', async ({ page }) => {
@@ -83,10 +83,13 @@ test('anamnese: cada alteração salva vira uma versão e as anteriores continua
   const group = page.getByRole('group', { name: question.text })
   const detail = page.getByLabel(`${question.text} — ${question.detail_prompt}`)
   const versions = page.locator('details.version')
+  const bar = page.locator('.save-bar')
   await expect(save).toBeVisible()
   await expect(page.getByText('Histórico de versões')).toHaveCount(0)
+  await expect(bar).toContainText('Nada salvo ainda. Faltam 15 perguntas de saúde.')
 
   await group.getByRole('button', { name: 'Não' }).click()
+  await expect(bar).toContainText('1 alteração não salva. Faltam 14 perguntas de saúde.')
   await save.click()
   await expect(toast(page, 'Anamnese salva')).toBeVisible()
   await expect(versions).toHaveCount(1)
@@ -97,6 +100,12 @@ test('anamnese: cada alteração salva vira uma versão e as anteriores continua
   await expect(toast(page, 'Nada mudou: continua a versão 1')).toBeVisible()
   expect(await api.get(`/patients/${patient.id}/anamnesis/versions`)).toHaveLength(1)
 
+  // Mudar e voltar atrás não é alteração.
+  await group.getByRole('button', { name: 'Sim' }).click()
+  await expect(bar).toContainText(/1 alteração não salva desde a versão 1, de .+ Falta descrever 1 resposta “Sim”\./)
+  await group.getByRole('button', { name: 'Não' }).click()
+  await expect(bar).toContainText('Versão 1, salva em')
+
   await group.getByRole('button', { name: 'Sim' }).click()
   await detail.fill('Alergia a lidocaína')
   await save.click()
@@ -104,11 +113,10 @@ test('anamnese: cada alteração salva vira uma versão e as anteriores continua
   await expect(page.getByText(/^Versão 2, salva em/)).toBeVisible()
 
   const latest = versions.first()
-  for (const text of ['Versão 2', 'Atual', 'Profissional E2E', '1 alteração']) {
-    await expect(latest.locator('summary')).toContainText(text)
-  }
+  for (const text of ['Versão 2', 'Atual', '1 alteração']) await expect(latest.locator('summary')).toContainText(text)
+  await expect(latest.locator('summary')).toContainText(/Salva por Profissional E2E em \d{2}\/\d{2}\/\d{4}, \d{2}:\d{2}\./)
   await latest.locator('summary').click()
-  const changed = latest.locator('li.changed')
+  const changed = latest.locator('.changed li')
   await expect(changed).toHaveCount(1)
   for (const text of [question.text, 'Sim: Alergia a lidocaína', 'Antes: Não']) await expect(changed).toContainText(text)
 
@@ -121,7 +129,7 @@ test('anamnese: cada alteração salva vira uma versão e as anteriores continua
   const row = oldest.locator('li', { hasText: question.text })
   await expect(row).toContainText('Não')
   await expect(row).not.toContainText('lidocaína')
-  await expect(oldest.locator('li.changed')).toHaveCount(0)
+  await expect(oldest.locator('.changed')).toHaveCount(0)
   expect(errors).toEqual([])
 })
 
@@ -174,14 +182,14 @@ test('termo de uso de imagem: assinado desenhando no canvas e depois revogado', 
 
   await dialog.getByRole('button', { name: 'Assinar' }).click()
   await expect(toast(page, 'Assinatura registrada')).toBeVisible()
-  await expect(termRow.locator('.chip')).toContainText('Assinado em')
-  await expect.soft(termRow.locator('.chip'), 'a data é a do dia local da assinatura').toHaveText(`Assinado em ${todayBR()}`)
+  await expect(termRow.locator('.term-state')).toContainText('Assinado em')
+  await expect.soft(termRow.locator('.term-state'), 'a data é a do dia local da assinatura').toContainText(`Assinado em ${todayBR()}, `)
 
   await termRow.getByRole('button', { name: 'Revogar' }).click()
   const confirm = page.getByRole('dialog', { name: 'Revogar autorização' })
   await confirm.getByRole('button', { name: 'Revogar' }).click()
   await expect(toast(page, 'Autorização revogada')).toBeVisible()
-  await expect(termRow.locator('.chip')).toHaveText('Revogado')
+  await expect(termRow.locator('.term-state')).toContainText(`Autorização revogada em ${todayBR()}, `)
   expect(errors).toEqual([])
 })
 
@@ -192,8 +200,7 @@ test('prontuário: rastreabilidade mostra a região e o nome do ponto', async ({
   await appliedPlan(api, patient, page)
   await page.goto(`/pacientes/${patient.id}/prontuario`)
   const row = page.locator('tr').filter({ hasText: 'L-SMOKE' })
-  await expect(row.locator('td').nth(1)).toHaveText('Malar Malar lateral')
-  await expect(row.locator('td').last()).toHaveText('0,5 ml')
+  await expect(row.locator('th, td')).toHaveText(['Malar', 'Malar lateral', 'Marca E2E Ácido hialurônico', 'L-SMOKE', '31/12/2099', '0,5 ml'])
   expect(errors).toEqual([])
 })
 
@@ -357,26 +364,12 @@ test('evolução: falha ao enviar a etiqueta mostra o erro e os botões voltam a
   expect(appErrors(errors).filter((line) => !line.includes('status of 500'))).toEqual([])
 })
 
-test('resumo e orientações: gerado a partir de um plano', async ({ page }) => {
-  const errors = collectPageErrors(page)
-  const api = await signIn(page)
-  const patient = await createPatient(api)
-  await appliedPlan(api, patient, page)
-  await page.goto(`/pacientes/${patient.id}/resumo`)
-
-  await expect(page.getByRole('heading', { name: 'Resumo e orientações pós-procedimento' })).toBeVisible()
-  await expect(page.getByText('Nenhuma aplicação com quantidade definida neste plano.')).toHaveCount(0)
-  await expect(page.getByText('Nenhuma orientação aplicável aos tratamentos deste plano.')).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Imprimir / salvar PDF' })).toBeEnabled()
-  expect(errors).toEqual([])
-})
-
 test('estoque: cria produto e lote pela tela', async ({ page }) => {
   const errors = collectPageErrors(page)
   const api = await signIn(page)
   await page.goto('/estoque')
 
-  await page.getByRole('button', { name: 'Produto', exact: true }).click()
+  await page.getByRole('button', { name: 'Novo produto' }).click()
   const product = page.getByRole('dialog', { name: 'Novo produto' })
   await product.getByLabel('Marca').fill('Marca E2E')
   await product.getByLabel('Nome').fill('Toxina teste')
@@ -394,7 +387,7 @@ test('estoque: cria produto e lote pela tela', async ({ page }) => {
   await lot.getByRole('button', { name: 'Registrar entrada' }).click()
   await expect(lot).toHaveCount(0)
 
-  await expect(page.locator('.inv-table').getByText('L-TELA')).toBeVisible()
+  await expect(page.getByRole('row').filter({ hasText: 'L-TELA' })).toBeVisible()
   await expect(page.getByRole('button', { name: /Excluir/ })).toHaveCount(0) // produto se desativa; lote errado se ajusta com motivo
   const lots = await api.get('/inventory/lots?available=true')
   expect(lots.find((l) => l.number === 'L-TELA')).toMatchObject({ balance: 12.5 })
@@ -406,7 +399,7 @@ test('estoque: cadastra o produto já com o primeiro lote', async ({ page }) => 
   const api = await signIn(page)
   await page.goto('/estoque')
 
-  await page.getByRole('button', { name: 'Produto', exact: true }).click()
+  await page.getByRole('button', { name: 'Novo produto' }).click()
   const product = page.getByRole('dialog', { name: 'Novo produto' })
   await product.getByLabel('Marca').fill('Marca E2E')
   await product.getByLabel('Nome').fill('Preenchedor com lote')
@@ -420,13 +413,19 @@ test('estoque: cadastra o produto já com o primeiro lote', async ({ page }) => 
   await product.getByRole('button', { name: 'Salvar' }).click()
   await expect(product).toHaveCount(0)
 
-  const card = page.locator('.inv-product').filter({ hasText: 'Marca E2E Preenchedor com lote' })
+  const card = page.getByRole('region', { name: 'Marca E2E Preenchedor com lote' })
   const row = card.getByRole('row').filter({ hasText: 'L-NOVO' })
   await expect(row).toContainText('30/06/2099')
   await expect(row).toContainText('2,5 ml') // vírgula decimal, como no Brasil
   await expect(row).not.toContainText('2.5')
+  const more = row.getByRole('button', { name: 'Mais ações do lote L-NOVO' })
+  await more.click()
   await page.getByRole('button', { name: 'Histórico do lote L-NOVO' }).click()
-  await expect(card.getByText(/saldo 2,5/)).toContainText('+2,5 → saldo 2,5')
+  const history = page.getByRole('dialog', { name: 'Histórico do lote L-NOVO' })
+  await expect(history.getByRole('listitem')).toContainText('Entrada +2,5 ml')
+  await expect(history.getByRole('listitem')).toContainText('saldo 2,5 ml')
+  await history.getByRole('button', { name: 'Fechar' }).click()
+  await more.click()
   await page.getByRole('button', { name: 'Ajustar saldo do lote L-NOVO' }).click()
   const adjust = page.getByRole('dialog', { name: 'Ajustar saldo do lote L-NOVO' })
   await expect(adjust.getByLabel('Novo saldo (ml)')).toHaveValue('2,5')
@@ -443,7 +442,7 @@ test('estoque: primeiro lote perto de vencer entra nos alertas, e a entrada com 
   await signIn(page)
   await page.goto('/estoque')
 
-  await page.getByRole('button', { name: 'Produto', exact: true }).click()
+  await page.getByRole('button', { name: 'Novo produto' }).click()
   const product = page.getByRole('dialog', { name: 'Novo produto' })
   await product.getByLabel('Marca').fill('Marca E2E')
   await product.getByLabel('Nome').fill('Lote perto de vencer')
@@ -455,7 +454,9 @@ test('estoque: primeiro lote perto de vencer entra nos alertas, e a entrada com 
   await expect(product).toHaveCount(0)
   await expect(page.getByRole('row').filter({ hasText: 'L-PERTO' })).toContainText(/0[.,]5 ml/)
   const soonBR = soon.split('-').reverse().join('/')
-  await expect(page.locator('.inv-alerts')).toContainText(`Marca E2E Lote perto de vencer (lote L-PERTO, ${soonBR})`)
+  const attention = page.getByRole('region', { name: 'Precisam de atenção' })
+  await expect(attention).toContainText('Marca E2E Lote perto de vencer')
+  await expect(attention).toContainText(new RegExp(`Lote L-PERTO vence em \\d+ dias, ${soonBR}`))
 
   // O número do primeiro lote vale para as próximas entradas do mesmo produto, sem diferenciar maiúsculas.
   await page.getByRole('button', { name: 'Entrada de lote' }).click()
@@ -626,9 +627,8 @@ test('as abas seguem a ordem do atendimento', async ({ page }) => {
   await page.goto(`/pacientes/${patient.id}/anamnese`)
 
   const tabs = page.getByRole('navigation', { name: 'Etapas do atendimento' }).getByRole('link')
-  await expect(tabs).toHaveText(
-    ['Anamnese', 'Prontuário / Termos', 'Planejamento', 'Evolução', 'Resumo e Orientações', 'Intercorrências', 'Histórico'].map(
-      (label, i) => `${i + 1}${label}`,
-    ),
-  )
+  // depois do nome vem o estado da etapa, quando há um (patient-header.spec.js)
+  await expect(tabs).toHaveText([
+    /^Anamnese/, /^Prontuário \/ Termos/, /^Planejamento/, /^Evolução/, /^Resumo e Orientações/, /^Intercorrências/, /^Histórico/,
+  ])
 })

@@ -1,16 +1,465 @@
-/* Página de Estoque. Usa as variáveis de base.css. */
-.inventory .inv-product { margin-bottom: 14px; }
-.inventory .inv-product.inactive { opacity: 0.6; }
-.inv-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
-.inv-meta { display: block; color: var(--muted); font-size: 13px; }
-.inv-alerts .alert { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
-/* No celular a tabela rola dentro do card, e a página não rola para o lado. */
-.inv-table-wrap { overflow-x: auto; }
-.inv-table { width: 100%; border-collapse: collapse; font-size: 14px; }
-.inv-table th { text-align: left; color: var(--muted); font-weight: 500; font-size: 12px; padding: 4px 8px; }
-.inv-table td { padding: 8px; border-top: 1px solid var(--line); }
-.inv-actions { text-align: right; }
-.lot-status { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; }
-.lot-status.ok { background: var(--ok-soft); color: var(--ok); }
-.lot-status.soon { background: var(--warn-soft); color: var(--warn); }
-.lot-status.expired { background: var(--danger-soft); color: var(--danger); }
+/* ---------- Estoque: a frase, o que pede ação e um produto por seção, com os lotes em linhas ---------- */
+.inventory {
+  --act: 164px; /* coluna das ações: alinha o saldo do produto com o de cada lote */
+}
+.stock-head {
+  display: grid;
+  grid-template:
+    'title new'
+    'says says' / minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px 28px;
+  margin-bottom: var(--space-10);
+}
+.stock-head h1 {
+  grid-area: title;
+}
+.stock-says {
+  grid-area: says;
+}
+.stock-new {
+  grid-area: new;
+  display: flex;
+  gap: 10px;
+}
+
+/* ---------- precisam de atenção ---------- */
+.stock-attention {
+  margin-bottom: 40px;
+}
+.stock-attention h2 {
+  margin-bottom: 12px;
+  font-family: var(--display);
+  font-size: 25px;
+  font-weight: var(--weight-regular);
+  line-height: 1.2;
+}
+.stock-attention ul {
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--line-strong);
+  list-style: none;
+}
+.stock-attention li {
+  display: grid;
+  grid-template-columns: 21px minmax(0, 1fr) auto var(--act);
+  align-items: center;
+  gap: 16px;
+  min-height: 78px;
+  padding: 10px 0;
+}
+.stock-attention li + li {
+  border-top: 1px solid var(--line);
+}
+.stock-attention strong,
+.stock-product h2 {
+  font-family: var(--display);
+  font-size: 21px;
+  font-weight: var(--weight-regular);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.stock-attention strong {
+  display: block;
+}
+.stock-attention li span {
+  color: var(--muted);
+}
+.stock-attention b {
+  font-weight: var(--weight-medium);
+}
+.stock-attention .expired :is(svg, b) {
+  color: var(--danger);
+}
+.stock-attention .soon :is(svg, b) {
+  color: var(--warn);
+}
+.stock-attention li p,
+.stock-total {
+  color: var(--muted);
+  white-space: nowrap;
+}
+.stock-attention .figure,
+.stock-total .figure {
+  margin-left: 4px;
+  color: var(--text);
+  font-size: 34px;
+}
+.stock-attention li .btn {
+  justify-self: end;
+}
+
+/* ---------- produto ---------- */
+.stock-product {
+  padding-top: 20px;
+  border-top: 1px solid var(--line-strong);
+}
+.stock-product + .stock-product {
+  margin-top: 38px;
+}
+.stock-product > header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto var(--act);
+  align-items: center;
+  gap: 16px;
+}
+.stock-product > header > :last-child {
+  justify-self: end;
+}
+.stock-product .meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 18px;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: var(--text-md);
+}
+.stock-product .meta > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.stock-product .meta strong {
+  color: var(--text);
+  font-weight: var(--weight-semibold);
+}
+.stock-total.none .figure,
+.stock-product.is-off :is(h2, .figure) {
+  color: var(--muted);
+}
+.stock-none {
+  margin-top: 12px;
+  color: var(--muted);
+}
+.stock-fold {
+  margin: 6px 0 0 -12px;
+}
+.stock-fold svg {
+  transition: rotate var(--dur);
+}
+.stock-fold.open svg {
+  rotate: 180deg;
+}
+.stock-fold.inactive {
+  margin-top: 34px;
+}
+.stock-fold.inactive + .stock-product {
+  margin-top: 18px;
+}
+
+/* ---------- lotes: uma linha cada ---------- */
+.stock-lots {
+  margin-top: 12px;
+  table-layout: fixed;
+}
+.stock-lots tbody th {
+  font-weight: var(--weight-medium);
+  overflow-wrap: anywhere;
+}
+/* sem lugar na linha, o número desce inteiro em vez de quebrar no hífen */
+.stock-number {
+  display: inline-block;
+  max-width: 100%;
+}
+.stock-lots .col-when {
+  width: 25%;
+}
+.stock-lots .col-state {
+  width: 13%;
+}
+.stock-lots .col-level {
+  width: 23%;
+}
+.stock-lots .col-actions {
+  width: var(--act);
+}
+.stock-lots td.stock-level {
+  padding-right: 16px;
+}
+.stock-state {
+  color: var(--muted);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+}
+.stock-state svg {
+  margin-right: 3px;
+  vertical-align: -3px;
+}
+.stock-level > [aria-hidden] {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  font-weight: var(--weight-medium);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+/* o que sobra da entrada, em barra; o valor está sempre escrito ao lado */
+.stock-level i {
+  flex: 0 1 112px;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--line);
+  overflow: hidden;
+}
+.stock-level i::before {
+  content: '';
+  display: block;
+  width: calc(var(--v) * 100%);
+  height: 100%;
+  border-radius: inherit;
+  background: var(--primary);
+  transition: width var(--dur-slow) var(--ease);
+}
+.stock-lots .soon .stock-state {
+  color: var(--warn);
+}
+.stock-lots .soon i::before {
+  background: var(--warn);
+}
+/* vencido: barra riscada, porque o que sobra não dá para usar */
+.stock-lots .expired :is(.stock-state, .stock-when) {
+  color: var(--danger);
+}
+.stock-lots .expired i::before {
+  border-radius: 0;
+  background: repeating-linear-gradient(-55deg, var(--danger) 0 3px, transparent 3px 6px);
+}
+/* sem saldo: a barra vira só o contorno e a linha recua */
+.stock-lots .spent,
+.stock-lots .spent th {
+  color: var(--muted);
+}
+.stock-lots .spent i {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+.stock-actions > .btn {
+  margin-right: 2px;
+  vertical-align: middle;
+}
+.stock-lots td.stock-actions {
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* ---------- menu da linha ---------- */
+.stock-menu {
+  display: inline-block;
+  vertical-align: middle;
+  text-align: left;
+  white-space: normal;
+}
+.stock-menu .icon-btn {
+  border-color: transparent;
+  background: transparent;
+}
+.stock-menu .icon-btn:is(:hover, [aria-expanded='true']) {
+  background: var(--primary-soft);
+}
+.stock-menu .action-list {
+  min-width: 180px;
+}
+.stock-menu.up .action-list {
+  top: auto;
+  bottom: calc(100% + 8px);
+}
+
+/* ---------- janelas ---------- */
+.modal.stock-window {
+  width: min(720px, 100%);
+}
+.stock-form-part {
+  margin: 6px 0 12px;
+  font-size: var(--text-base);
+}
+.stock-moves {
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.stock-moves li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 16px;
+  padding: 11px 0;
+  border-top: 1px solid var(--line);
+}
+.stock-moves strong {
+  font-weight: var(--weight-semibold);
+}
+.stock-moves .meta {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  gap: 0 16px;
+  color: var(--muted);
+  font-size: var(--text-md);
+  overflow-wrap: anywhere;
+}
+.stock-people {
+  margin-top: 14px;
+}
+.stock-people tbody :is(th, td) {
+  vertical-align: top;
+}
+.stock-people tbody th {
+  width: 28%;
+  font-weight: var(--weight-medium);
+}
+.stock-people td > span {
+  display: block;
+}
+.stock-people small {
+  display: block;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.stock-people td:nth-child(2) {
+  white-space: nowrap; /* telefone não quebra no meio */
+}
+.stock-note {
+  margin-top: 14px;
+  color: var(--muted);
+  font-size: var(--text-md);
+}
+
+@media (max-width: 1100px) {
+  .inventory {
+    --act: 132px;
+  }
+  .stock-lots td {
+    padding-inline: 6px;
+  }
+  .stock-lots tbody th {
+    padding-right: 6px;
+  }
+  .stock-lots .col-when {
+    width: 30%;
+  }
+  .stock-lots .col-state {
+    width: 108px;
+  }
+  .stock-lots .col-level {
+    width: 156px;
+  }
+  .stock-actions > .btn svg {
+    display: none;
+  }
+  .stock-level > [aria-hidden] {
+    gap: 8px;
+  }
+  .stock-level i {
+    min-width: 24px;
+  }
+}
+
+/* No celular cada lote ocupa duas linhas: número e saldo em cima, validade e situação embaixo, menu ao lado. */
+@media (max-width: 700px) {
+  .stock-head {
+    grid-template:
+      'title'
+      'says'
+      'new' / minmax(0, 1fr);
+    gap: 8px;
+    margin-bottom: 28px;
+  }
+  .stock-new {
+    margin-top: 8px;
+  }
+  .stock-new .btn {
+    flex: 1 1 0;
+    padding-inline: 10px;
+  }
+  .stock-attention {
+    margin-bottom: 26px;
+  }
+  .stock-attention h2 {
+    margin-bottom: 10px;
+    font-size: 23px;
+  }
+  .stock-attention li {
+    grid-template-columns: 21px minmax(0, 1fr) auto;
+    gap: 2px 12px;
+    min-height: 0;
+    padding: 12px 0;
+  }
+  .stock-attention li > svg {
+    align-self: start;
+    margin-top: 3px;
+  }
+  .stock-attention li div {
+    grid-column: 2 / -1;
+  }
+  .stock-attention li p {
+    grid-column: 2;
+  }
+  .stock-attention .figure,
+  .stock-total .figure {
+    margin-left: 2px;
+    font-size: 28px;
+  }
+  .stock-product {
+    padding-top: 14px;
+  }
+  .stock-product + .stock-product {
+    margin-top: 22px;
+  }
+  .stock-product > header {
+    grid-template-columns: minmax(0, 1fr) auto minmax(42px, auto);
+    gap: 0 10px;
+  }
+  .stock-product > header > div:first-child {
+    display: contents;
+  }
+  .stock-product .meta {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+  /* o lugar é do nome: que o número é o saldo, a frase do alto e os lotes logo abaixo já dizem */
+  .stock-total > :first-child {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .stock-product > header > .stock-menu {
+    margin-left: -2px;
+  }
+  .stock-lots colgroup {
+    display: none;
+  }
+  .table.stack.stock-lots {
+    margin-top: 8px;
+  }
+  .table.stack.stock-lots tbody tr {
+    position: relative;
+    align-items: center;
+    padding: 10px 52px 10px 0;
+    border-top: 1px solid var(--line);
+  }
+  .table.stack.stock-lots tr > :first-child {
+    flex: 1 1 0;
+  }
+  .table.stack.stock-lots tr > .stock-when {
+    flex: 1 1 auto;
+  }
+  .stock-when::first-letter {
+    text-transform: uppercase;
+  }
+  .stock-lots td.stock-level {
+    padding-right: 0;
+  }
+  .stock-level i {
+    flex: none;
+    width: 64px;
+  }
+  .table.stack.stock-lots tr > .stock-actions {
+    position: absolute;
+    inset: 0 0 0 auto;
+    display: flex;
+    align-items: center;
+  }
+}

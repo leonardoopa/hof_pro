@@ -9,6 +9,7 @@ from apps.guidance.models import Orientacao
 
 from ..deps import current_user, get_patient_or_404
 from ..orm import orm
+from ..schemas import ProfessionalOut
 
 router = APIRouter(tags=["orientações"])
 
@@ -31,10 +32,9 @@ class GuidanceSection(BaseModel):
 class PatientGuidanceOut(BaseModel):
     patient_name: str
     plan_id: int | None
-    plan_title: str
+    plan_title: str  # vazio com os dados do paciente ocultos
     plan_date: datetime | None
-    professional_name: str
-    professional_title: str
+    professional: ProfessionalOut
     sections: list[GuidanceSection]
     treatments_without_template: list[str]  # tratamentos do plano sem orientação ativa cadastrada
 
@@ -81,10 +81,9 @@ def patient_guidance(patient_id: int, plan_id: int | None = None, user: User = D
     return PatientGuidanceOut(
         patient_name=patient.full_name,
         plan_id=plan.id if plan else None,
-        plan_title=plan.title if plan else "",
+        plan_title=plan.title if plan and patient.anonymized_at is None else "",
         plan_date=plan.created_at if plan else None,
-        professional_name=user.full_name,
-        professional_title=user.professional_title,
+        professional=ProfessionalOut.model_validate(user),
         sections=[
             GuidanceSection(
                 treatment=t, treatment_label=TREATMENT_LABEL[t], orientations=[_out(o) for o in by_treatment[t]]

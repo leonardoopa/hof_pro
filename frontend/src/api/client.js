@@ -1,3 +1,6 @@
+import { withFonts } from './printable'
+import { explain } from './validation'
+
 const TOKEN_KEY = 'hofpro.token'
 
 let token = null
@@ -33,7 +36,7 @@ export class ApiError extends Error {
 function readDetail(detail) {
   if (typeof detail === 'string') return [detail]
   if (Array.isArray(detail)) {
-    return detail.map((d) => (typeof d === 'string' ? d : `${(d.loc ?? []).slice(1).join('.')}: ${d.msg}`))
+    return detail.map((d) => (typeof d === 'string' ? d : explain(d)))
   }
   return []
 }
@@ -76,10 +79,13 @@ export const api = {
   login: (body) => data('/auth/login', { method: 'POST', json: body, auth: false }),
   register: (body) => data('/auth/register', { method: 'POST', json: body, auth: false }),
   me: () => data('/auth/me'),
+  updateMe: (body) => data('/auth/me', { method: 'PATCH', json: body }),
 
   patients: {
     list: (q = '', archived = false) => data(`/patients?q=${encodeURIComponent(q)}&archived=${archived}`),
     get: (id) => data(`/patients/${id}`),
+    overview: (id) => data(`/patients/${id}/overview`),
+    record: (id) => data(`/patients/${id}/record`),
     create: (body) => data('/patients', { method: 'POST', json: body }),
     update: (id, body) => data(`/patients/${id}`, { method: 'PATCH', json: body }),
     archive: (id) => data(`/patients/${id}/archive`, { method: 'POST' }),
@@ -101,6 +107,8 @@ export const api = {
       const res = await request(`/photos/${photoId}/file`)
       return URL.createObjectURL(await res.blob())
     },
+    // Libera a arte de antes e depois: confere a autorização de imagem e devolve o crédito que vai escrito nela.
+    release: (patientId, body) => data(`/patients/${patientId}/image-exports`, { method: 'POST', json: body }),
   },
 
   guidance: {
@@ -147,6 +155,7 @@ export const api = {
     usage: (from, to) => data(`/reports/usage?from=${from}&to=${to}`),
     returns: (days) => data(`/reports/returns?days=${days}`),
     monthly: (month) => data(`/reports/monthly?month=${month}`),
+    overview: (month) => data(`/reports/overview?month=${month}`),
   },
 
   appointments: {
@@ -182,6 +191,8 @@ export const api = {
     summary: (month) => data(`/finance/summary?month=${month}`),
   },
 
+  nav: { counts: () => data('/nav-counts') },
+  today: () => data('/today'),
   demo: { load: () => data('/demo', { method: 'POST' }) },
 
   safety: {
@@ -203,8 +214,8 @@ export const api = {
   async openPrintable(path) {
     const win = window.open('', '_blank') // abre antes do await para não ser bloqueado como popup
     try {
-      const res = await request(path)
-      const url = URL.createObjectURL(await res.blob())
+      const html = withFonts(await (await request(path)).text())
+      const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }))
       if (win) win.location.href = url
       else window.location.href = url
       setTimeout(() => URL.revokeObjectURL(url), 60_000)

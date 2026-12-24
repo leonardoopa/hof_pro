@@ -1,46 +1,21 @@
-import { AlertOctagon, ClipboardCopy, Plus, ShieldAlert, Timer } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { AlertOctagon, Check, ChevronRight, ClipboardCopy, Clock, Plus } from 'lucide-react'
+import { useCallback, useEffect, useId, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import { api } from '../api/client'
+import ConfirmModal from '../components/ConfirmModal'
 import ErrorList from '../components/ErrorList'
+import LineFace from '../components/LineFace'
 import Modal from '../components/Modal'
+import Skeleton from '../components/Skeleton'
 import { useToast } from '../components/Toast'
-import { formatAmount, parseAmount, pointLabel, regionLabel } from '../planning/regions'
+import { useNow } from '../components/useNow'
+import { LINE_FACE_BOX } from '../planning/lineFace'
+import { parseAmount } from '../planning/regions'
 import { lotLabel } from '../planning/technique'
+import { hhmm } from '../today/dates'
+import { KINDS, OUTCOMES, SEVERITIES, SIGNS, labelIn } from './adverseEvents'
+import { anvisaText, applicationOption, elapsed, eventsSentence, factsOf, hyaluronidaseLots, onsetText, openFirst, placeOf, regionMarks } from './safety'
 
-const KINDS = [
-  { key: 'oclusao_vascular', label: 'Suspeita de oclusão vascular' },
-  { key: 'nodulo', label: 'Nódulo / granuloma' },
-  { key: 'edema', label: 'Edema persistente' },
-  { key: 'hematoma', label: 'Hematoma' },
-  { key: 'ptose', label: 'Ptose' },
-  { key: 'infeccao', label: 'Infecção' },
-  { key: 'alergia', label: 'Reação alérgica' },
-  { key: 'assimetria', label: 'Assimetria' },
-  { key: 'outro', label: 'Outro' },
-]
-const SEVERITIES = [
-  { key: 'leve', label: 'Leve' },
-  { key: 'moderada', label: 'Moderada' },
-  { key: 'grave', label: 'Grave' },
-]
-const OUTCOMES = [
-  { key: 'acompanhamento', label: 'Em acompanhamento' },
-  { key: 'resolvido', label: 'Resolvido' },
-  { key: 'sequela', label: 'Resolvido com sequela' },
-]
-// Sinais de oclusão vascular citados nos guias da tela. As chaves são as mesmas do backend (schemas_safety.SignKey).
-const SIGNS = [
-  { key: 'palidez', label: 'Palidez / branqueamento' },
-  { key: 'livedo', label: 'Livedo reticular (pele rendilhada)' },
-  { key: 'dor_desproporcional', label: 'Dor desproporcional' },
-  { key: 'enchimento_capilar_lento', label: 'Enchimento capilar lento' },
-  { key: 'cianose', label: 'Cianose (arroxeado)' },
-  { key: 'bolhas', label: 'Bolhas / pústulas' },
-  { key: 'alteracao_visual', label: 'Alteração visual', urgent: true },
-  { key: 'dor_ocular', label: 'Dor ocular', urgent: true },
-  { key: 'alteracao_neurologica', label: 'Alteração neurológica', urgent: true },
-]
 // Passos sem dose: a regra do projeto é não mostrar dose até a validação por profissional.
 const STEPS = [
   'Pare a injeção na hora.',
@@ -51,63 +26,93 @@ const STEPS = [
   'Registre a conduta e acompanhe o paciente nos dias seguintes.',
 ]
 
-const label = (list, key) => list.find((i) => i.key === key)?.label ?? key
 const nowLocal = () => {
   const d = new Date()
   d.setMinutes(d.getMinutes() - d.getTimezoneOffset())
   return d.toISOString().slice(0, 16)
 }
-const elapsed = (ms) => {
-  const s = Math.max(0, Math.floor(ms / 1000))
-  const h = Math.floor(s / 3600)
-  const m = String(Math.floor((s % 3600) / 60)).padStart(2, '0')
-  return `${h ? `${h}:` : ''}${m}:${String(s % 60).padStart(2, '0')}`
+
+// O que se preenche numa intercorrência. O protocolo de oclusão é o mesmo registro, com a hora em que começou.
+const BLANK = { application_id: '', signs: [], description: '', conduct: '', hyaluronidase_lot_id: '', hyaluronidase_amount: '' }
+const newEvent = () => ({ ...BLANK, kind: 'nodulo', severity: 'leve', onset_at: nowLocal() })
+const newProtocol = () => ({ ...BLANK, kind: 'oclusao_vascular', severity: 'grave', onset_at: nowLocal(), startedAt: new Date() })
+const untouched = (draft) => Object.keys(BLANK).every((field) => !draft[field].length)
+
+/** Protocolo em andamento de cada paciente. Vive fora da tela: fechar a janela ou trocar de etapa não para o cronômetro nem perde os sinais. */
+const running = new Map()
+
+function useProtocol(patientId) {
+  const [protocol, setProtocol] = useState(() => running.get(patientId) ?? null)
+  const change = (next) => {
+    if (next) running.set(patientId, next)
+    else running.delete(patientId)
+    setProtocol(next)
+  }
+  return [protocol, change]
 }
 
-/** Aplicações do paciente, para ligar a intercorrência ao ponto e ao lote. */
-function ApplicationSelect({ rows, value, onChange }) {
+function Stopwatch({ since }) {
+  const now = useNow(1000)
+  return elapsed(now - since)
+}
+
+/** Alto da janela do protocolo, sempre à vista: o cronômetro e, marcado um sinal de emergência, o que fazer agora. */
+function ProtocolHead({ startedAt, urgent }) {
   return (
-    <label className="field">
-      <span>Aplicação relacionada (opcional)</span>
-      <select className="input" value={value} onChange={(e) => onChange(e.target.value)}>
-        <option value="">Nenhuma / não sei</option>
-        {rows.map((r) => (
-          <option key={r.id} value={r.id}>
-            {new Date(r.applied_at).toLocaleDateString('pt-BR')} · {regionLabel(r.region)}
-            {pointLabel(r.region, r.point_key) ? ` (${pointLabel(r.region, r.point_key)})` : ''} · {r.product} · lote {r.lot_number}
-          </option>
-        ))}
-      </select>
-    </label>
+    <div className={`protocol-head ${urgent ? 'urgent' : ''}`.trim()}>
+      <span className="figure" role="timer">
+        <Stopwatch since={startedAt} />
+      </span>
+      {urgent ? (
+        <p role="alert">
+          <strong>Sinal visual ou neurológico: emergência.</strong> Encaminhe agora para oftalmologia ou pronto-socorro.
+        </p>
+      ) : (
+        <p>Protocolo iniciado às {hhmm(startedAt)}</p>
+      )}
+    </div>
   )
 }
 
-function EventModal({ patientId, occlusion, applications, lots, onClose, onSaved }) {
-  const [startedAt] = useState(() => new Date())
-  const [now, setNow] = useState(() => Date.now())
-  const [form, setForm] = useState({
-    kind: occlusion ? 'oclusao_vascular' : 'nodulo',
-    severity: occlusion ? 'grave' : 'leve',
-    onset_at: nowLocal(),
-    application_id: '',
-    description: '',
-    conduct: '',
-    hyaluronidase_lot_id: '',
-    hyaluronidase_amount: '',
-  })
-  const [signs, setSigns] = useState([])
+/** O passo a passo da oclusão vascular e os sinais, em alvos grandes. */
+function Protocol({ startedAt, signs, onToggle }) {
+  return (
+    <>
+      <ProtocolHead startedAt={startedAt} urgent={SIGNS.some((s) => s.urgent && signs.includes(s.key))} />
+      <ol className="protocol-steps">
+        {STEPS.map((step, i) => (
+          <li key={step}>
+            <span className="figure">{i + 1}</span> <span>{step}</span>
+          </li>
+        ))}
+      </ol>
+      <fieldset className="signs">
+        <legend>Sinais observados</legend>
+        {SIGNS.map((s) => (
+          <label key={s.key} className={`sign ${s.urgent ? 'urgent' : ''}`.trim()}>
+            <input type="checkbox" checked={signs.includes(s.key)} onChange={() => onToggle(s.key)} />
+            <span>{s.label}</span>
+            {s.urgent && <AlertOctagon size={19} aria-hidden="true" />}
+          </label>
+        ))}
+      </fieldset>
+      <p className="protocol-ref">
+        Referências: Cohen JL et al., consenso de oclusão vascular (Aesthetic Surgery Journal, 2015); guia CMAC de oclusão por
+        ácido hialurônico (JCAD, 2021); força-tarefa ASDS de eventos adversos com preenchedor. Não substitui o julgamento clínico.
+      </p>
+      <h3>Registro</h3>
+    </>
+  )
+}
+
+/** draft: o que está preenchido, guardado por quem abre a janela. Com startedAt, é o protocolo de oclusão. */
+function EventModal({ patientId, draft, onChange, applications, lots, onClose, onSaved }) {
+  const occlusion = Boolean(draft.startedAt)
+  const { signs } = draft
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
-  const set = (field) => (e) => setForm({ ...form, [field]: e.target.value })
-
-  useEffect(() => {
-    if (!occlusion) return
-    const timer = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(timer)
-  }, [occlusion])
-
-  const urgent = SIGNS.some((s) => s.urgent && signs.includes(s.key))
-  const toggle = (key) => setSigns((cur) => (cur.includes(key) ? cur.filter((k) => k !== key) : [...cur, key]))
+  const set = (field) => (e) => onChange({ ...draft, [field]: e.target.value })
+  const toggle = (key) => onChange({ ...draft, signs: signs.includes(key) ? signs.filter((k) => k !== key) : [...signs, key] })
 
   async function submit(e) {
     e.preventDefault()
@@ -115,18 +120,18 @@ function EventModal({ patientId, occlusion, applications, lots, onClose, onSaved
     setError(null)
     try {
       const body = {
-        kind: form.kind,
-        severity: form.severity,
-        onset_at: new Date(form.onset_at).toISOString(),
+        kind: draft.kind,
+        severity: draft.severity,
+        onset_at: new Date(draft.onset_at).toISOString(),
         signs,
-        description: form.description,
-        conduct: form.conduct,
-        application_id: form.application_id ? Number(form.application_id) : null,
-        protocol_started_at: occlusion ? startedAt.toISOString() : null,
+        description: draft.description,
+        conduct: draft.conduct,
+        application_id: draft.application_id ? Number(draft.application_id) : null,
+        protocol_started_at: draft.startedAt?.toISOString() ?? null,
       }
-      if (form.hyaluronidase_lot_id) {
-        body.hyaluronidase_lot_id = Number(form.hyaluronidase_lot_id)
-        body.hyaluronidase_amount = parseAmount(form.hyaluronidase_amount) || null
+      if (draft.hyaluronidase_lot_id) {
+        body.hyaluronidase_lot_id = Number(draft.hyaluronidase_lot_id)
+        body.hyaluronidase_amount = parseAmount(draft.hyaluronidase_amount) || null
       }
       onSaved(await api.safety.create(patientId, body))
     } catch (err) {
@@ -136,45 +141,20 @@ function EventModal({ patientId, occlusion, applications, lots, onClose, onSaved
   }
 
   return (
-    <Modal title={occlusion ? 'Protocolo de oclusão vascular' : 'Registrar intercorrência'} onClose={onClose} className="wide">
-      <form onSubmit={submit} className="safety-form">
-        {occlusion && (
-          <>
-            <div className="protocol-timer" aria-live="off">
-              <Timer size={18} /> Protocolo iniciado às {startedAt.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
-              <b>{elapsed(now - startedAt.getTime())}</b>
-            </div>
-            <ol className="protocol-steps">
-              {STEPS.map((step) => (
-                <li key={step}>{step}</li>
-              ))}
-            </ol>
-            <fieldset className="signs">
-              <legend>Sinais observados</legend>
-              {SIGNS.map((s) => (
-                <label key={s.key} className={`sign ${s.urgent ? 'urgent' : ''}`}>
-                  <input type="checkbox" checked={signs.includes(s.key)} onChange={() => toggle(s.key)} /> {s.label}
-                </label>
-              ))}
-            </fieldset>
-            {urgent && (
-              <p className="alert error" role="alert">
-                <AlertOctagon size={16} /> Sinal visual ou neurológico: emergência. Encaminhe agora para oftalmologia ou pronto-socorro.
-              </p>
-            )}
-            <p className="protocol-ref">
-              Referências: Cohen JL et al., consenso de oclusão vascular (Aesthetic Surgery Journal, 2015); guia CMAC de oclusão por
-              ácido hialurônico (JCAD, 2021); força-tarefa ASDS de eventos adversos com preenchedor. Não substitui o julgamento clínico.
-            </p>
-          </>
-        )}
+    <Modal
+      title={occlusion ? 'Protocolo de oclusão vascular' : 'Registrar intercorrência'}
+      onClose={onClose}
+      className={occlusion ? 'wide protocol' : 'wide'}
+    >
+      <form onSubmit={submit}>
+        {occlusion && <Protocol startedAt={draft.startedAt} signs={signs} onToggle={toggle} />}
 
         <ErrorList error={error} />
-        <div className="form-row">
+        <div className="form-row event-when">
           {!occlusion && (
             <label className="field">
               <span>Tipo</span>
-              <select className="input" value={form.kind} onChange={set('kind')}>
+              <select className="input" value={draft.kind} onChange={set('kind')}>
                 {KINDS.map((k) => (
                   <option key={k.key} value={k.key}>
                     {k.label}
@@ -185,7 +165,7 @@ function EventModal({ patientId, occlusion, applications, lots, onClose, onSaved
           )}
           <label className="field">
             <span>Gravidade</span>
-            <select className="input" value={form.severity} onChange={set('severity')}>
+            <select className="input" value={draft.severity} onChange={set('severity')}>
               {SEVERITIES.map((k) => (
                 <option key={k.key} value={k.key}>
                   {k.label}
@@ -195,48 +175,51 @@ function EventModal({ patientId, occlusion, applications, lots, onClose, onSaved
           </label>
           <label className="field">
             <span>Início</span>
-            <input className="input" type="datetime-local" value={form.onset_at} onChange={set('onset_at')} required />
+            <input className="input" type="datetime-local" value={draft.onset_at} onChange={set('onset_at')} required />
           </label>
         </div>
-        <ApplicationSelect rows={applications} value={form.application_id} onChange={(v) => setForm({ ...form, application_id: v })} />
+        <label className="field">
+          <span>Aplicação relacionada (opcional)</span>
+          <select className="input" value={draft.application_id} onChange={set('application_id')}>
+            <option value="">Nenhuma / não sei</option>
+            {applications.map((row) => (
+              <option key={row.id} value={row.id}>
+                {applicationOption(row)}
+              </option>
+            ))}
+          </select>
+        </label>
         <label className="field">
           <span>Descrição</span>
-          <textarea className="input" value={form.description} onChange={set('description')} maxLength={5000} />
+          <textarea className="input" value={draft.description} onChange={set('description')} maxLength={5000} />
         </label>
         <label className="field">
           <span>Conduta</span>
-          <textarea className="input" value={form.conduct} onChange={set('conduct')} maxLength={5000} />
+          <textarea className="input" value={draft.conduct} onChange={set('conduct')} maxLength={5000} />
         </label>
         <div className="form-row">
           <label className="field">
             <span>Hialuronidase usada (lote)</span>
-            <select className="input" value={form.hyaluronidase_lot_id} onChange={set('hyaluronidase_lot_id')}>
+            <select className="input" value={draft.hyaluronidase_lot_id} onChange={set('hyaluronidase_lot_id')}>
               <option value="">Não usada</option>
-              {lots.map((l) => (
-                <option key={l.id} value={l.id}>
-                  {lotLabel(l)}
+              {lots.map((lot) => (
+                <option key={lot.id} value={lot.id}>
+                  {lotLabel(lot)}
                 </option>
               ))}
             </select>
           </label>
-          {form.hyaluronidase_lot_id && (
+          {draft.hyaluronidase_lot_id && (
             <label className="field">
-              <span>Quantidade usada</span>
-              <input
-                className="input"
-                inputMode="decimal"
-                value={form.hyaluronidase_amount}
-                onChange={set('hyaluronidase_amount')}
-                required
-                aria-label="Quantidade de hialuronidase usada"
-              />
+              <span>Quantidade de hialuronidase usada (U)</span>
+              <input className="input" inputMode="decimal" value={draft.hyaluronidase_amount} onChange={set('hyaluronidase_amount')} required />
             </label>
           )}
         </div>
-        {form.hyaluronidase_lot_id && <p className="inv-meta">A quantidade sai do saldo do lote, como numa aplicação.</p>}
+        {draft.hyaluronidase_lot_id && <p className="field-hint">A quantidade sai do saldo do lote, como numa aplicação.</p>}
         <div className="modal-actions">
           <button type="button" className="btn" onClick={onClose}>
-            Cancelar
+            {occlusion ? 'Fechar' : 'Cancelar'}
           </button>
           <button className="btn primary" disabled={busy}>
             {busy ? 'Salvando…' : 'Registrar intercorrência'}
@@ -247,59 +230,78 @@ function EventModal({ patientId, occlusion, applications, lots, onClose, onSaved
   )
 }
 
-function EventCard({ event, onChanged }) {
+const SEVERITY_TONE = { leve: '', moderada: 'warn', grave: 'danger' }
+const OUTCOME_LOOK = { acompanhamento: ['warn', Clock], resolvido: ['ok', Check], sequela: ['', Check] }
+
+/** Rosto em traço com a região da intercorrência: o ponto na cor do que foi aplicado e um aro em volta. */
+function EventFace({ event, treatment }) {
+  const marks = regionMarks(event.region, event.point_key)
+  if (!marks.length) return null
+  return (
+    <div className="event-face violet">
+      <LineFace size="small" points={marks.map((mark) => ({ ...mark, treatment }))} title={`Rosto com a região marcada: ${placeOf(event)}`}>
+        {marks.map((mark) => (
+          <circle key={mark.x} className="event-ring" cx={mark.x * LINE_FACE_BOX.width} cy={mark.y * LINE_FACE_BOX.height} r="58" />
+        ))}
+      </LineFace>
+    </div>
+  )
+}
+
+/** Uma intercorrência: o que houve, onde, com que produto, e o desfecho à mão para mudar. */
+function EventCard({ event, treatment, onChanged, onNotice }) {
+  const titleId = useId()
   const [anvisa, setAnvisa] = useState({ on: event.anvisa_notified_on ?? '', protocol: event.anvisa_protocol })
   const [error, setError] = useState(null)
-  const [toast, toastNode] = useToast()
+  const [tone, Icon] = OUTCOME_LOOK[event.outcome]
+  const anvisaChanged = anvisa.on !== (event.anvisa_notified_on ?? '') || anvisa.protocol !== event.anvisa_protocol
 
-  async function patch(body) {
+  async function patch(body, notice) {
     setError(null)
     try {
       onChanged(await api.safety.update(event.id, body))
-      return true
+      if (notice) onNotice(notice)
     } catch (err) {
       setError(err)
-      return false
     }
   }
 
   async function copySummary() {
+    setError(null)
     try {
       await navigator.clipboard.writeText(await api.safety.notivisa(event.id))
-      toast('Resumo copiado. Cole no formulário do Notivisa.')
+      onNotice('Resumo copiado. Cole no formulário do Notivisa.')
     } catch (err) {
       setError(err)
     }
   }
 
-  const point = pointLabel(event.region, event.point_key)
   return (
-    <article className={`card event-card ${event.severity}`}>
+    <article className="event-card" aria-labelledby={titleId}>
       <header>
-        <strong>{event.kind_label}</strong>
-        <span className={`chip sev-${event.severity}`}>{label(SEVERITIES, event.severity)}</span>
-        <span className="inv-meta">{new Date(event.onset_at).toLocaleString('pt-BR')}</span>
+        <h3 id={titleId}>{event.kind_label}</h3>
+        <p>{onsetText(event.onset_at, new Date())}</p>
+        <p className="event-state">
+          <span className={`chip ${SEVERITY_TONE[event.severity]}`.trim()}>Gravidade {labelIn(SEVERITIES, event.severity).toLowerCase()}</span>{' '}
+          <span className={`chip ${tone}`.trim()}>
+            <Icon size={13} strokeWidth={2.4} aria-hidden="true" /> {labelIn(OUTCOMES, event.outcome)}
+          </span>
+        </p>
       </header>
-      {event.region && (
-        <p>
-          {regionLabel(event.region)}
-          {point && ` · ${point}`}
-        </p>
-      )}
-      {event.lot_label && <p className="inv-meta">{event.lot_label}</p>}
-      {event.signs.length > 0 && <p className="inv-meta">Sinais: {event.signs.map((s) => label(SIGNS, s)).join(', ')}</p>}
-      {event.description && <p>{event.description}</p>}
-      {event.conduct && <p><b>Conduta:</b> {event.conduct}</p>}
-      {event.hyaluronidase_label && (
-        <p className="inv-meta">
-          Hialuronidase: {event.hyaluronidase_label} · {formatAmount(event.hyaluronidase_amount)}
-        </p>
-      )}
-      <ErrorList error={error} />
+      <EventFace event={event} treatment={treatment} />
+      <dl>
+        {factsOf(event).map(([name, text]) => (
+          <div key={name}>
+            <dt>{name}</dt>
+            <dd>{text}</dd>
+          </div>
+        ))}
+      </dl>
       <div className="event-actions">
+        <ErrorList error={error} />
         <label className="field">
           <span>Desfecho</span>
-          <select className="input mini" value={event.outcome} onChange={(e) => patch({ outcome: e.target.value })}>
+          <select className="input" value={event.outcome} onChange={(e) => patch({ outcome: e.target.value })}>
             {OUTCOMES.map((o) => (
               <option key={o.key} value={o.key}>
                 {o.label}
@@ -307,43 +309,48 @@ function EventCard({ event, onChanged }) {
             ))}
           </select>
         </label>
-        <label className="field">
-          <span>Notificado à Anvisa em</span>
-          <input className="input mini" type="date" value={anvisa.on} onChange={(e) => setAnvisa({ ...anvisa, on: e.target.value })} />
-        </label>
-        <label className="field">
-          <span>Nº da notificação</span>
-          <input
-            className="input mini"
-            value={anvisa.protocol}
-            maxLength={60}
-            onChange={(e) => setAnvisa({ ...anvisa, protocol: e.target.value })}
-          />
-        </label>
-        <button
-          className="btn small"
-          onClick={async () => {
-            if (await patch({ anvisa_notified_on: anvisa.on || null, anvisa_protocol: anvisa.protocol })) toast('Notificação registrada')
-          }}
-        >
-          Salvar notificação
-        </button>
-        <button className="btn small" onClick={copySummary}>
-          <ClipboardCopy size={14} /> Copiar resumo para o Notivisa
-        </button>
+        <details>
+          <summary>
+            <ChevronRight size={16} aria-hidden="true" /> <span>Notificação à Anvisa: {anvisaText(event)}</span>
+          </summary>
+          <p>Copie o resumo, cole no formulário do Notivisa e anote aqui a data e o número da notificação.</p>
+          <button type="button" className="btn" onClick={copySummary}>
+            <ClipboardCopy size={16} aria-hidden="true" /> Copiar resumo para o Notivisa
+          </button>
+          <div className="event-anvisa">
+            <label className="field">
+              <span>Notificado à Anvisa em</span>
+              <input className="input" type="date" value={anvisa.on} onChange={(e) => setAnvisa({ ...anvisa, on: e.target.value })} />
+            </label>
+            <label className="field">
+              <span>Nº da notificação</span>
+              <input className="input" value={anvisa.protocol} maxLength={60} onChange={(e) => setAnvisa({ ...anvisa, protocol: e.target.value })} />
+            </label>
+            <button
+              type="button"
+              className="btn soft"
+              disabled={!anvisaChanged}
+              onClick={() => patch({ anvisa_notified_on: anvisa.on || null, anvisa_protocol: anvisa.protocol }, 'Notificação salva')}
+            >
+              Salvar notificação
+            </button>
+          </div>
+        </details>
       </div>
-      {toastNode}
     </article>
   )
 }
 
 export default function SafetyStep() {
-  const { patient } = useOutletContext()
+  const { patient, refreshOverview } = useOutletContext()
   const [events, setEvents] = useState(null)
   const [applications, setApplications] = useState([])
   const [lots, setLots] = useState([])
-  const [modal, setModal] = useState(null) // 'occlusion' | 'event'
+  const [open, setOpen] = useState(null) // 'occlusion' | 'event' | 'end'
+  const [protocol, setProtocol] = useProtocol(patient.id)
+  const [event, setEvent] = useState(null)
   const [error, setError] = useState(null)
+  const [toast, toastNode] = useToast()
 
   const load = useCallback(() => {
     Promise.all([
@@ -352,9 +359,9 @@ export default function SafetyStep() {
       api.inventory.lots({ available: true }).catch(() => []),
     ])
       .then(([list, trace, available]) => {
-        setEvents(list)
+        setEvents(openFirst(list))
         setApplications(trace.rows)
-        setLots(available.filter((l) => l.unit === 'U' && !l.expired))
+        setLots(hyaluronidaseLots(available))
       })
       .catch(setError)
   }, [patient.id])
@@ -365,46 +372,107 @@ export default function SafetyStep() {
     return <p className="empty-state">Dados ocultos. Use "Mostrar dados" para ver e registrar intercorrências.</p>
   }
 
+  const treatments = new Map(applications.map((row) => [row.id, row.treatment]))
+
   return (
     <div className="safety">
-      <section className="card safety-head">
-        <div>
-          <h2>
-            <ShieldAlert size={20} /> Intercorrências
-          </h2>
-          <p className="inv-meta">
-            Registre o evento ligado ao ponto e ao lote aplicados. O resumo sai pronto para a notificação no Notivisa, feita por você.
-          </p>
-        </div>
-        <div className="safety-actions">
-          <button className="btn danger-solid" onClick={() => setModal('occlusion')}>
-            <AlertOctagon size={17} /> Suspeita de oclusão vascular
+      <div className="safety-top">
+        <button
+          type="button"
+          className="occlusion"
+          onClick={() => {
+            if (!protocol) setProtocol(newProtocol())
+            setOpen('occlusion')
+          }}
+        >
+          {protocol ? (
+            <span className="figure">
+              <Stopwatch since={protocol.startedAt} />
+            </span>
+          ) : (
+            <AlertOctagon size={40} strokeWidth={1.5} aria-hidden="true" />
+          )}
+          <span>
+            <strong>{protocol ? 'Protocolo em andamento' : 'Suspeita de oclusão vascular'}</strong>{' '}
+            <span>{protocol ? 'Volta ao passo a passo da oclusão vascular.' : 'Abre o passo a passo e liga o cronômetro.'}</span>
+          </span>
+        </button>
+        {protocol ? (
+          <button type="button" className="btn" onClick={() => (untouched(protocol) ? setProtocol(null) : setOpen('end'))}>
+            Encerrar sem registrar
           </button>
-          <button className="btn" onClick={() => setModal('event')}>
-            <Plus size={17} /> Registrar intercorrência
+        ) : (
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              setEvent(newEvent())
+              setOpen('event')
+            }}
+          >
+            <Plus size={17} aria-hidden="true" /> Registrar intercorrência
           </button>
-        </div>
-      </section>
+        )}
+      </div>
 
       <ErrorList error={error} />
-      {events && !events.length && <p className="inv-meta">Nenhuma intercorrência registrada.</p>}
-      {events?.map((e) => (
-        <EventCard key={e.id} event={e} onChanged={(updated) => setEvents((list) => list.map((x) => (x.id === updated.id ? updated : x)))} />
-      ))}
+      {!events && !error && <Skeleton rows={2} label="Carregando as intercorrências…" />}
+      {events?.length === 0 && (
+        <div className="empty-state">
+          <h2>Nenhuma intercorrência registrada</h2>
+          <p>
+            O aviso de oclusão vascular fica sempre aqui em cima, a um toque. Para nódulo, edema, hematoma ou outra reação, use "Registrar
+            intercorrência": ela fica ligada ao ponto e ao lote aplicados.
+          </p>
+        </div>
+      )}
+      {events?.length > 0 && (
+        <section className="event-list" aria-labelledby="event-list">
+          <h2 id="event-list">{eventsSentence(events)}</h2>
+          {events.map((event) => (
+            <EventCard
+              key={event.id}
+              event={event}
+              treatment={treatments.get(event.application_id) ?? 'outro'}
+              onNotice={toast}
+              onChanged={(updated) => {
+                // fica no lugar: reordenar agora tiraria a linha de debaixo do dedo
+                setEvents((list) => list.map((x) => (x.id === updated.id ? updated : x)))
+                refreshOverview()
+              }}
+            />
+          ))}
+        </section>
+      )}
 
-      {modal && (
+      {(open === 'occlusion' || open === 'event') && (
         <EventModal
           patientId={patient.id}
-          occlusion={modal === 'occlusion'}
+          draft={open === 'occlusion' ? protocol : event}
+          onChange={open === 'occlusion' ? setProtocol : setEvent}
           applications={applications}
           lots={lots}
-          onClose={() => setModal(null)}
+          onClose={() => setOpen(null)}
           onSaved={() => {
-            setModal(null)
+            setOpen(null)
+            if (open === 'occlusion') setProtocol(null)
+            toast('Intercorrência registrada')
             load()
+            refreshOverview()
           }}
         />
       )}
+      {open === 'end' && (
+        <ConfirmModal
+          title="Encerrar o protocolo"
+          message="O cronômetro e o que foi marcado se perdem. Para guardar, volte ao protocolo e registre a intercorrência."
+          confirmLabel="Encerrar sem registrar"
+          danger
+          onConfirm={() => setProtocol(null)}
+          onClose={() => setOpen(null)}
+        />
+      )}
+      {toastNode}
     </div>
   )
 }

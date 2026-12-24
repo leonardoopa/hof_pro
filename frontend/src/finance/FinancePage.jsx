@@ -1,320 +1,133 @@
-import { Plus, Wallet } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { useLocation, useSearchParams } from 'react-router-dom'
+import { Plus } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { api } from '../api/client'
-import ErrorList from '../components/ErrorList'
+import { askedMonth } from '../components/months'
 import { useToast } from '../components/Toast'
-import BudgetModal, { METHOD_LABEL, StatusChip, fmtDate } from './BudgetModal'
-import { formatBRL } from './money'
+import { clinicToday } from '../planning/technique'
+import BudgetList from './BudgetList'
+import BudgetModal from './BudgetModal'
+import { monthSentence } from './month'
 import PricesTab from './PricesTab'
+import SummaryTab from './SummaryTab'
 
 const TABS = [
   { key: 'orcamentos', label: 'Orçamentos' },
   { key: 'precos', label: 'Preços' },
   { key: 'resumo', label: 'Resumo' },
 ]
-const STATUS_FILTERS = [
-  { key: '', label: 'Todos' },
-  { key: 'rascunho', label: 'Rascunho' },
-  { key: 'aprovado', label: 'Aprovados' },
-  { key: 'recusado', label: 'Recusados' },
-  { key: 'cancelado', label: 'Cancelados' },
-]
-const LIST_LIMIT = 200
 
-// ---- orçamentos ----
-function BudgetsTab({ onOpen, onNew, refreshKey }) {
-  const [status, setStatus] = useState('')
-  const [budgets, setBudgets] = useState(null)
+/** Os números do mês. Enquanto um mês novo não chega vale o último que chegou, com `late`. Muda `version`, lê de novo. */
+function useSummary(month, version) {
+  const [{ months, last }, setLoaded] = useState({ months: {}, last: null })
   const [error, setError] = useState(null)
   const [attempt, setAttempt] = useState(0)
-
   useEffect(() => {
-    let stale = false // troca rápida de filtro: ignora a resposta antiga
-    api.finance
-      .budgets({ status, limit: LIST_LIMIT })
-      .then((rows) => {
-        if (stale) return
-        setBudgets(rows)
-        setError(null)
-      })
-      .catch((e) => {
-        if (stale) return
-        setBudgets(null)
-        setError(e)
-      })
-    return () => {
-      stale = true
-    }
-  }, [status, refreshKey, attempt])
-
-  const filter = (key) => {
-    if (key === status) return
-    setBudgets(null) // a lista do filtro anterior não pode passar por resultado do novo
-    setStatus(key)
-  }
-
-  return (
-    <section>
-      <div className="fin-bar">
-        <div className="fin-filters" role="group" aria-label="Filtrar por situação">
-          {STATUS_FILTERS.map((f) => (
-            <button key={f.key} type="button" className="fin-filter" aria-pressed={status === f.key} onClick={() => filter(f.key)}>
-              {f.label}
-            </button>
-          ))}
-        </div>
-        <button className="btn primary" onClick={onNew}>
-          <Plus size={16} /> Novo orçamento
-        </button>
-      </div>
-      <ErrorList error={error} />
-      {error && !budgets && (
-        <button className="btn" onClick={() => setAttempt((n) => n + 1)}>
-          Tentar de novo
-        </button>
-      )}
-      {!budgets && !error && <p className="fin-hint">Carregando…</p>}
-
-      {budgets?.length === 0 && (
-        <div className="empty-state">
-          <Wallet size={26} />
-          <h2>{status ? 'Nenhum orçamento nesta situação' : 'Nenhum orçamento ainda'}</h2>
-          <p>
-            {status
-              ? 'Escolha outra situação ou veja todos os orçamentos.'
-              : 'Gere um orçamento pelo plano do paciente (botão "Gerar orçamento" no planejamento) ou crie um manualmente.'}
-          </p>
-          {!status && (
-            <button className="btn primary" onClick={onNew}>
-              <Plus size={16} /> Novo orçamento
-            </button>
-          )}
-        </div>
-      )}
-
-      {budgets?.length > 0 && (
-        <div className="card fin-card">
-          <div className="fin-table-wrap">
-            <table className="fin-table">
-              <thead>
-                <tr>
-                  <th>Paciente</th>
-                  <th>Criado em</th>
-                  <th>Situação</th>
-                  <th className="num">Total</th>
-                  <th className="num">Pago</th>
-                  <th className="num">Saldo</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {budgets.map((b) => (
-                  <tr key={b.id}>
-                    <td>
-                      <span className={b.patient_hidden ? 'fin-hidden' : 'fin-patient-name'}>{b.patient_name}</span>
-                      <span className="fin-meta">Nº {b.id}</span>
-                    </td>
-                    <td>{fmtDate(b.created_at)}</td>
-                    <td>
-                      <StatusChip status={b.status} />
-                    </td>
-                    <td className="num fin-money">{formatBRL(b.total_cents)}</td>
-                    <td className="num fin-money">{formatBRL(b.paid_cents)}</td>
-                    <td className={`num fin-money${b.status === 'aprovado' && b.balance_cents > 0 ? ' fin-open' : ''}`}>
-                      {b.status === 'aprovado' ? formatBRL(b.balance_cents) : <span className="fin-muted">—</span>}
-                    </td>
-                    <td>
-                      <button className="btn small" onClick={() => onOpen(b.id)} aria-label={`Abrir orçamento nº ${b.id}`}>
-                        Abrir
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {budgets.length >= LIST_LIMIT && <p className="fin-hint">Mostrando os {LIST_LIMIT} orçamentos mais recentes.</p>}
-        </div>
-      )}
-    </section>
-  )
-}
-
-// ---- resumo ----
-const currentMonth = () => new Date().toLocaleDateString('sv-SE').slice(0, 7)
-const monthLabel = (m) => {
-  const [y, mo] = m.split('-').map(Number)
-  return new Date(y, mo - 1, 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })
-}
-
-function Bars({ rows, label }) {
-  const max = Math.max(...rows.map((r) => Math.abs(r.cents)), 1)
-  return (
-    <ul className="fin-bars">
-      {rows.map((r) => (
-        <li key={r.key}>
-          <span className="fin-bar-label">{label(r)}</span>
-          <span className="fin-bar-track" aria-hidden="true">
-            <i className={r.cents < 0 ? 'neg' : undefined} style={{ width: `${(Math.abs(r.cents) / max) * 100}%` }} />
-          </span>
-          <span className={`fin-money num${r.cents < 0 ? ' neg' : ''}`}>{formatBRL(r.cents)}</span>
-        </li>
-      ))}
-    </ul>
-  )
-}
-
-function SummaryTab() {
-  const [month, setMonth] = useState(currentMonth)
-  const [data, setData] = useState(null)
-  const [error, setError] = useState(null)
-  const [attempt, setAttempt] = useState(0)
-
-  useEffect(() => {
-    if (!month) return // campo vazio: mantém a tela, sem pedir ao servidor
     let stale = false
-    api.finance
-      .summary(month)
-      .then((r) => {
+    api.finance.summary(month).then(
+      (data) => {
         if (stale) return
-        setData(r)
+        setLoaded((prev) => ({ months: { ...prev.months, [month]: data }, last: data }))
         setError(null)
-      })
-      .catch((e) => {
-        if (stale) return
-        setData(null)
-        setError(e)
-      })
+      },
+      (e) => !stale && setError(e),
+    )
     return () => {
       stale = true
     }
-  }, [month, attempt])
-
-  const methods = data ? Object.entries(data.by_method).filter(([, cents]) => cents !== 0).map(([key, cents]) => ({ key, cents })) : []
-  methods.sort((a, b) => b.cents - a.cents)
-  const days = data ? data.by_day.map((d) => ({ key: d.date, cents: d.received_cents })) : []
-  const loading = !data && !error && Boolean(month)
-
-  return (
-    <section>
-      <div className="fin-bar">
-        <label className="field fin-month">
-          <span>Mês</span>
-          <input
-            className="input"
-            type="month"
-            value={month}
-            onChange={(e) => {
-              setData(null)
-              setMonth(e.target.value)
-            }}
-          />
-        </label>
-      </div>
-      <ErrorList error={error} />
-      {error && !data && (
-        <button className="btn" onClick={() => setAttempt((n) => n + 1)}>
-          Tentar de novo
-        </button>
-      )}
-      {loading && <p className="fin-hint">Carregando…</p>}
-      {!month && <p className="fin-hint">Escolha o mês para ver o resumo.</p>}
-
-      {data && (
-        <>
-          <div className="fin-stats" aria-label={`Resumo de ${monthLabel(data.month)}`}>
-            <div>
-              <span>Faturado no mês</span>
-              <strong className="fin-money">{formatBRL(data.billed_cents)}</strong>
-              <small>Orçamentos aprovados em {monthLabel(data.month)}</small>
-            </div>
-            <div>
-              <span>Recebido no mês</span>
-              <strong className="fin-money">{formatBRL(data.received_cents)}</strong>
-              <small>Pagamentos do mês, já descontados os estornos</small>
-            </div>
-            <div className="open">
-              <span>Em aberto</span>
-              <strong className="fin-money">{formatBRL(data.open_cents)}</strong>
-              <small>Saldo atual de todos os orçamentos aprovados</small>
-            </div>
-          </div>
-
-          <div className="fin-split">
-            <section className="card fin-card">
-              <h2 className="card-title">Por forma de pagamento</h2>
-              {methods.length === 0 ? (
-                <p className="fin-hint">Nenhum pagamento neste mês.</p>
-              ) : (
-                <Bars rows={methods} label={(r) => METHOD_LABEL[r.key] ?? r.key} />
-              )}
-            </section>
-            <section className="card fin-card">
-              <h2 className="card-title">Por dia</h2>
-              {days.length === 0 ? (
-                <p className="fin-hint">Nenhum pagamento neste mês.</p>
-              ) : (
-                <Bars rows={days} label={(r) => new Date(`${r.key}T12:00:00`).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', weekday: 'short' })} />
-              )}
-            </section>
-          </div>
-        </>
-      )}
-    </section>
-  )
+  }, [month, version, attempt])
+  const data = months[month] ?? last
+  return { data, late: Boolean(data) && data.month !== month, error, retry: () => setAttempt((n) => n + 1) }
 }
 
-// ---- página ----
 export default function FinancePage() {
   const [params, setParams] = useSearchParams()
-  const location = useLocation()
-  const [tab, setTab] = useState('orcamentos')
-  // Vindo do planejamento: /financeiro?orcamento=ID, com os avisos de itens sem preço no estado da navegação.
-  const [modal, setModal] = useState(() => {
-    const id = Number(params.get('orcamento'))
-    return id > 0 ? { id, warnings: location.state?.warnings ?? [] } : null
-  })
-  const [refreshKey, setRefreshKey] = useState(0)
+  const { state } = useLocation()
+  const navigate = useNavigate()
+  const [newBudget, setNewBudget] = useState(false)
+  const [newPrice, setNewPrice] = useState(false)
+  const [version, setVersion] = useState(0) // muda a cada gravação: a lista e a frase do mês são lidas de novo
   const [notify, toastNode] = useToast()
   const tabRefs = useRef({})
 
-  const closeModal = useCallback(() => {
-    setModal(null)
-    if (params.has('orcamento')) setParams({}, { replace: true, state: null })
-  }, [params, setParams])
+  const tab = TABS.find((t) => t.key === params.get('aba'))?.key ?? TABS[0].key
+  const current = clinicToday().slice(0, 7)
+  const month = tab === 'resumo' ? askedMonth(params.get('mes'), current) : current
+  const summary = useSummary(month, version)
 
+  // O orçamento aberto é o do endereço, ?orcamento=ID: um link de outra tela abre direto, e o voltar do navegador fecha.
+  // No estado da navegação vêm os avisos de itens sem preço (do planejamento) ou a altura em que a lista estava.
+  const asked = Number(params.get('orcamento'))
+  const budgetId = Number.isInteger(asked) && asked > 0 ? asked : null
+  const listAt = state?.listAt
+
+  const openBudget = (id) => setParams({ orcamento: id }, { state: { listAt: window.scrollY } })
+  const closeBudget = () => {
+    setNewBudget(false)
+    if (!new URLSearchParams(window.location.search).has('orcamento')) return // já saiu do endereço: segundo toque em Fechar
+    if (listAt !== undefined) return navigate(-1) // a lista é a página de trás; ficar com as duas daria um voltar que não faz nada
+    const rest = new URLSearchParams(params)
+    rest.delete('orcamento')
+    setParams(rest, { replace: true, state: null })
+  }
+
+  // Abrir da lista é navegar, e o AppLayout pode levar a página ao topo; a tela é a mesma, então ela fica onde estava.
+  useEffect(() => {
+    if (listAt === undefined) return
+    const frame = requestAnimationFrame(() => window.scrollTo(0, listAt))
+    return () => cancelAnimationFrame(frame)
+  }, [listAt])
+
+  const show = (key) => {
+    if (key !== tab) setParams(key === TABS[0].key ? {} : { aba: key })
+  }
   const onTabKey = (e) => {
     const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key]
     if (!step) return
     e.preventDefault()
     const next = TABS[(TABS.findIndex((t) => t.key === tab) + step + TABS.length) % TABS.length].key
-    setTab(next)
+    show(next)
     tabRefs.current[next]?.focus()
   }
+
+  let lead = 'Carregando…'
+  if (tab === 'resumo') lead = 'O recebido já vem sem os estornos. O que falta soma todos os orçamentos aprovados, de qualquer mês.'
+  else if (summary.data && !summary.late) lead = monthSentence(summary.data, current)
+  else if (summary.error) lead = 'Orçamentos, pagamentos e preços do consultório.'
 
   return (
     <div className="finance">
       <div className="page-head">
         <div>
           <h1>Financeiro</h1>
-          <p>Orçamentos, pagamentos e tabela de preços do consultório.</p>
+          <p className={tab === 'resumo' ? undefined : 'page-says'}>{lead}</p>
         </div>
+        {tab === 'orcamentos' && (
+          <button type="button" className="btn primary" onClick={() => setNewBudget(true)}>
+            <Plus size={17} aria-hidden="true" /> Novo orçamento
+          </button>
+        )}
+        {tab === 'precos' && (
+          <button type="button" className="btn primary" onClick={() => setNewPrice(true)}>
+            <Plus size={17} aria-hidden="true" /> Novo preço
+          </button>
+        )}
       </div>
 
-      <div className="fin-tabs" role="tablist" aria-label="Seções do financeiro" onKeyDown={onTabKey}>
+      <div className="tabs" role="tablist" aria-label="Seções do financeiro" onKeyDown={onTabKey}>
         {TABS.map((t) => (
           <button
             key={t.key}
-            ref={(el) => (tabRefs.current[t.key] = el)}
+            ref={(el) => {
+              tabRefs.current[t.key] = el
+            }}
             type="button"
             role="tab"
             id={`fin-tab-${t.key}`}
             aria-selected={tab === t.key}
             aria-controls={`fin-panel-${t.key}`}
             tabIndex={tab === t.key ? 0 : -1}
-            className="fin-tab"
-            onClick={() => setTab(t.key)}
+            onClick={() => show(t.key)}
           >
             {t.label}
           </button>
@@ -322,18 +135,18 @@ export default function FinancePage() {
       </div>
 
       <div role="tabpanel" id={`fin-panel-${tab}`} aria-labelledby={`fin-tab-${tab}`}>
-        {tab === 'orcamentos' && <BudgetsTab refreshKey={refreshKey} onOpen={(id) => setModal({ id, warnings: [] })} onNew={() => setModal({ id: null, warnings: [] })} />}
-        {tab === 'precos' && <PricesTab notify={notify} />}
-        {tab === 'resumo' && <SummaryTab />}
+        {tab === 'orcamentos' && <BudgetList refreshKey={version} onOpen={openBudget} />}
+        {tab === 'precos' && <PricesTab notify={notify} creating={newPrice} onCreating={setNewPrice} />}
+        {tab === 'resumo' && <SummaryTab month={month} current={current} to={(m) => (m === current ? '?aba=resumo' : `?aba=resumo&mes=${m}`)} summary={summary} />}
       </div>
 
-      {modal && (
+      {(budgetId || newBudget) && (
         <BudgetModal
-          key={modal.id ?? 'novo'}
-          budgetId={modal.id}
-          initialWarnings={modal.warnings}
-          onClose={closeModal}
-          onChanged={() => setRefreshKey((n) => n + 1)}
+          key={budgetId ?? 'novo'}
+          budgetId={budgetId}
+          initialWarnings={state?.warnings}
+          onClose={closeBudget}
+          onChanged={() => setVersion((n) => n + 1)}
           notify={notify}
         />
       )}

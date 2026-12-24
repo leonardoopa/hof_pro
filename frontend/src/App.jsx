@@ -1,22 +1,43 @@
+import { Suspense, lazy, useEffect } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { useAuth } from './auth/AuthContext'
 import AppLayout from './components/AppLayout'
-import AgendaPage from './pages/AgendaPage'
-import AnamnesisStep from './pages/AnamnesisStep'
 import AuthPage from './pages/AuthPage'
-import ConsentStep from './pages/ConsentStep'
-import InventoryPage from './pages/InventoryPage'
-import CompliancePage from './compliance/CompliancePage'
-import FinancePage from './finance/FinancePage'
-import ReturnsPage from './returns/ReturnsPage'
-import TimelineStep from './pages/TimelineStep'
-import EvolutionPage from './evolution/EvolutionPage'
-import GuidancePage from './guidance/GuidancePage'
 import PatientsPage from './pages/PatientsPage'
 import PatientWorkspace from './pages/PatientWorkspace'
-import PlanningStep from './pages/PlanningStep'
-import ReportsPage from './pages/ReportsPage'
-import SafetyStep from './pages/SafetyStep'
+import TodayPage from './today/TodayPage'
+
+// Cada tela chega quando é aberta; as outras vêm em seguida, com a tela parada, para a próxima troca ser imediata.
+const screens = {
+  AgendaPage: () => import('./agenda/AgendaPage'),
+  AnamnesisStep: () => import('./pages/AnamnesisStep'),
+  ConsentStep: () => import('./pages/ConsentStep'),
+  InventoryPage: () => import('./pages/InventoryPage'),
+  CompliancePage: () => import('./compliance/CompliancePage'),
+  FinancePage: () => import('./finance/FinancePage'),
+  ReturnsPage: () => import('./returns/ReturnsPage'),
+  TimelineStep: () => import('./pages/TimelineStep'),
+  EvolutionPage: () => import('./evolution/EvolutionPage'),
+  GuidancePage: () => import('./guidance/GuidancePage'),
+  PlanningStep: () => import('./pages/PlanningStep'),
+  RecordPage: () => import('./record/RecordPage'),
+  ReportsPage: () => import('./reports/ReportsPage'),
+  SafetyStep: () => import('./pages/SafetyStep'),
+}
+const AgendaPage = lazy(screens.AgendaPage)
+const AnamnesisStep = lazy(screens.AnamnesisStep)
+const ConsentStep = lazy(screens.ConsentStep)
+const InventoryPage = lazy(screens.InventoryPage)
+const CompliancePage = lazy(screens.CompliancePage)
+const FinancePage = lazy(screens.FinancePage)
+const ReturnsPage = lazy(screens.ReturnsPage)
+const TimelineStep = lazy(screens.TimelineStep)
+const EvolutionPage = lazy(screens.EvolutionPage)
+const GuidancePage = lazy(screens.GuidancePage)
+const PlanningStep = lazy(screens.PlanningStep)
+const RecordPage = lazy(screens.RecordPage)
+const ReportsPage = lazy(screens.ReportsPage)
+const SafetyStep = lazy(screens.SafetyStep)
 
 function Protected({ children }) {
   const { user, loading } = useAuth()
@@ -27,16 +48,23 @@ function Protected({ children }) {
 function PublicOnly({ children }) {
   const { user, loading } = useAuth()
   if (loading) return <div className="boot">Carregando…</div>
-  return user ? <Navigate to="/pacientes" replace /> : children
+  return user ? <Navigate to="/hoje" replace /> : children
 }
 
 export default function App() {
+  useEffect(() => {
+    const warm = () => Object.values(screens).forEach((load) => load().catch(() => {}))
+    const idle = window.requestIdleCallback ?? ((fn) => setTimeout(fn, 1500))
+    idle(warm)
+  }, [])
+
   return (
     <Routes>
       <Route path="/entrar" element={<PublicOnly><AuthPage mode="login" /></PublicOnly>} />
       <Route path="/cadastro" element={<PublicOnly><AuthPage mode="register" /></PublicOnly>} />
 
       <Route element={<Protected><AppLayout /></Protected>}>
+        <Route path="/hoje" element={<TodayPage />} />
         <Route path="/pacientes" element={<PatientsPage />} />
         <Route path="/pacientes/:patientId" element={<PatientWorkspace />}>
           <Route index element={<Navigate to="anamnese" replace />} />
@@ -56,7 +84,19 @@ export default function App() {
         <Route path="/financeiro" element={<FinancePage />} />
       </Route>
 
-      <Route path="*" element={<Navigate to="/pacientes" replace />} />
+      {/* documento: sem menu, para ler e imprimir */}
+      <Route
+        path="/pacientes/:patientId/ficha"
+        element={
+          <Protected>
+            <Suspense fallback={<div className="boot">Carregando…</div>}>
+              <RecordPage />
+            </Suspense>
+          </Protected>
+        }
+      />
+
+      <Route path="*" element={<Navigate to="/hoje" replace />} />
     </Routes>
   )
 }

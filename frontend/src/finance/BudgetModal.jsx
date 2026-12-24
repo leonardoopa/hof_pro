@@ -4,20 +4,22 @@ import { api } from '../api/client'
 import ConfirmModal from '../components/ConfirmModal'
 import ErrorList from '../components/ErrorList'
 import Modal from '../components/Modal'
+import Skeleton from '../components/Skeleton'
 import { REGIONS, TREATMENTS } from '../planning/regions'
+import { ddmmyyyy } from '../today/dates'
 import { centsToInput, formatBRL, formatQty, lineTotalCents, parseBRL, parseQty } from './money'
 import { applyThird, suggestThirds, undoThird } from './tercos'
 
 export const STATUS_LABEL = { rascunho: 'Rascunho', aprovado: 'Aprovado', recusado: 'Recusado', cancelado: 'Cancelado' }
 export const METHOD_LABEL = { pix: 'Pix', dinheiro: 'Dinheiro', debito: 'Débito', credito: 'Crédito', boleto: 'Boleto', outro: 'Outro' }
 
-export const fmtDate = (value) => new Date(value).toLocaleDateString('pt-BR')
 const fmtDateTime = (value) => new Date(value).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
 // Dia local em AAAA-MM-DD (toISOString daria o dia seguinte à noite no Brasil).
 const localDay = () => new Date().toLocaleDateString('sv-SE')
 
+const STATUS_TONE = { rascunho: '', aprovado: 'ok', recusado: 'danger', cancelado: 'canceled' }
 export function StatusChip({ status }) {
-  return <span className={`chip fin-status ${status}`}>{STATUS_LABEL[status] ?? status}</span>
+  return <span className={`chip ${STATUS_TONE[status] ?? ''}`.trim()}>{STATUS_LABEL[status] ?? status}</span>
 }
 
 // ---- itens do orçamento ----
@@ -92,9 +94,8 @@ function ItemsEditor({ rows, setRows, bad }) {
         <span>Descrição</span>
         <span>Qtd.</span>
         <span>Un.</span>
-        <span>Preço unit.</span>
+        <span>Preço (R$)</span>
         <span className="num">Total</span>
-        <span />
       </div>
       {rows.map((row, n) => {
         const zero = parseBRL(row.price) === 0
@@ -104,21 +105,25 @@ function ItemsEditor({ rows, setRows, bad }) {
             <input className={cls(row, 'description')} value={row.description} onChange={change(row.key, 'description')} maxLength={200} placeholder="Descrição" aria-label={`Descrição do item ${n + 1}`} />
             <input className={cls(row, 'quantity')} value={row.quantity} onChange={change(row.key, 'quantity')} inputMode="decimal" autoComplete="off" placeholder="Qtd." aria-label={`Quantidade do item ${n + 1}`} />
             <input className="input" value={row.unit} onChange={change(row.key, 'unit')} maxLength={8} placeholder="Un." aria-label={`Unidade do item ${n + 1}`} />
+            {/* no celular não há cabeçalho de coluna: a linha se lê "4 U a R$ 45,00" */}
+            <span className="fin-item-at" aria-hidden="true">
+              a R$
+            </span>
             <input className={cls(row, 'price')} value={row.price} onChange={change(row.key, 'price')} inputMode="decimal" autoComplete="off" placeholder="0,00" aria-label={`Preço unitário do item ${n + 1} em reais`} />
-            <output className="fin-money num">{line === null ? '—' : formatBRL(line)}</output>
-            <button type="button" className="icon-btn" onClick={() => setRows((prev) => prev.filter((r) => r.key !== row.key))} disabled={rows.length === 1} aria-label={`Remover item ${n + 1}`} title="Remover item">
-              <Trash2 size={15} />
+            <output className="figure">{line === null ? '' : formatBRL(line)}</output>
+            <button type="button" className="icon-btn plain" onClick={() => setRows((prev) => prev.filter((r) => r.key !== row.key))} disabled={rows.length === 1} aria-label={`Remover item ${n + 1}`} title="Remover item">
+              <Trash2 size={17} aria-hidden="true" />
             </button>
             {zero && (
               <span className="fin-zero-tag">
-                <TriangleAlert size={13} /> Valor zero: confira o preço deste item
+                <TriangleAlert size={15} aria-hidden="true" /> Valor zero: confira o preço deste item
               </span>
             )}
           </div>
         )
       })}
       <button type="button" className="btn small fin-add" onClick={() => setRows((prev) => [...prev, blankRow()])} disabled={rows.length >= 100}>
-        <Plus size={14} /> Adicionar item
+        <Plus size={16} aria-hidden="true" /> Adicionar item
       </button>
     </div>
   )
@@ -152,7 +157,7 @@ function ThirdNotices({ suggestions, done, onSwap, onUndo, disabled }) {
               Trocar por <strong>"{`${treatmentLabel(s.treatment)} — ${s.label}`}"</strong>: <span className="fin-money">{formatBRL(s.priceCents)}</span> (no lugar de{' '}
               <span className="fin-money">{formatBRL(s.replacedCents)}</span>)
             </p>
-            <button type="button" className="btn small primary" onClick={() => onSwap(s)} disabled={disabled} aria-describedby={textId}>
+            <button type="button" className="btn small" onClick={() => onSwap(s)} disabled={disabled} aria-describedby={textId}>
               Trocar
             </button>
           </div>
@@ -164,30 +169,74 @@ function ThirdNotices({ suggestions, done, onSwap, onUndo, disabled }) {
 
 function ItemsView({ items }) {
   return (
-    <div className="fin-table-wrap">
-      <table className="fin-table fin-view-items">
-        <thead>
-          <tr>
-            <th>Descrição</th>
-            <th className="num">Qtd.</th>
-            <th className="num">Preço unit.</th>
-            <th className="num">Total</th>
+    <table className="table stack fin-view" aria-label="Itens do orçamento">
+      <thead>
+        <tr>
+          <th scope="col">Descrição</th>
+          <th scope="col" className="num">
+            Quantidade
+          </th>
+          <th scope="col" className="num">
+            Preço
+          </th>
+          <th scope="col" className="num">
+            Total
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {items.map((i) => (
+          <tr key={i.id}>
+            <th scope="row">{i.description}</th>
+            <td className="num">
+              {formatQty(i.quantity)} {i.unit}
+            </td>
+            <td className="num" data-label="a">
+              {formatBRL(i.unit_price_cents)}
+            </td>
+            <td className="num main-value">{formatBRL(i.total_cents)}</td>
           </tr>
-        </thead>
-        <tbody>
-          {items.map((i) => (
-            <tr key={i.id}>
-              <td>{i.description}</td>
-              <td className="num">
-                {formatQty(i.quantity)} {i.unit}
-              </td>
-              <td className="num fin-money">{formatBRL(i.unit_price_cents)}</td>
-              <td className="num fin-money">{formatBRL(i.total_cents)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+        ))}
+      </tbody>
+    </table>
+  )
+}
+
+/** A conta do orçamento. A linha que manda (`due`) é o total enquanto não há aprovação; depois, quanto falta receber. */
+function Totals({ budget, subtotal, total, children }) {
+  const approved = budget?.status === 'aprovado'
+  const owed = approved && budget.balance_cents > 0
+  return (
+    <dl className="fin-sum">
+      {children && (
+        <div>
+          <dt>Subtotal</dt>
+          <dd className="figure">{formatBRL(subtotal)}</dd>
+        </div>
+      )}
+      {children && (
+        <div>
+          <dt>Desconto</dt>
+          <dd className="figure">{children}</dd>
+        </div>
+      )}
+      <div className={approved ? undefined : 'due'}>
+        <dt>Total</dt>
+        <dd className="figure">{formatBRL(total)}</dd>
+      </div>
+      {approved && (
+        <div className={owed ? undefined : 'due paid'}>
+          <dt>{owed ? 'Pago' : 'Quitado'}</dt>
+          <dd className="figure">{formatBRL(budget.paid_cents)}</dd>
+        </div>
+      )}
+      {owed && (
+        <div className="due">
+          <dt>Falta receber</dt>
+          <dd className="figure">{formatBRL(budget.balance_cents)}</dd>
+        </div>
+      )}
+    </dl>
   )
 }
 
@@ -222,20 +271,20 @@ function PatientPicker({ value, onPick }) {
     <div className="field">
       <span>Paciente</span>
       <label className="search fin-search">
-        <Search size={16} />
+        <Search size={17} aria-hidden="true" />
         <input className="input" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar por nome, telefone, e-mail ou CPF" aria-label="Buscar paciente" autoFocus />
       </label>
       <ErrorList error={error} />
       <div className="fin-patients" role="group" aria-label="Pacientes">
-        {rows === null && !error && <p className="fin-hint">Carregando…</p>}
-        {rows?.length === 0 && <p className="fin-hint">Nenhum paciente encontrado.</p>}
+        {rows === null && !error && <p className="muted">Carregando…</p>}
+        {rows?.length === 0 && <p className="muted">Nenhum paciente encontrado.</p>}
         {rows?.map((p) => {
           const hidden = Boolean(p.anonymized_at)
           return (
             <button key={p.id} type="button" className="fin-patient" aria-pressed={value?.id === p.id} disabled={hidden} onClick={() => onPick(p)}>
               <strong className={hidden ? 'fin-hidden' : undefined}>{hidden ? 'Dados ocultos' : p.full_name}</strong>
               {!hidden && p.phone && <span>{p.phone}</span>}
-              {value?.id === p.id && <Check size={15} aria-label="Selecionado" />}
+              {value?.id === p.id && <Check size={17} aria-label="Selecionado" />}
             </button>
           )
         })}
@@ -271,8 +320,8 @@ function ReverseModal({ payment, onClose, onDone }) {
   return (
     <Modal title="Estornar pagamento" onClose={onClose}>
       <form onSubmit={submit}>
-        <p className="fin-hint-block">
-          Estorno de <strong>{formatBRL(payment.amount_cents)}</strong> ({METHOD_LABEL[payment.method] ?? payment.method}, {fmtDate(payment.paid_at)}). Será lançado um valor negativo e o pagamento original continua no histórico.{' '}
+        <p className="fin-note">
+          Estorno de <strong>{formatBRL(payment.amount_cents)}</strong> ({METHOD_LABEL[payment.method] ?? payment.method}, {ddmmyyyy(payment.paid_at)}). Será lançado um valor negativo e o pagamento original continua no histórico.{' '}
           <strong>Esta ação não pode ser desfeita.</strong>
         </p>
         <ErrorList error={error} />
@@ -345,62 +394,58 @@ function PaymentsSection({ budget, reload, onReverse, notify }) {
 
   return (
     <section className="fin-section" aria-label="Pagamentos">
-      <h3 className="fin-h3">Pagamentos</h3>
-      {budget.payments.length === 0 ? (
-        <p className="fin-hint">{approved ? 'Nenhum pagamento registrado.' : 'Nenhum pagamento.'}</p>
-      ) : (
+      <h3>Pagamentos</h3>
+      {budget.payments.length > 0 && (
         <ul className="fin-payments">
           {budget.payments.map((p) => {
             const isReversal = p.amount_cents < 0
             return (
-              <li key={p.id} className={`${isReversal ? 'reversal ' : ''}${p.reversed ? 'reversed' : ''}`.trim()}>
+              <li key={p.id} className={`${isReversal ? 'is-back' : ''} ${p.reversed ? 'is-off' : ''}`.trim() || undefined}>
+                <span className="figure">{formatBRL(p.amount_cents)}</span>
                 <div>
-                  <strong className={`fin-money ${isReversal ? 'neg' : ''}`}>{formatBRL(p.amount_cents)}</strong>
-                  <span className="fin-meta">
-                    {METHOD_LABEL[p.method] ?? p.method} · {fmtDateTime(p.paid_at)}
-                  </span>
-                  {p.notes && <span className="fin-meta">{isReversal ? `Motivo do estorno: ${p.notes}` : p.notes}</span>}
+                  <span>{METHOD_LABEL[p.method] ?? p.method}</span>
+                  <span className="muted">{fmtDateTime(p.paid_at)}</span>
+                  {p.notes && <span className="muted">{isReversal ? `Motivo do estorno: ${p.notes}` : p.notes}</span>}
                 </div>
-                <div className="fin-pay-side">
-                  {isReversal && <span className="chip">Estorno</span>}
-                  {p.reversed && <span className="chip fin-status cancelado">Estornado</span>}
-                  {!isReversal && !p.reversed && (
-                    <button type="button" className="btn small danger" onClick={() => onReverse(p)}>
-                      Estornar
-                    </button>
-                  )}
-                </div>
+                {isReversal && <span className="chip canceled">Estorno</span>}
+                {p.reversed && <span className="chip canceled">Estornado</span>}
+                {!isReversal && !p.reversed && (
+                  <button type="button" className="btn small danger" onClick={() => onReverse(p)}>
+                    Estornar
+                  </button>
+                )}
               </li>
             )
           })}
         </ul>
       )}
+      {budget.payments.length === 0 && budget.status !== 'rascunho' && <p className="muted">{approved ? 'Nenhum pagamento registrado.' : 'Nenhum pagamento.'}</p>}
+      {approved && balance <= 0 && budget.total_cents > 0 && <p className="muted">Orçamento quitado: não há saldo a receber.</p>}
+      {budget.status === 'rascunho' && <p className="muted">Os pagamentos ficam disponíveis depois que o orçamento for aprovado.</p>}
 
       {approved && balance > 0 && (
-        <form className="fin-pay-form" onSubmit={submit}>
+        <form className="fin-pay" onSubmit={submit}>
           <h4>Registrar pagamento</h4>
           <ErrorList error={error} />
-          <div className="fin-pay-grid">
-            <label className="field">
-              <span>Forma de pagamento</span>
-              <select className="input" value={method} onChange={(e) => setMethod(e.target.value)}>
-                {Object.entries(METHOD_LABEL).map(([key, label]) => (
-                  <option key={key} value={key}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="field">
-              <span>Valor (R$)</span>
-              <input className="input" value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" autoComplete="off" placeholder="0,00" />
-            </label>
-            <label className="field">
-              <span>Data</span>
-              <input className="input" type="date" value={date} max={localDay()} onChange={(e) => setDate(e.target.value)} />
-            </label>
-          </div>
           <label className="field">
+            <span>Forma de pagamento</span>
+            <select className="input" value={method} onChange={(e) => setMethod(e.target.value)}>
+              {Object.entries(METHOD_LABEL).map(([key, label]) => (
+                <option key={key} value={key}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            <span>Valor (R$)</span>
+            <input className="input" value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" autoComplete="off" placeholder="0,00" />
+          </label>
+          <label className="field">
+            <span>Data</span>
+            <input className="input" type="date" value={date} max={localDay()} onChange={(e) => setDate(e.target.value)} />
+          </label>
+          <label className="field fin-pay-note">
             <span>Observação (opcional)</span>
             <input className="input" value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} />
           </label>
@@ -409,8 +454,6 @@ function PaymentsSection({ budget, reload, onReverse, notify }) {
           </button>
         </form>
       )}
-      {approved && balance <= 0 && budget.total_cents > 0 && <p className="fin-hint">Orçamento quitado: não há saldo a receber.</p>}
-      {!approved && budget.status === 'rascunho' && <p className="fin-hint">Os pagamentos ficam disponíveis depois que o orçamento for aprovado.</p>}
     </section>
   )
 }
@@ -586,7 +629,7 @@ export default function BudgetModal({ budgetId = null, initialWarnings = [], onC
   return (
     <>
       <Modal title={title} className="fin-modal" onClose={ask || reversing ? () => {} : requestClose}>
-        {loading && <p className="fin-hint">Carregando…</p>}
+        {loading && <Skeleton rows={4} />}
         {!loading && !budget && !isNew && (
           <>
             <ErrorList error={error} />
@@ -602,14 +645,12 @@ export default function BudgetModal({ budgetId = null, initialWarnings = [], onC
           <>
             {budget && (
               <div className="fin-head">
-                <div>
-                  <strong className={budget.patient_hidden ? 'fin-hidden' : 'fin-patient-name'}>{budget.patient_name}</strong>
-                  <span className="fin-meta">
-                    Criado em {fmtDate(budget.created_at)}
-                    {budget.approved_at && ` · Aprovado em ${fmtDate(budget.approved_at)}`}
-                  </span>
-                </div>
+                <strong className={budget.patient_hidden ? 'fin-hidden' : undefined}>{budget.patient_name}</strong>
                 <StatusChip status={budget.status} />
+                <span className="fin-meta">
+                  <span>Criado em {ddmmyyyy(budget.created_at)}</span>
+                  {budget.approved_at && <span>Aprovado em {ddmmyyyy(budget.approved_at)}</span>}
+                </span>
               </div>
             )}
 
@@ -635,49 +676,18 @@ export default function BudgetModal({ budgetId = null, initialWarnings = [], onC
               <ItemsView items={budget.items} />
             )}
 
-            <div className="fin-totals">
-              <dl className="fin-sum">
-                <div>
-                  <dt>Subtotal</dt>
-                  <dd className="fin-money">{formatBRL(editable ? subtotal : budget.subtotal_cents)}</dd>
-                </div>
-                <div>
-                  <dt>Desconto</dt>
-                  <dd className="fin-money">
-                    {editable ? (
-                      <label className="fin-discount">
-                        <span>R$</span>
-                        <input className={`input${showErrors && discountCents === null ? ' invalid' : ''}`} value={discount} onChange={(e) => setDiscount(e.target.value)} inputMode="decimal" autoComplete="off" placeholder="0,00" aria-label="Desconto em reais" />
-                      </label>
-                    ) : (
-                      formatBRL(-budget.discount_cents).replace('-', '− ')
-                    )}
-                  </dd>
-                </div>
-                <div className="strong">
-                  <dt>Total</dt>
-                  <dd className="fin-money">{formatBRL(editable ? total : budget.total_cents)}</dd>
-                </div>
-                {budget?.status === 'aprovado' && (
-                  <div>
-                    <dt>Pago</dt>
-                    <dd className="fin-money">{formatBRL(budget.paid_cents)}</dd>
-                  </div>
-                )}
-              </dl>
-              {budget?.status === 'aprovado' && (
-                <div className={`fin-balance ${budget.balance_cents > 0 ? 'open' : 'paid'}`}>
-                  <span>{budget.balance_cents > 0 ? 'Saldo a receber' : 'Quitado'}</span>
-                  <strong className="fin-money">{formatBRL(budget.balance_cents)}</strong>
-                </div>
-              )}
-              {editable && (
-                <div className="fin-balance draft">
-                  <span>Total do orçamento</span>
-                  <strong className="fin-money">{formatBRL(total)}</strong>
-                </div>
-              )}
-            </div>
+            {editable ? (
+              <Totals budget={budget} subtotal={subtotal} total={total}>
+                <label className="fin-discount">
+                  <span>R$</span>
+                  <input className={`input${showErrors && discountCents === null ? ' invalid' : ''}`} value={discount} onChange={(e) => setDiscount(e.target.value)} inputMode="decimal" autoComplete="off" placeholder="0,00" aria-label="Desconto em reais" />
+                </label>
+              </Totals>
+            ) : (
+              <Totals budget={budget} subtotal={budget.subtotal_cents} total={budget.total_cents}>
+                {budget.discount_cents > 0 && `− ${formatBRL(budget.discount_cents)}`}
+              </Totals>
+            )}
 
             {editable ? (
               <label className="field">
@@ -690,63 +700,70 @@ export default function BudgetModal({ budgetId = null, initialWarnings = [], onC
 
             {!isNew && (budget.status === 'rascunho' || budget.status === 'aprovado' || budget.payments.length > 0) && <PaymentsSection budget={budget} reload={reload} onReverse={setReversing} notify={notify} />}
 
-            <div className="fin-actions">
-              <div className="fin-actions-side">
-                {!isNew && budget.status === 'rascunho' && (
-                  <>
-                    <button type="button" className="btn" disabled={busy} onClick={() => setAsk({ title: 'Recusar orçamento?', message: 'O orçamento será marcado como recusado e não poderá ser reaberto nem editado.', confirmLabel: 'Recusar orçamento', onConfirm: changeStatus('recusado', 'Orçamento recusado.') })}>
-                      Recusar
-                    </button>
-                    <button type="button" className="btn danger" disabled={busy} onClick={() => setAsk({ title: 'Cancelar orçamento?', message: 'O orçamento será cancelado e não poderá ser reaberto nem editado. Ele continua guardado no histórico.', confirmLabel: 'Cancelar orçamento', danger: true, onConfirm: changeStatus('cancelado', 'Orçamento cancelado.') })}>
-                      Cancelar orçamento
-                    </button>
-                  </>
+            {!isNew && (draft || budget.status === 'aprovado') && (
+              <div className="fin-outcome">
+                {draft && (
+                  <button type="button" className="btn" disabled={busy} onClick={() => setAsk({ title: 'Recusar orçamento?', message: 'O orçamento será marcado como recusado e não poderá ser reaberto nem editado.', confirmLabel: 'Recusar orçamento', onConfirm: changeStatus('recusado', 'Orçamento recusado.') })}>
+                    Recusar
+                  </button>
                 )}
-                {budget?.status === 'aprovado' && (
+                {draft && (
+                  <button type="button" className="btn danger" disabled={busy} onClick={() => setAsk({ title: 'Cancelar orçamento?', message: 'O orçamento será cancelado e não poderá ser reaberto nem editado. Ele continua guardado no histórico.', confirmLabel: 'Cancelar orçamento', danger: true, onConfirm: changeStatus('cancelado', 'Orçamento cancelado.') })}>
+                    Cancelar orçamento
+                  </button>
+                )}
+                {!draft && (
                   <button
                     type="button"
                     className="btn danger"
                     disabled={busy || !canCancelApproved}
-                    title={canCancelApproved ? undefined : 'Há pagamentos lançados: estorne-os antes de cancelar.'}
+                    aria-describedby={canCancelApproved ? undefined : 'fin-cancel-why'}
                     onClick={() => setAsk({ title: 'Cancelar orçamento aprovado?', message: 'O orçamento será cancelado e não poderá ser reaberto. Ele continua guardado no histórico.', confirmLabel: 'Cancelar orçamento', danger: true, onConfirm: changeStatus('cancelado', 'Orçamento cancelado.') })}
                   >
                     Cancelar orçamento
                   </button>
                 )}
+                {!draft && !canCancelApproved && (
+                  <p id="fin-cancel-why" className="muted">
+                    Há pagamentos lançados: estorne-os antes de cancelar.
+                  </p>
+                )}
               </div>
-              <div className="fin-actions-side">
-                <button type="button" className="btn" onClick={requestClose}>
-                  Fechar
+            )}
+
+            {/* presa embaixo da janela: fechar, salvar e aprovar ficam à mão mesmo com muitos itens */}
+            <div className="fin-actions">
+              <button type="button" className="btn" onClick={requestClose}>
+                Fechar
+              </button>
+              {isNew && (
+                <button type="button" className="btn primary" disabled={busy} onClick={create}>
+                  {busy ? 'Criando…' : 'Criar orçamento'}
                 </button>
-                {isNew && (
-                  <button type="button" className="btn primary" disabled={busy} onClick={create}>
-                    {busy ? 'Criando…' : 'Criar orçamento'}
+              )}
+              {draft && (
+                <>
+                  <button type="button" className="btn" disabled={busy || !dirty} onClick={save}>
+                    {busy ? 'Salvando…' : 'Salvar alterações'}
                   </button>
-                )}
-                {!isNew && budget.status === 'rascunho' && (
-                  <>
-                    <button type="button" className="btn" disabled={busy || !dirty} onClick={save}>
-                      {busy ? 'Salvando…' : 'Salvar alterações'}
-                    </button>
-                    <button
-                      type="button"
-                      className="btn primary"
-                      disabled={busy || dirty}
-                      title={dirty ? 'Salve as alterações antes de aprovar.' : undefined}
-                      onClick={() =>
-                        setAsk({
-                          title: 'Aprovar orçamento?',
-                          message: `Total de ${formatBRL(budget.total_cents)}. Depois de aprovado, os itens e o desconto não podem mais ser alterados e o orçamento passa a receber pagamentos.${hasZero ? ' Atenção: há itens com valor zero.' : ''}`,
-                          confirmLabel: 'Aprovar orçamento',
-                          onConfirm: changeStatus('aprovado', 'Orçamento aprovado.'),
-                        })
-                      }
-                    >
-                      <Check size={16} /> Aprovar
-                    </button>
-                  </>
-                )}
-              </div>
+                  <button
+                    type="button"
+                    className="btn primary"
+                    disabled={busy || dirty}
+                    title={dirty ? 'Salve as alterações antes de aprovar.' : undefined}
+                    onClick={() =>
+                      setAsk({
+                        title: 'Aprovar orçamento?',
+                        message: `Total de ${formatBRL(budget.total_cents)}. Depois de aprovado, os itens e o desconto não podem mais ser alterados e o orçamento passa a receber pagamentos.${hasZero ? ' Atenção: há itens com valor zero.' : ''}`,
+                        confirmLabel: 'Aprovar orçamento',
+                        onConfirm: changeStatus('aprovado', 'Orçamento aprovado.'),
+                      })
+                    }
+                  >
+                    Aprovar
+                  </button>
+                </>
+              )}
             </div>
           </>
         )}

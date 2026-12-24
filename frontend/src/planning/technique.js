@@ -24,7 +24,7 @@ export const UNIT_BY_TREATMENT = { botox: 'U', preenchimento: 'ml', bioestimulad
 const fmtDate = (iso) => iso.split('-').reverse().join('/')
 
 export const lotLabel = (lot) =>
-  `${lot.product_label} · lote ${lot.number} · val. ${fmtDate(lot.expires_on)} · ${formatAmount(lot.balance)} ${lot.unit}`
+  `${lot.product_label}, lote ${lot.number}, validade ${fmtDate(lot.expires_on)}, saldo de ${formatAmount(lot.balance)}\u00a0${lot.unit}`
 
 // Fuso da clínica, o mesmo de TIME_ZONE em backend/config/settings.py: é o servidor que diz se um lote venceu.
 export const CLINIC_TIME_ZONE = 'America/Sao_Paulo'

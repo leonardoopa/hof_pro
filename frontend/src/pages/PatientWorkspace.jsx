@@ -1,35 +1,50 @@
-import { Archive, ArchiveRestore, ChevronLeft, Eye, EyeOff, UserPen } from 'lucide-react'
-import { useEffect, useState } from 'react'
-import { NavLink, Outlet, useNavigate, useParams } from 'react-router-dom'
+import { Suspense, useCallback, useEffect, useState } from 'react'
+import { Outlet, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { api } from '../api/client'
 import ConfirmModal from '../components/ConfirmModal'
 import ErrorList from '../components/ErrorList'
-import { formatCpf } from './cpf'
+import { rememberPatient } from '../components/quickFind'
+import Skeleton from '../components/Skeleton'
 import PatientDataModal from './PatientDataModal'
-import { ageFrom } from './PatientsPage'
+import PatientHeader from './PatientHeader'
 
-const STEPS = [
-  { to: 'anamnese', label: 'Anamnese' },
-  { to: 'prontuario', label: 'Prontuário / Termos' },
-  { to: 'planejamento', label: 'Planejamento' },
-  { to: 'evolucao', label: 'Evolução' },
-  { to: 'resumo', label: 'Resumo e Orientações' },
-  { to: 'intercorrencias', label: 'Intercorrências' },
-  { to: 'historico', label: 'Histórico' },
-]
+/** Visão geral do paciente, relida ao trocar de etapa e quando uma etapa avisa que mudou algo (refresh). */
+function useOverview(patientId, pathname, hidden) {
+  const [state, setState] = useState({ id: null, overview: null })
+  const refresh = useCallback(
+    () =>
+      api.patients
+        .overview(patientId)
+        .then((overview) => setState({ id: patientId, overview }))
+        .catch(() => {}), // sem ela a ficha funciona; o cabeçalho só não mostra alertas nem estado
+    [patientId],
+  )
+  useEffect(() => {
+    refresh()
+  }, [refresh, pathname, hidden])
+  return [state.id === patientId ? state.overview : null, refresh]
+}
 
 export default function PatientWorkspace() {
   const { patientId } = useParams()
+  const { pathname } = useLocation()
   const navigate = useNavigate()
   const [patient, setPatient] = useState(null)
   const [error, setError] = useState(null)
   const [confirm, setConfirm] = useState(null) // 'archive' | 'anonymize'
   const [editing, setEditing] = useState(false)
   const [notice, setNotice] = useState(null) // avisos da API (ex.: CPF que voltou vazio ao mostrar dados)
+  const [overview, refreshOverview] = useOverview(patientId, pathname, patient?.anonymized_at)
 
   useEffect(() => {
     setPatient(null)
-    api.patients.get(patientId).then(setPatient).catch(setError)
+    api.patients
+      .get(patientId)
+      .then((found) => {
+        setPatient(found)
+        rememberPatient(found.id)
+      })
+      .catch(setError)
   }, [patientId])
 
   // Ocultar, mostrar e reativar devolvem o paciente atualizado e a tela continua aberta.
@@ -55,66 +70,33 @@ export default function PatientWorkspace() {
   }
 
   if (error && !patient) return <ErrorList error={error} />
-  if (!patient) return <div className="boot">Carregando…</div>
-
-  const age = ageFrom(patient.birth_date)
+  if (!patient) {
+    return (
+      <>
+        <div className="patient-band loading" aria-hidden="true" />
+        <Skeleton label="Carregando a ficha…" />
+      </>
+    )
+  }
 
   return (
     <>
-      <div className="patient-head">
-        <button className="icon-btn" onClick={() => navigate('/pacientes')} aria-label="Voltar para pacientes">
-          <ChevronLeft size={18} />
-        </button>
-        <div>
-          <h1>{patient.full_name}</h1>
-          <span className="meta">
-            {[age != null && `${age} anos`, patient.cpf && `CPF ${formatCpf(patient.cpf)}`, patient.phone, patient.email]
-              .filter(Boolean)
-              .join(' · ')}
-          </span>
-        </div>
-        {patient.archived_at && <span className="chip warn">Arquivado</span>}
-        <span className="spacer" />
-        <div className="patient-actions">
-          {!patient.anonymized_at && (
-            <button className="btn ghost small" onClick={() => setEditing(true)}>
-              <UserPen size={15} /> Editar dados
-            </button>
-          )}
-          {patient.anonymized_at ? (
-            <button className="btn ghost small" onClick={() => change(api.patients.reveal)}>
-              <Eye size={15} /> Mostrar dados
-            </button>
-          ) : (
-            <button className="btn ghost small" onClick={() => setConfirm('anonymize')}>
-              <EyeOff size={15} /> Ocultar dados
-            </button>
-          )}
-          {patient.archived_at ? (
-            <button className="btn ghost small" onClick={() => change(api.patients.unarchive)}>
-              <ArchiveRestore size={15} /> Reativar
-            </button>
-          ) : (
-            <button className="btn ghost small" onClick={() => setConfirm('archive')}>
-              <Archive size={15} /> Arquivar
-            </button>
-          )}
-        </div>
-      </div>
+      <PatientHeader
+        patient={patient}
+        overview={overview}
+        onEdit={() => setEditing(true)}
+        onHide={() => setConfirm('anonymize')}
+        onReveal={() => change(api.patients.reveal)}
+        onArchive={() => setConfirm('archive')}
+        onUnarchive={() => change(api.patients.unarchive)}
+      />
 
       <ErrorList error={error} />
       <ErrorList error={notice} kind="warn" />
 
-      <nav className="stepper" aria-label="Etapas do atendimento">
-        {STEPS.map((step, i) => (
-          <NavLink key={step.to} to={step.to} className="step">
-            <span className="num">{i + 1}</span>
-            {step.label}
-          </NavLink>
-        ))}
-      </nav>
-
-      <Outlet context={{ patient }} />
+      <Suspense fallback={<Skeleton />}>
+        <Outlet context={{ patient, overview, refreshOverview }} />
+      </Suspense>
 
       {editing && (
         <PatientDataModal

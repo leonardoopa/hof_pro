@@ -2,7 +2,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, PlainSerializer
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, PlainSerializer, StringConstraints
 
 # Decimal no banco; número JSON na resposta.
 Amount = Annotated[Decimal, PlainSerializer(float, return_type=float, when_used="json")]
@@ -41,6 +41,24 @@ class UserOut(ORM):
     full_name: str
     professional_title: str
     license_number: str
+
+
+class ProfessionalOut(ORM):
+    """Quem assina os documentos do paciente."""
+
+    full_name: str
+    professional_title: str
+    license_number: str
+
+
+class ProfileIn(BaseModel):
+    """O e-mail é o login e não muda por aqui: mandar outro campo é erro, não é ignorado."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    full_name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=150)]
+    professional_title: Annotated[str, StringConstraints(strip_whitespace=True, max_length=80)] = ""
+    license_number: Annotated[str, StringConstraints(strip_whitespace=True, max_length=40)] = ""
 
 
 class TokenOut(BaseModel):
@@ -215,6 +233,18 @@ class PlanOut(BaseModel):
     points: list[PointOut]
 
 
+class MapPointOut(ORM):
+    """O que o desenho do rosto precisa de um ponto do plano."""
+
+    region: str
+    treatment: str
+    x: float
+    y: float
+    amount: Amount
+    unit: str
+    point_key: str
+
+
 class PlanSummaryOut(BaseModel):
     id: int
     title: str
@@ -222,3 +252,4 @@ class PlanSummaryOut(BaseModel):
     created_at: datetime
     applied_at: datetime | None = None
     totals: PlanTotals
+    points: list[MapPointOut]  # só os com dose; vazio com os dados do paciente ocultos

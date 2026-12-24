@@ -1,0 +1,130 @@
+/* Entrada: o campo violeta com o rosto em tamanho de parede e a folha branca com o formulário. */
+.auth {
+  display: grid;
+  grid-template-columns: minmax(0, 1.32fr) minmax(440px, 1fr);
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--field);
+}
+.auth-field {
+  position: sticky;
+  top: 0;
+  display: grid;
+  grid-template: 100% / 100%;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+}
+.auth-field > * {
+  grid-area: 1 / 1;
+}
+.auth-brand {
+  z-index: 1;
+  align-self: start;
+  padding: 44px 0 0 48px;
+}
+.auth-brand .logo {
+  font-size: clamp(56px, 7.4vw, 112px);
+}
+.auth-brand p {
+  max-width: 13ch;
+  margin-top: 14px;
+  color: var(--muted);
+  font-size: var(--text-lg);
+}
+/* o pescoço sai pela borda de baixo; a cabeça fica um pouco à direita para o logotipo respirar */
+.auth-field .line-face {
+  place-self: end center;
+  width: auto;
+  height: 98%;
+  max-width: none;
+  translate: 6% 0;
+}
+
+.auth-sheet {
+  display: grid;
+  align-content: center;
+  padding: 48px clamp(32px, 6vw, 96px);
+  border-radius: 32px 0 0 32px;
+  background: var(--bg);
+}
+.auth-sheet form {
+  width: min(400px, 100%);
+}
+.auth-sheet .lead {
+  margin: 10px 0 30px;
+  color: var(--muted);
+  font-size: var(--text-lg);
+}
+.auth-sheet .btn.primary {
+  min-height: 52px;
+  margin-top: 10px;
+  font-size: var(--text-lg);
+}
+.password {
+  position: relative;
+}
+.password .input {
+  padding-right: 52px;
+}
+.password .icon-btn {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  translate: 0 -50%;
+}
+.auth-switch {
+  margin-top: 26px;
+  color: var(--muted);
+}
+.auth-switch a {
+  display: inline-block;
+  padding: 10px 2px;
+  font-weight: var(--weight-medium);
+}
+
+/* No celular e no tablet em pé, o rosto fica no alto e a folha sobe por cima do queixo. */
+@media (max-width: 900px) {
+  .auth {
+    grid-template-rows: auto 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .auth-field {
+    position: relative;
+    height: clamp(180px, 38dvh, 420px);
+  }
+  .auth-brand {
+    padding: calc(22px + env(safe-area-inset-top)) 0 0 24px;
+  }
+  .auth-brand .logo {
+    font-size: 44px;
+  }
+  .auth-brand p {
+    margin-top: 10px;
+    font-size: var(--text-md);
+  }
+  .auth-field .line-face {
+    place-self: start center;
+    height: 130%;
+    translate: 9% 0;
+  }
+  .auth-sheet {
+    z-index: 1;
+    align-content: start;
+    justify-items: center;
+    margin-top: -26px;
+    padding: 30px 24px calc(28px + env(safe-area-inset-bottom));
+    border-radius: 26px 26px 0 0;
+  }
+  .auth-sheet .lead {
+    margin: 6px 0 22px;
+    font-size: var(--text-base);
+  }
+  .auth-switch {
+    margin-top: 12px;
+  }
+  /* cadastro tem mais campos: o mesmo rosto, menor */
+  .auth.register .auth-field {
+    height: clamp(150px, 23dvh, 240px);
+  }
+}

@@ -54,7 +54,7 @@ def _qty(value) -> str:
 def _lot_label(lot: Lot | None) -> str:
     if lot is None:
         return ""
-    return f"{lot.product.brand} {lot.product.name} · lote {lot.number} · val. {lot.expires_on.strftime('%d/%m/%Y')}"
+    return f"{lot.product.brand} {lot.product.name}, lote {lot.number}, validade {lot.expires_on.strftime('%d/%m/%Y')}"
 
 
 def _out(e: AdverseEvent) -> AdverseEventOut:
@@ -182,12 +182,11 @@ def notivisa_summary(event_id: int, request: Request, user: User = Depends(curre
         lines += [
             f"Produto: {product.brand} {product.name}",
             f"Registro Anvisa: {product.anvisa_registration or 'não informado'}",
-            f"Lote: {event.lot.number} · validade {event.lot.expires_on.strftime('%d/%m/%Y')}",
+            f"Lote: {event.lot.number}, validade {event.lot.expires_on.strftime('%d/%m/%Y')}",
         ]
     if app:
         lines += [
-            f"Aplicação: {app.applied_at.astimezone(tz).strftime('%d/%m/%Y %H:%M')} · "
-            f"{_qty(app.amount)} {app.unit}",
+            f"Aplicação: {app.applied_at.astimezone(tz).strftime('%d/%m/%Y %H:%M')}, {_qty(app.amount)} {app.unit}",
             f"Técnica / plano: {_label(Technique, app.technique)} / {_label(Depth, app.depth)}",
         ]
     if event.signs:
@@ -198,7 +197,7 @@ def notivisa_summary(event_id: int, request: Request, user: User = Depends(curre
         lines.append(f"Conduta: {event.conduct}")
     if event.hyaluronidase_lot:
         lines.append(
-            f"Hialuronidase: {_lot_label(event.hyaluronidase_lot)} · "
+            f"Hialuronidase: {_lot_label(event.hyaluronidase_lot)}, "
             f"{_qty(event.hyaluronidase_amount)} {event.hyaluronidase_lot.product.unit}"
         )
     lines.append(f"Desfecho: {_label(AdverseEvent.Outcome, event.outcome)}")

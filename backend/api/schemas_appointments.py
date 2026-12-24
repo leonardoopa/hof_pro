@@ -2,6 +2,8 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from .schemas_overview import FaceMapOut
+
 STATUSES = ("agendado", "confirmado", "realizado", "cancelado", "faltou")
 
 
@@ -42,9 +44,15 @@ class AppointmentOut(BaseModel):
     patient_name: str | None = None
     lead_name: str
     lead_phone: str
+    phone: str = ""  # do paciente ou de quem ainda não tem ficha
+    hidden: bool = False  # paciente com dados ocultos: sem telefone, observação e mapa
     starts_at: datetime
     ends_at: datetime
     kind: str
     status: str
     notes: str
     created_at: datetime
+
+
+class AppointmentListOut(AppointmentOut):
+    map: FaceMapOut | None = None  # plano mais recente do paciente

@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 import pytest
 from django.db import connection
@@ -110,6 +110,20 @@ def test_sem_lote_for_applied_point_without_lot(client, auth, patient):
     [item] = items(client, auth, "sem_lote")
     assert (item["severity"], item["ref"]) == ("media", {"type": "plan", "id": plan["id"]})
     assert item["message"].startswith("1 ponto aplicado sem lote")
+
+
+def test_sem_lote_says_which_session_it_is(client, auth, patient):
+    """Duas sessões do mesmo paciente sem lote: sem o dia as duas linhas da lista seriam iguais."""
+    first = plan_with(client, auth, patient, None, amount=4).json()
+    second = plan_with(client, auth, patient, None, amount=4).json()
+    for plan, when in ((first, "2026-03-02T15:00:00-03:00"), (second, "2026-06-10T23:30:00-03:00")):
+        assert client.post(f"/api/plans/{plan['id']}/apply", headers=auth).status_code == 200
+        FacialPlan.objects.filter(pk=plan["id"]).update(applied_at=datetime.fromisoformat(when))
+    messages = {i["ref"]["id"]: i["message"] for i in items(client, auth, "sem_lote")}
+    assert messages == {
+        first["id"]: "1 ponto aplicado sem lote em 02/03/2026: fica fora da rastreabilidade.",
+        second["id"]: "1 ponto aplicado sem lote em 10/06/2026: fica fora da rastreabilidade.",
+    }
 
 
 def test_sem_lote_not_raised_when_every_point_has_an_application(client, auth, patient):

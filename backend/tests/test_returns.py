@@ -2,11 +2,13 @@ from datetime import datetime, time, timedelta
 from decimal import Decimal
 
 import pytest
+from django.db.models import F
 from django.utils import timezone
 
 from api import returns_logic
 from apps.accounts.models import User
 from apps.audit.models import AccessLog
+from apps.clinical.models import FacialPlan, PlanPoint
 from apps.inventory.models import Application, Lot, Product
 from apps.patients.models import Patient
 from apps.scheduling.models import Appointment
@@ -34,6 +36,16 @@ def apply(patient_id, product, days_ago):
     )
     Application.objects.filter(pk=a.pk).update(applied_at=timezone.now() - timedelta(days=days_ago))
     return a
+
+
+def apply_without_lot(user, patient_id, days_ago, treatment="botox", amount="10"):
+    """Plano marcado como aplicado há `days_ago` dias com um ponto sem lote: não gera Application. None = ainda em rascunho."""
+    plan = FacialPlan.objects.create(
+        patient_id=patient_id, created_by=user, applied_at=None if days_ago is None else timezone.now() - timedelta(days=days_ago)
+    )
+    return PlanPoint.objects.create(
+        plan=plan, region="testa", treatment=treatment, x=0.5, y=0.3, amount=Decimal(amount), unit="U" if treatment == "botox" else "ml"
+    )
 
 
 def appointment(user, patient_id, days_ahead, status="agendado", hour=10):
@@ -154,6 +166,76 @@ def test_ordering_overdue_first_most_overdue_on_top(client, auth, user):
     assert order == [ids["b"], ids["c"], ids["d"], ids["a"]]  # vencidos (80, 5 dias) depois próximos (10 e 20 dias)
 
 
+# ---- aplicado sem lote: só o plano guarda, mas o paciente foi atendido do mesmo jeito ----
+def test_point_applied_without_lot_uses_the_default_interval_of_its_treatment(client, auth, user):
+    cases = {
+        "botox": ("toxina", 120), "bioestimulador": ("bioestimulador", 180),
+        "preenchimento": ("preenchedor", 365), "skinbooster": ("skinbooster", 90),
+    }
+    for treatment, (_, interval) in cases.items():
+        p = Patient.objects.create(owner=user, full_name=f"Paciente {treatment}")
+        apply_without_lot(user, p.id, interval + 5, treatment)
+    items = {i["patient_name"]: i for i in get_returns(client, auth)["items"]}
+    assert {k: (v["kind"], v["status"], v["days_overdue"], v["interval_days"], v["interval_source"]) for k, v in items.items()} == {
+        f"Paciente {treatment}": (kind, "vencido", 5, interval, "padrao") for treatment, (kind, interval) in cases.items()
+    }
+    assert "toxina botulínica" in items["Paciente botox"]["message"]
+
+
+def test_what_was_not_applied_or_has_no_interval_stays_out(client, auth, user, patient):
+    apply_without_lot(user, patient["id"], None)  # rascunho
+    apply_without_lot(user, patient["id"], 130, amount="0")  # ponto sem dose não foi aplicado
+    apply_without_lot(user, patient["id"], 2000, "outro")  # "outro" não tem intervalo padrão
+    assert get_returns(client, auth)["items"] == []
+
+
+def test_latest_application_counts_with_or_without_lot(client, auth, user):
+    recent = Patient.objects.create(owner=user, full_name="Voltou sem lote")
+    apply(recent.id, make_product(user, interval=30), 200)
+    apply_without_lot(user, recent.id, 10)  # já voltou: chamar de novo seria engano
+    late = Patient.objects.create(owner=user, full_name="Duas vezes")
+    apply_without_lot(user, late.id, 400)
+    apply(late.id, make_product(user), 130)
+    (item,) = get_returns(client, auth)["items"]  # uma linha por tratamento, nunca duas
+    assert (item["patient_name"], item["days_overdue"]) == ("Duas vezes", 10)
+
+
+def test_same_session_with_and_without_lot_is_one_row_with_the_product_interval(client, auth, user, patient):
+    product = make_product(user, interval=60)
+    lot = Lot.objects.create(
+        product=product, number="L1", expires_on=timezone.localdate() + timedelta(days=300), initial_quantity=100, balance=100
+    )
+    point = {"region": "testa", "treatment": "botox", "x": 0.5, "y": 0.3, "amount": 4}
+    body = {"points": [point | {"lot_id": lot.id}, point | {"x": 0.6}]}
+    plan = client.post(f"/api/patients/{patient['id']}/plans", json=body, headers=auth).json()
+    assert client.post(f"/api/plans/{plan['id']}/apply", headers=auth).json()["without_lot"] == 1
+    for model in (FacialPlan, Application):
+        model.objects.update(applied_at=F("applied_at") - timedelta(days=70))
+    (item,) = get_returns(client, auth)["items"]
+    assert (item["days_overdue"], item["interval_days"], item["interval_source"]) == (10, 60, "produto")
+
+
+def test_without_lot_follows_the_same_rules_of_owner_archive_booking_and_hidden_data(client, auth, other_auth, user, other_user):
+    hidden = Patient.objects.create(owner=user, full_name="Segredo da Silva", phone="11999998888", anonymized_at=timezone.now())
+    archived = Patient.objects.create(owner=user, full_name="Arquivada", archived_at=timezone.now())
+    booked = Patient.objects.create(owner=user, full_name="Com horário")
+    theirs = Patient.objects.create(owner=other_user, full_name="Do Bruno")
+    for owner, p in ((user, hidden), (user, archived), (user, booked), (other_user, theirs)):
+        apply_without_lot(owner, p.id, 130)
+    appointment(user, booked.id, 3)
+    r = client.get("/api/returns", headers=auth)
+    assert [(i["patient_id"], i["patient_name"], i["phone"]) for i in r.json()["items"]] == [(hidden.id, "Dados ocultos", "")]
+    assert "Segredo" not in r.text and "11999998888" not in r.text
+    assert [i["patient_name"] for i in get_returns(client, other_auth)["items"]] == ["Do Bruno"]
+
+
+def test_menu_and_today_count_who_was_treated_without_lot(client, auth, user, patient):
+    apply_without_lot(user, patient["id"], 130)
+    assert client.get("/api/nav-counts", headers=auth).json()["returns_overdue"] == 1
+    returns = client.get("/api/today", headers=auth).json()["returns"]
+    assert (returns["count"], returns["items"][0]["patient_name"]) == (1, "Maria Paciente")
+
+
 # ---- fila ----
 def test_future_appointment_removes_patient_from_queue(client, auth, user, patient):
     apply(patient["id"], make_product(user), 130)
@@ -258,10 +340,12 @@ def test_constant_number_of_queries(client, auth, user, django_assert_max_num_qu
     for i in range(6):
         p = Patient.objects.create(owner=user, full_name=f"P{i}", phone="11999990000")
         apply(p.id, make_product(user, "toxina" if i % 2 else "preenchedor"), 400)
+        without_lot = Patient.objects.create(owner=user, full_name=f"S{i}")
+        apply_without_lot(user, without_lot.id, 400)
         if i == 0:
             appointment(user, p.id, 5)
     with django_assert_max_num_queries(4):
-        returns_logic.due_returns(user, timezone.localdate(), 30)
+        assert len(returns_logic.due_returns(user, timezone.localdate(), 30)) == 11
 
 
 # ---- função reutilizada pelo assistente ----

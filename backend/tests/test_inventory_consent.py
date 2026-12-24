@@ -4,6 +4,7 @@ from datetime import timedelta
 import pytest
 from django.utils import timezone
 
+from apps.accounts.models import User
 from apps.consent.models import Signature, Term, compute_hash
 from tests.conftest import png_bytes
 
@@ -155,8 +156,33 @@ def test_traceability_names_the_point_and_shows_quantity(client, auth, patient):
     assert {r["region"]: r["point_key"] for r in rows} == {"glabela": "procero", "testa": ""}
     html = client.get(f"/api/patients/{patient['id']}/traceability/print", headers=auth).text
     assert "<small>Prócero</small>" in html
+    assert html.count('class="day"') == 1  # uma sessão: a data é dita uma vez, não em cada linha
     assert "<small></small>" not in html  # ponto sem nome não deixa linha vazia
     assert "2,5 U" in html
+
+
+def test_printed_documents_say_who_signs_them(client, auth, patient, terms):
+    User.objects.update(license_number="CRO-SP 12345")
+    prod = product(client, auth)
+    l1 = lot(client, auth, prod["id"], "A1").json()
+    plan = plan_with(client, auth, patient, l1["id"], amount=2).json()
+    assert client.post(f"/api/plans/{plan['id']}/apply", headers=auth).status_code == 200
+    body = {"term_id": terms["botox"].id, "signer_name": "Maria Paciente", "signature": signature_data()}
+    signed = client.post(f"/api/patients/{patient['id']}/consents", json=body, headers=auth).json()
+    for path in (f"/api/patients/{patient['id']}/traceability/print", f"/api/consents/{signed['id']}/document"):
+        html = client.get(path, headers=auth).text
+        assert "<strong>Ana Souza</strong> <span>Dentista</span> <span>CRO-SP 12345</span>" in html
+        assert "<dt>Paciente</dt><dd>Maria Paciente</dd>" in html
+        assert "·" not in html
+
+
+def test_printed_name_never_becomes_markup_or_css(client, auth):
+    name = 'Ana </style><script>alert(1)</script> "x" \\ }'
+    created = client.post("/api/patients", json={"full_name": name}, headers=auth).json()
+    html = client.get(f"/api/patients/{created['id']}/traceability/print", headers=auth).text
+    assert html.count("</style>") == 1 and "<script>" not in html
+    style = html.split("<style>")[1].split("</style>")[0]
+    assert '\\3c /style>\\3c script>alert(1)' in style and '\\22 x\\22 ' in style  # texto do rodapé, escapado como texto de CSS
 
 
 def test_point_key_backfill_copies_from_the_plan_point(client, auth, patient):
@@ -292,8 +318,12 @@ def test_sign_stores_evidence_and_hash(client, auth, other_auth, patient, terms)
     assert client.get(f"/api/consents/{out['id']}/signature", headers=other_auth).status_code == 404
     assert client.get(f"/api/consents/{out['id']}/signature", headers=auth).headers["content-type"] == "image/png"
     doc = client.get(f"/api/consents/{out['id']}/document", headers=auth)
-    assert out["document_hash"] in doc.text and "Hash conferido" in doc.text
+    assert out["document_hash"] in doc.text and "Este documento é igual ao que foi assinado." in doc.text
     assert client.get(f"/api/consents/{out['id']}/document", headers=other_auth).status_code == 404
+
+    Signature.objects.filter(pk=out["id"]).update(term_content="Texto trocado depois.")
+    doc = client.get(f"/api/consents/{out['id']}/document", headers=auth)
+    assert "não é igual ao que foi assinado" in doc.text and "é igual ao que foi assinado." not in doc.text.replace("não é igual", "")
 
 
 def test_sign_validation(client, auth, patient, terms):
@@ -412,6 +442,42 @@ def test_archive_leaves_the_list_and_keeps_everything(client, auth, other_auth, 
     assert client.post(f"/api/patients/{pid}/unarchive", headers=auth).status_code == 200  # idempotente
     assert [p["id"] for p in client.get("/api/patients", headers=auth).json()] == [pid]
     assert patient_actions(client, auth) == ["reativar", "arquivar"]
+
+
+def test_hidden_data_covers_the_name_and_the_signature_of_who_signed(client, auth, patient, questions):
+    """Quem assina é quase sempre o próprio paciente: o nome e o traço dele também identificam."""
+    pid = patient["id"]
+    term = Term.objects.create(kind="uso_imagem", version=99, title="Uso de imagem", content="c")
+    signing = {"signer_name": "Joana Real", "signature": signature_data()}
+    consent = client.post(f"/api/patients/{pid}/consents", json=signing | {"term_id": term.id}, headers=auth).json()
+    client.put(
+        f"/api/patients/{pid}/anamnesis", json={"notes": "", "answers": [{"question_id": q.id, "answer": False} for q in questions]}, headers=auth
+    )
+    anamnesis = client.post(f"/api/patients/{pid}/anamnesis/signature", json=signing, headers=auth).json()["signature"]
+    images = [f"/api/consents/{consent['id']}/signature", f"/api/anamnesis-signatures/{anamnesis['id']}/image"]
+
+    def names():
+        return [
+            client.get(f"/api/patients/{pid}/consents", headers=auth).json()[0]["signer_name"],
+            client.get(f"/api/patients/{pid}/anamnesis", headers=auth).json()["signature"]["signer_name"],
+            client.get(f"/api/patients/{pid}/anamnesis/versions", headers=auth).json()[0]["signature"]["signer_name"],
+        ]
+
+    def document():
+        return client.get(f"/api/consents/{consent['id']}/document", headers=auth).text
+
+    client.post(f"/api/patients/{pid}/anonymize", headers=auth)
+    assert names() == ["", "", ""]
+    assert client.post(f"/api/consents/{consent['id']}/revoke", headers=auth).json()["signer_name"] == ""
+    assert [client.get(url, headers=auth).status_code for url in images] == [404, 404]
+    paper = document()
+    assert "Joana" not in paper and "data:image/png" not in paper and "Nome e assinatura ocultos" in paper
+    assert "Este documento é igual ao que foi assinado." in paper  # a conferência usa o que está guardado
+
+    client.post(f"/api/patients/{pid}/reveal", headers=auth)
+    assert names() == ["Joana Real"] * 3
+    assert [client.get(url, headers=auth).status_code for url in images] == [200, 200]
+    assert "Joana Real" in document() and "data:image/png" in document()
 
 
 def test_hide_masks_personal_data_deletes_nothing_and_reveal_restores(client, auth, other_auth, questions):

@@ -1,0 +1,86 @@
+// Cabeçalho da ficha: alertas clínicos à vista em qualquer etapa e o estado de cada etapa.
+import { expect, test } from '@playwright/test'
+import { collectPageErrors, createPatient, createPlan, saveAnamnesis, signIn } from './helpers.js'
+
+const tab = (page, name) => page.getByRole('navigation', { name: 'Etapas do atendimento' }).getByRole('link', { name })
+
+test('alergia e gestação ficam à vista em qualquer etapa', async ({ page }) => {
+  const errors = collectPageErrors(page)
+  const api = await signIn(page)
+  const patient = await createPatient(api, 'Clara Nunes')
+  await saveAnamnesis(api, patient, { alergias: 'Dipirona', 'gestante-lactante': 'Amamentando', fumante: '5 por dia' })
+
+  for (const step of ['historico', 'planejamento']) {
+    await page.goto(`/pacientes/${patient.id}/${step}`)
+    const alerts = page.getByRole('list', { name: 'Alertas clínicos' })
+    await expect(alerts.getByRole('listitem')).toHaveText([/Alergia\s*Dipirona/, /Gestante ou lactante\s*Amamentando/])
+    await expect(alerts).toBeInViewport()
+  }
+  expect(errors).toEqual([])
+})
+
+test('sem anamnese, a ficha diz que falta preencher, e não "nenhum alerta"', async ({ page }) => {
+  const api = await signIn(page)
+  const patient = await createPatient(api)
+  await page.goto(`/pacientes/${patient.id}/historico`)
+  const head = page.locator('.patient-head')
+  await expect(head).not.toContainText('Nenhum alerta')
+  await head.getByRole('link', { name: 'Anamnese não preenchida' }).click()
+  await expect(page).toHaveURL(/\/anamnese$/)
+})
+
+test('as etapas mostram o que falta e mudam sem recarregar a página', async ({ page }) => {
+  const api = await signIn(page)
+  const patient = await createPatient(api)
+  await createPlan(api, patient, ['testa', 'botox'], ['boca', 'preenchimento'])
+  await page.goto(`/pacientes/${patient.id}/anamnese`)
+  await expect(tab(page, 'Anamnese')).toContainText('não preenchida')
+  await expect(tab(page, 'Prontuário')).toContainText('2 termos a assinar')
+
+  await page.getByRole('button', { name: 'Salvar anamnese' }).click()
+  await expect(tab(page, 'Anamnese')).toContainText('falta assinar')
+  await expect(page.locator('.patient-head')).toContainText('Nenhum alerta na anamnese')
+})
+
+test('próximo horário e última aplicação aparecem no alto da ficha', async ({ page }) => {
+  const api = await signIn(page)
+  const patient = await createPatient(api, 'Vera Dias')
+  const plan = await createPlan(api, patient, ['testa', 'botox'])
+  await api.post(`/plans/${plan.id}/apply`)
+  const starts = new Date(Date.now() + 3 * 86_400_000)
+  starts.setHours(9, 30, 0, 0)
+  await api.post('/appointments', {
+    patient_id: patient.id, starts_at: starts.toISOString(), ends_at: new Date(+starts + 1_800_000).toISOString(), kind: 'Revisão',
+  })
+  await page.goto(`/pacientes/${patient.id}/anamnese`)
+  const facts = page.locator('.patient-facts')
+  await expect(facts).toContainText('09:30')
+  await expect(facts).toContainText('Revisão')
+  await expect(facts).toContainText(new Date().toLocaleDateString('pt-BR'))
+  await expect(facts).toContainText('Botox')
+  await expect(page.locator('.patient-head').getByRole('img', { name: /Rosto com os pontos/ })).toBeVisible()
+})
+
+test.describe('celular', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
+
+  test('as etapas ficam numa linha só, com a atual à vista, e a página não rola de lado', async ({ page }) => {
+    const api = await signIn(page)
+    const patient = await createPatient(api, 'Maria Aparecida de Albuquerque Vasconcelos')
+    await page.goto(`/pacientes/${patient.id}/historico`)
+    await expect(tab(page, 'Histórico')).toBeInViewport({ ratio: 1 })
+    const tops = await page.locator('.steps a').evaluateAll((links) => [...new Set(links.map((a) => Math.round(a.getBoundingClientRect().top)))])
+    expect(tops).toHaveLength(1)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+  })
+
+  test('as ações do paciente ficam no menu "Mais opções"', async ({ page }) => {
+    const api = await signIn(page)
+    const patient = await createPatient(api)
+    await page.goto(`/pacientes/${patient.id}/anamnese`)
+    await expect(page.getByRole('button', { name: 'Editar dados' })).toBeHidden()
+    await page.getByRole('button', { name: 'Mais opções' }).click()
+    await page.getByRole('button', { name: 'Editar dados' }).click()
+    await expect(page.getByRole('dialog', { name: 'Editar dados' })).toBeVisible()
+  })
+})

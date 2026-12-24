@@ -1,14 +1,12 @@
 // Verificação do rosto de referência (sem runner no projeto): npm test
 import assert from 'node:assert/strict'
-import { existsSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { MODEL_FACE, MODEL_TEMPLATE } from './modelFace.js'
 import { BILATERAL, REGIONS } from './regions.js'
 import { buildTemplate } from './template.js'
 
-// A imagem existe e tem o tamanho declarado (JPEG: marcador SOF0/SOF2 traz altura e largura).
-const file = new URL('../../public/reference-face.jpg', import.meta.url)
-assert.ok(existsSync(file), 'public/reference-face.jpg')
-const jpeg = readFileSync(file)
+// O retrato original (JPEG: o marcador SOF0/SOF2 traz altura e largura), de onde saíram os pontos.
+const jpeg = readFileSync(new URL('./fixtures/reference-face.jpg', import.meta.url))
 let i = 2
 let size = null
 while (i < jpeg.length) {
@@ -22,7 +20,13 @@ while (i < jpeg.length) {
   i += 2 + length
 }
 assert.deepEqual(size, { width: MODEL_FACE.naturalWidth, height: MODEL_FACE.naturalHeight })
-assert.equal(MODEL_FACE.src, '/reference-face.jpg')
+
+// A imagem servida é o mesmo quadro com o fundo transparente (WebP: o bloco VP8X traz a transparência e o tamanho).
+assert.equal(MODEL_FACE.src, '/reference-face.webp')
+const webp = readFileSync(new URL(`../../public${MODEL_FACE.src}`, import.meta.url))
+assert.equal(webp.toString('latin1', 8, 16), 'WEBPVP8X')
+assert.ok(webp[20] & 0x10, 'fundo transparente: o rosto assenta no tema claro e no escuro')
+assert.deepEqual({ width: webp.readUIntLE(24, 3) + 1, height: webp.readUIntLE(27, 3) + 1 }, size)
 assert.equal(MODEL_FACE.isModel, true)
 
 // Posições sugeridas: toda região do catálogo, nos lados certos, dentro da imagem, sem ponto repetido.
@@ -54,7 +58,7 @@ for (const p of MODEL_TEMPLATE.filter((q) => q.side === 'D')) {
   assert.ok(Math.abs(mirror.x - (1 - p.x)) < 0.03 && Math.abs(mirror.y - p.y) < 0.03, `${p.region}.${p.point_key}: espelho longe`)
 }
 // MODEL_TEMPLATE é a saída de buildTemplate no rosto de referência: fixtures/reference-face.json guarda os 478 pontos
-// que o MediaPipe (faceLandmarks.js) detecta em public/reference-face.jpg. Mudou o template? Gere as linhas de novo a
+// que o MediaPipe (faceLandmarks.js) detecta em fixtures/reference-face.jpg. Mudou o template? Gere as linhas de novo a
 // partir de buildTemplate(face.landmarks, face.width, face.height), arredondadas em 4 casas.
 const reference = JSON.parse(readFileSync(new URL('./fixtures/reference-face.json', import.meta.url), 'utf8'))
 assert.deepEqual([reference.width, reference.height], [MODEL_FACE.naturalWidth, MODEL_FACE.naturalHeight])

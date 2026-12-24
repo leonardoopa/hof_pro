@@ -29,7 +29,7 @@ Convenções deste documento:
 - **Template de pontos:** `template.js` gera os pontos sugeridos a partir de landmarks do MediaPipe Face Mesh (índices 33, 133, 263, 362, 70, 105, 300, 334, 127, 356, 129, 358, 61, 291, 58, 288, 172, 397 etc.). Existe um `fallbackTemplate` para quando o rosto não é detectado.
 - **Detecção de rosto:** `faceLandmarks.js` roda o Face Landmarker no navegador (WASM). A foto não sai do aparelho.
 - **Captura:** `CameraCapture.jsx` usa `getUserMedia` (1920×1440 ideal) e uma `PoseGuide` em SVG estático.
-- **Alinhamento:** `evolution/alignment.js` alinha por similaridade (escala, rotação, translação) pelo centro dos olhos. `CompareCanvas.jsx` faz o antes/depois com divisor.
+- **Alinhamento:** `evolution/alignment.js` alinha por similaridade (escala, rotação, translação) pelo centro dos olhos. `CompareStage.jsx` faz o antes/depois com divisor.
 - **Simulação (`simulate.js`):** toxina aplica desfoque local em disco. Volume aplica warp radial por ponto (fator `0.17·√ml + 0.06`, limitado a 0,4, ou 0,5 nos lábios). Lábios usam elipse e leve realce de cor.
 - **Upload no backend:** `PatientPhoto.Kind` tem frontal, perfil direito, perfil esquerdo e outra. O upload valida o formato, corrige a rotação EXIF, limita o lado a 2000 px e regrava em JPEG, o que remove EXIF/GPS. A foto só sai por rota autenticada.
 - **Outros módulos:** consentimento versionado com assinatura e hash (inclui termo `uso_imagem` separado), estoque por lote, auditoria, anonimização e relatórios.
@@ -262,7 +262,7 @@ O catálogo guarda dados clínicos versionados e imutáveis (como os termos de c
   - marca d'água;
   - termo `simulacao` bloqueante;
   - catálogo de pontos em JSON, sem doses não validadas;
-  - reaproveitar `CompareCanvas` e o alinhamento por olhos.
+  - reaproveitar `CompareStage` e o alinhamento por olhos.
 - **Fase 2 (M a G):**
   - captura guiada com checagem por landmarks (seção A);
   - várias poses (frontal, 45°, perfil) com simulação a partir do z dos landmarks;
@@ -343,4 +343,4 @@ O catálogo guarda dados clínicos versionados e imutáveis (como os termos de c
 
 ## Arquivos do projeto citados (`origin/staging`)
 
-`frontend/src/planning/{regions,simulate,template,faceLandmarks,technique}.js`, `frontend/src/planning/CameraCapture.jsx`, `frontend/src/evolution/{PoseGuide.jsx,alignment.js,CompareCanvas.jsx}`, `backend/apps/clinical/models.py`, `backend/apps/patients/models.py`, `backend/api/routers/{plans,patients}.py`, `backend/apps/consent/models.py`, `README.md`.
+`frontend/src/planning/{regions,simulate,template,faceLandmarks,technique}.js`, `frontend/src/planning/CameraCapture.jsx`, `frontend/src/evolution/{PoseGuide.jsx,alignment.js,CompareStage.jsx}`, `backend/apps/clinical/models.py`, `backend/apps/patients/models.py`, `backend/api/routers/{plans,patients}.py`, `backend/apps/consent/models.py`, `README.md`.
