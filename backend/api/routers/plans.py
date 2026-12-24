@@ -7,7 +7,7 @@ from apps.patients.models import PatientPhoto
 
 from ..deps import current_user, get_patient_or_404
 from ..orm import orm
-from ..schemas import PlanIn, PlanOut, PlanSummaryOut, PlanTotals, PointOut
+from ..schemas import MapPointOut, PlanIn, PlanOut, PlanSummaryOut, PlanTotals, PointOut
 
 router = APIRouter(tags=["planejamento"])
 
@@ -83,12 +83,14 @@ def _replace_points(plan: FacialPlan, points) -> None:
 @orm
 def list_plans(patient_id: int, user: User = Depends(current_user)):
     patient = get_patient_or_404(user, patient_id)
-    plans = patient.plans.prefetch_related("points")
+    hidden = patient.anonymized_at is not None
     return [
         PlanSummaryOut(
-            id=p.id, title=p.title, photo_id=p.photo_id, created_at=p.created_at, applied_at=p.applied_at, totals=_totals(p)
+            id=plan.id, title=plan.title, photo_id=plan.photo_id, created_at=plan.created_at, applied_at=plan.applied_at,
+            totals=_totals(plan),
+            points=[] if hidden else [MapPointOut.model_validate(p) for p in plan.points.all() if p.amount > 0],
         )
-        for p in plans
+        for plan in patient.plans.prefetch_related("points")
     ]
 
 

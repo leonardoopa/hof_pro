@@ -215,6 +215,18 @@ class PlanOut(BaseModel):
     points: list[PointOut]
 
 
+class MapPointOut(ORM):
+    """O que o desenho do rosto precisa de um ponto do plano."""
+
+    region: str
+    treatment: str
+    x: float
+    y: float
+    amount: Amount
+    unit: str
+    point_key: str
+
+
 class PlanSummaryOut(BaseModel):
     id: int
     title: str
@@ -222,3 +234,4 @@ class PlanSummaryOut(BaseModel):
     created_at: datetime
     applied_at: datetime | None = None
     totals: PlanTotals
+    points: list[MapPointOut]  # só os com dose; vazio com os dados do paciente ocultos

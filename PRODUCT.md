@@ -56,7 +56,7 @@ pontas.
 - Nome HOF PRO e logotipo "HOF" em traço muito fino, com letras bem espaçadas.
 - Paleta lavanda, vinda do mockup do responsável: evoluir, não trocar.
 - Texto em português do Brasil, direto, sem jargão de software e sem promessa de resultado.
-- A foto de referência (`frontend/public/reference-face.jpg`) é o rosto do planejamento.
+- O retrato de referência (`frontend/public/reference-face.webp`, sem fundo; original em `frontend/src/planning/fixtures/reference-face.jpg`) é o rosto do planejamento.
 
 ## Evidence on Hand
 

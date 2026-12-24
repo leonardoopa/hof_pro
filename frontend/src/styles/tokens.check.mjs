@@ -34,6 +34,7 @@ const PAIRS = [
   ...['--ok', '--warn', '--danger'].flatMap((c) => [[c, `${c}-soft`], [c, '--surface'], ['--text', `${c}-soft`]]),
   ['--text', '--frame'], ['--frame-muted', '--frame'], ['--field-text', '--field'], ['--field-muted', '--field'],
   ['--text', '--primary-soft'], ['--muted', '--primary-soft'], ['--primary-strong', '--primary-soft'],
+  ['--text', '--studio-low'], ['--muted', '--studio-low'], ['--muted', '--studio'], ['--warn', '--studio-low'], ['--warn', '--studio'], ['--warn', '--bg'],
   ['--on-primary', '--primary'], ['--on-primary', '--primary-strong'], ['--toast-text', '--toast-bg'],
   ...['botox', 'preenchimento', 'bioestimulador', 'skinbooster', 'outro'].map((t) => ['--on-t', `--t-${t}`]),
 ]

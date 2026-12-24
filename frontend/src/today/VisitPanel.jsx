@@ -41,7 +41,7 @@ function FaceMap({ plan }) {
           <ul>
             {byTreatment(plan.points).map((t) => (
               <li key={t.key}>
-                <i className="t-dot" style={{ background: t.color }} aria-hidden="true" />
+                <i className="t-dot" style={{ '--c': t.color }} aria-hidden="true" />
                 {t.label} {formatAmount(t.amount)} {t.unit}
               </li>
             ))}

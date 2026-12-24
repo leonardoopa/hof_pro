@@ -1,74 +1,173 @@
-/* ---------- planejamento: o rosto é a tela; os controles ficam sobre a imagem ---------- */
+/* ---------- planejamento: o rosto é a tela ----------
+   Uma linha de ações, e dali até o fim da folha um fundo de estúdio, de ponta a ponta, com o rosto inteiro no meio.
+   A folha vira coluna para o estúdio ocupar a altura que sobra, seja qual for o alto da ficha. */
+.main:has(> .planning) {
+  display: flex;
+  flex-direction: column;
+}
+.patient-band:has(~ .planning) {
+  margin-bottom: 0;
+}
 .planning {
   --glass: color-mix(in srgb, var(--surface) 84%, transparent);
-  display: grid;
-  gap: var(--space-5);
+  display: flex;
+  flex: 1;
+  flex-direction: column;
 }
-.planner-head {
+.planning > .alert {
+  margin-bottom: var(--space-3);
+}
+
+.planner-bar {
+  position: sticky;
+  top: 0;
+  z-index: 8;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3) var(--space-4);
-  margin-bottom: var(--space-4);
+  gap: 6px;
+  margin-inline: calc(-1 * var(--main-x));
+  padding: 12px var(--main-x);
+  background: var(--bg);
 }
-.planner-title {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
+.planner-bar > .plan-sum,
+.bar-gap {
   margin-right: auto;
 }
-.planner-title strong {
-  display: block;
-  font-size: var(--text-base);
+.planner-bar > .region-jump {
+  width: 178px;
+}
+.planner-bar .btn.primary {
+  margin-left: 6px;
+}
+.count {
+  min-width: 20px;
+  padding: 1px 6px;
+  border-radius: var(--radius-pill);
+  background: var(--primary-soft);
+  color: var(--primary-strong);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.has-notes {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--primary);
+}
+
+/* ---------- quanto o plano soma ---------- */
+.plan-sum .totals {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0;
+}
+.plan-sum .totals.empty,
+.plan-sum .zero {
+  display: none;
 }
 .planner-status {
-  display: block;
-  min-height: 16px;
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  margin: 0;
   color: var(--muted);
   font-size: var(--text-sm);
 }
-.totals {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+.planner-status svg {
+  flex: none;
+  align-self: center;
 }
-.totals span {
-  padding: 4px 11px;
-  border-radius: var(--radius-pill);
-  background: var(--surface-soft);
+.planner-status.dirty {
+  color: var(--warn);
+  font-weight: var(--weight-medium);
+}
+/* na barra (tela estreita): uma linha de números e o estado embaixo */
+.planner-bar .totals {
+  gap: 0 14px;
+  font-size: 24px;
+  line-height: 1.1;
+}
+.planner-bar .planner-status {
+  font-size: var(--text-xs);
+}
+.planner-bar .plan-legend {
+  display: none;
+}
+/* na barra o cadeado já diz; o leitor de tela ouve a frase */
+.planner-bar .locked-note {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+/* ao lado do rosto (tela larga): números grandes sobre o fundo de estúdio */
+.planner > .plan-sum {
+  grid-area: face;
+  z-index: 2;
+  align-self: start;
+  justify-self: start;
+  margin: 26px 0 0 var(--main-x);
+}
+.planner > .plan-sum .totals {
+  flex-direction: column;
+  font-size: var(--text-4xl);
+  line-height: 1.12;
+}
+.planner > .plan-sum .totals :last-child {
+  font-size: var(--text-2xl);
+  color: var(--muted);
+}
+.planner > .plan-sum .planner-status {
+  margin-top: 10px;
+}
+.plan-legend {
+  display: grid;
+  gap: 6px;
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
   font-size: var(--text-sm);
+}
+.plan-legend li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.plan-legend b {
+  color: var(--text);
   font-weight: var(--weight-semibold);
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.planner-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
 }
 
-/* rosto e, com uma região aberta, os pontos dela ao lado (em tela larga) ou abaixo */
+/* ---------- estúdio: o rosto e, com uma região aberta, os pontos dela ao lado (tela larga) ou abaixo ---------- */
 .planner {
+  position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-4);
-  align-items: start;
+  flex: 1;
+  grid-template: 'face' 1fr 'zone' auto / minmax(0, 1fr);
+  margin: 0 calc(-1 * var(--main-x)) -64px;
 }
-@media (min-width: 1101px) {
-  .planner {
-    grid-template-columns: minmax(0, 1fr) 0px;
-    column-gap: 0;
-    transition: grid-template-columns 0.45s var(--ease), column-gap 0.45s var(--ease);
-  }
-  .planner.zoomed {
-    grid-template-columns: minmax(0, 1fr) 340px;
-    column-gap: var(--space-5);
-  }
+.studio {
+  grid-area: face;
+  display: grid;
+  align-items: end;
+  min-width: 0;
+  min-height: clamp(320px, 46vh, 640px);
+  background: linear-gradient(var(--studio), var(--studio-low));
+}
+.planning:not(.zoomed) .studio {
+  container-type: size;
 }
 .planner-stage {
-  --stage-h: clamp(480px, calc(100vh - 64px), 1100px);
+  --stage-h: 100cqh;
   position: relative;
-  scroll-margin: var(--space-4);
+  scroll-margin: 76px var(--space-4) var(--space-4);
   width: min(100%, calc(var(--stage-h) * var(--aspect)));
   margin: 0 auto;
 }
@@ -78,6 +177,206 @@
 /* o rosto e o que fica sobre ele (ferramentas, dica): no celular a barra e o painel saem de cima do rosto */
 .stage-frame {
   position: relative;
+}
+.zoomed .studio {
+  align-items: start;
+  padding: var(--space-4);
+}
+/* com o painel do ponto embaixo, o rosto ampliado encolhe para os dois caberem na tela */
+.zoomed .planner-stage {
+  --stage-h: clamp(400px, calc(100vh - 310px), 1100px);
+}
+.zoomed .stage {
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.zone-panel {
+  grid-area: zone;
+  padding: var(--space-5) var(--main-x) 64px;
+}
+@media (min-width: 1200px) {
+  .planner {
+    grid-template: 'face sum' auto 'face zone' 1fr / minmax(0, 1fr) 0px;
+    transition: grid-template-columns 0.45s var(--ease);
+  }
+  .zoomed .planner {
+    grid-template-columns: minmax(0, 1fr) calc(364px + var(--main-x));
+  }
+  .zoomed .planner > .plan-sum {
+    grid-area: sum;
+    margin: 18px 0 0 24px;
+  }
+  .zoomed .planner > .plan-sum .totals {
+    flex-direction: row;
+    gap: 0 18px;
+    align-items: baseline;
+    font-size: 28px;
+  }
+  .zoomed .planner > .plan-sum .totals :last-child {
+    font-size: 21px;
+  }
+  .zoomed .planner > .plan-sum .planner-status {
+    margin-top: 2px;
+  }
+  .zoomed .planner > .plan-sum .plan-legend {
+    display: none;
+  }
+  .zone-panel {
+    padding: 18px var(--main-x) 64px 24px;
+  }
+}
+@media (max-width: 900px) {
+  .planner {
+    /* a folha termina onde começa a barra de baixo */
+    margin-bottom: -32px;
+  }
+  .planner-stage {
+    scroll-margin-bottom: 80px;
+  }
+}
+@media (max-width: 700px) {
+  /* o menu abre a partir da borda da barra, e não do botão, para caber na tela */
+  .planner-bar .action-menu {
+    position: static;
+  }
+  .planner-bar .action-list {
+    top: calc(100% + 4px);
+    right: var(--main-x);
+  }
+  .planner-bar {
+    flex-wrap: nowrap;
+    padding-block: 8px;
+  }
+  .planner-bar .btn {
+    padding-inline: 14px;
+    white-space: nowrap;
+  }
+  .planner-bar .plan-sum {
+    min-width: 0;
+  }
+  /* a dose cabe numa linha; as áreas estão desenhadas no rosto */
+  .planner-bar .totals:not(.empty) :last-child {
+    display: none;
+  }
+  .zoomed .studio {
+    padding: 0 var(--space-3) var(--space-3);
+  }
+  .zoomed .planner-stage {
+    --stage-h: clamp(320px, calc(100vh - 450px), 1100px);
+  }
+}
+
+/* ---------- sessões anteriores ---------- */
+.sessions-panel {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 9;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  width: min(392px, calc(100% - 24px));
+  max-height: calc(100% - 24px);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+  animation: hud-fade var(--dur-slow) var(--ease);
+}
+.sessions-panel:focus {
+  outline: none;
+}
+.sessions-panel header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 10px 6px 20px;
+}
+.sessions-panel h3 {
+  font-size: var(--text-xl);
+}
+.sessions-panel ul {
+  margin: 0;
+  padding: 0 20px 8px;
+  overflow-y: auto;
+  list-style: none;
+}
+.sessions-panel li {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr);
+  gap: 12px 16px;
+  padding: 14px 0 18px;
+}
+.sessions-panel li + li {
+  border-top: 1px solid var(--line);
+}
+.session-face {
+  display: grid;
+  place-items: center;
+  height: 122px;
+  border-radius: var(--radius-sm);
+}
+.session-face .line-face {
+  height: 100px;
+}
+.session-text p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.session-text h4 {
+  margin: 0 0 2px;
+  font-size: 24px;
+  line-height: 1.15;
+}
+.session-text .num {
+  font-weight: var(--weight-medium);
+}
+.session-actions {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  gap: 8px;
+}
+.session-actions .btn {
+  flex: 1;
+}
+.session-actions [aria-pressed='true'] {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+/* sessão vista por baixo: aro vazado na cor do tratamento, e a dose de antes na região ampliada */
+.past-mark {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--c);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.72);
+  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.8);
+  color: #2a2236;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+  transform: translate(-50%, -50%) scale(calc(1 / var(--s)));
+  pointer-events: none;
+}
+.past-mark.near {
+  width: 34px;
+  height: 34px;
+}
+.hud-under {
+  position: absolute;
+  bottom: var(--space-3);
+  left: 50%;
+  z-index: 6;
+  gap: 4px;
+  padding: 0 2px 0 16px;
+  animation: none;
+  transform: translateX(-50%);
+  white-space: nowrap;
 }
 
 /* ---------- tratamentos ---------- */
@@ -164,6 +463,11 @@
   background: var(--glass);
   backdrop-filter: blur(10px);
 }
+.stage-toolbar .yesno button {
+  min-width: 0;
+  padding-inline: 12px;
+  text-transform: capitalize;
+}
 
 .stage {
   position: relative;
@@ -171,8 +475,6 @@
   aspect-ratio: var(--aspect);
   margin: 0 auto;
   overflow: hidden;
-  border-radius: var(--radius-sm);
-  background: var(--stage-bg);
   user-select: none;
   -webkit-user-select: none;
 }
@@ -225,7 +527,7 @@
 .hotspot.filled::before {
   inset: 0;
   border-width: 2px;
-  background: var(--primary);
+  background: var(--c, var(--primary));
 }
 .hotspot.hover,
 .hotspot:hover {
@@ -398,82 +700,6 @@
   min-height: 18px;
 }
 
-/* ---------- painel lateral ---------- */
-.summary {
-  display: grid;
-  gap: 10px;
-  margin: 0 0 var(--space-4);
-}
-.summary > div {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: var(--space-3);
-}
-.summary dt {
-  color: var(--muted);
-  font-size: var(--text-md);
-}
-.summary dd {
-  margin: 0;
-  font-size: var(--text-lg);
-  font-weight: var(--weight-semibold);
-}
-
-.region-list {
-  display: grid;
-  gap: var(--space-1);
-}
-.region-add {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--space-2);
-  margin-top: var(--space-3);
-}
-.region-add label {
-  display: grid;
-  gap: var(--space-1);
-  flex: 1;
-  min-width: 160px;
-  font-size: var(--text-sm);
-  color: var(--muted);
-}
-.region-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 10px var(--space-3);
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  text-align: left;
-  font-weight: var(--weight-medium);
-}
-.region-row:hover,
-.region-row.hover {
-  background: var(--primary-soft);
-}
-.region-row b {
-  color: var(--primary-strong);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-semibold);
-}
-.region-row b.muted {
-  color: var(--muted);
-  font-weight: var(--weight-regular);
-}
-.region-group {
-  padding: var(--space-2) var(--space-3) 2px;
-  color: var(--muted);
-  font-size: var(--text-xs);
-  font-weight: var(--weight-semibold);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-.region-group:first-child {
-  padding-top: 0;
-}
 .risk-note {
   display: flex;
   gap: 6px;
@@ -584,7 +810,6 @@
 
 /* ---------- microinterações ---------- */
 .treatment,
-.region-row,
 .prow,
 .hotspot,
 .pt {
@@ -608,13 +833,24 @@
 
 /* ---------- mobile ---------- */
 @media (max-width: 560px) {
-  .planner-card {
-    padding: var(--space-3);
-  }
-  /* no celular a barra da região fica acima da imagem, para sobrar rosto */
+  /* no celular a barra da região fica acima da imagem, para sobrar rosto; voltar é só a seta */
   .stage-toolbar {
     position: static;
-    margin-bottom: var(--space-2);
+    margin-block: var(--space-2);
+  }
+  .back-to-face {
+    width: 44px;
+    padding: 0;
+  }
+  .back-to-face span {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+  }
+  .stage-toolbar .yesno {
+    margin-left: auto;
   }
   .stage-toolbar > * {
     box-shadow: none;
@@ -623,9 +859,6 @@
     padding-inline: 4px;
     background: none;
     backdrop-filter: none;
-  }
-  .stage-toolbar .yesno {
-    background: var(--bg);
   }
   .split input {
     width: 100px;
@@ -682,18 +915,14 @@
   gap: var(--space-2);
   margin-top: var(--space-3);
 }
-/* Com o painel embaixo, o rosto ampliado encolhe para os dois caberem na tela. */
-@media (min-width: 561px) {
-  .planner.zoomed .planner-stage {
-    --stage-h: clamp(420px, calc(100vh - 300px), 1100px);
-  }
-}
 .hud-bottom .treatments {
   justify-content: flex-start;
   gap: 6px;
   margin: 0;
 }
 .hud-bottom .treatment {
+  gap: 6px;
+  padding: 6px 11px;
   animation: chip-in 0.4s var(--ease) both;
   animation-delay: calc(var(--i) * 40ms);
 }
@@ -807,11 +1036,34 @@
   border-color: var(--line-strong);
 }
 .hud-point.pending .badge {
-  margin: 4px 0 0 4px;
+  margin-left: 4px;
 }
 .hud-point.pending .picker {
-  padding-top: 4px;
   border-top: 0;
+}
+/* pendente: a pergunta divide a primeira linha com o número e o remover; os tratamentos usam a largura toda */
+.hud-point.pending > .badge,
+.hud-point.pending > .hud-remove {
+  grid-row: 1;
+  z-index: 1;
+}
+.hud-point.pending > .badge {
+  grid-column: 1;
+  margin-top: 10px;
+}
+.hud-point.pending > .hud-remove {
+  grid-column: 3;
+}
+.hud-point.pending .picker {
+  grid-row: 1;
+  grid-column: 1 / -1;
+  padding-top: 0;
+}
+.hud-point.pending .picker-title {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 52px 0 36px;
 }
 .hud-point.pending .picker-title,
 .hud-next-picker .picker-title {
@@ -900,18 +1152,12 @@
 /* painel da região aberta */
 .zone-panel {
   min-width: 0;
-  animation: panel-in 0.4s var(--ease) both;
+  animation: panel-up 0.4s var(--ease) both;
 }
-@media (min-width: 1101px) {
+@media (min-width: 1200px) {
   .zone-panel {
-    max-height: clamp(480px, calc(100vh - 64px), 1100px);
+    max-height: clamp(480px, calc(100vh - 140px), 1100px);
     overflow-y: auto;
-    padding-right: 4px;
-  }
-}
-@media (max-width: 1100px) {
-  .zone-panel {
-    animation-name: panel-up;
   }
 }
 
@@ -938,12 +1184,6 @@
     transform: scale(0.9);
   }
 }
-@keyframes panel-in {
-  from {
-    opacity: 0;
-    transform: translateX(18px);
-  }
-}
 @keyframes panel-up {
   from {
     opacity: 0;
@@ -965,12 +1205,6 @@
 
 /* celular: a faixa de tratamentos rola de lado e a dica quebra linha, sem sair da imagem */
 @media (max-width: 560px) {
-  .planner-head {
-    gap: var(--space-2);
-  }
-  .totals span {
-    padding: 4px 9px;
-  }
   /* no celular o painel ocupa a largura toda, com alvo de toque de 44 px */
   .hud-bottom {
     margin-top: var(--space-2);
@@ -990,30 +1224,6 @@
   .hud-card .icon-btn {
     width: 44px;
     height: 44px;
-  }
-  /* pendente: a pergunta divide a primeira linha com o número e o remover; os tratamentos usam a largura toda */
-  .hud-point.pending > .badge,
-  .hud-point.pending > .hud-remove {
-    grid-row: 1;
-    z-index: 1;
-  }
-  .hud-point.pending > .badge {
-    grid-column: 1;
-    margin-top: 10px;
-  }
-  .hud-point.pending > .hud-remove {
-    grid-column: 3;
-  }
-  .hud-point.pending .picker {
-    grid-row: 1;
-    grid-column: 1 / -1;
-    padding-top: 0;
-  }
-  .hud-point.pending .picker-title {
-    display: flex;
-    align-items: center;
-    min-height: 44px;
-    padding: 0 52px 0 36px;
   }
   .hud-next-picker > .icon-btn {
     grid-row: 1;
@@ -1126,19 +1336,6 @@
     opacity: 0;
     transform: scale(2.3);
   }
-}
-
-.region-jump {
-  width: auto;
-  min-width: 160px;
-}
-.has-notes {
-  display: inline-block;
-  width: 7px;
-  height: 7px;
-  margin-left: 4px;
-  border-radius: 50%;
-  background: var(--primary);
 }
 
 @media (max-width: 560px) {

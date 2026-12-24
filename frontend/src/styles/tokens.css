@@ -49,6 +49,8 @@
   --toast-bg: #2a2236;
   --toast-text: #ffffff;
   --stage-bg: #efecf3;
+  --studio: #f8f5fd; /* fundo atrás do retrato do planejamento */
+  --studio-low: #ebe4f7;
   --face-line: #6c509c;
   --dot-ring: #ffffff;
   --focus: #6c509c;
@@ -147,6 +149,8 @@
   --toast-bg: #eee9f6;
   --toast-text: #1d1530;
   --stage-bg: #2b2438;
+  --studio: #2b2440;
+  --studio-low: #1f182c;
   --face-line: #b9a2e8;
   --dot-ring: #221b30;
   --focus: #d0c0f5;
@@ -192,6 +196,8 @@
     --toast-bg: #eee9f6;
     --toast-text: #1d1530;
     --stage-bg: #2b2438;
+    --studio: #2b2440;
+    --studio-low: #1f182c;
     --face-line: #b9a2e8;
     --dot-ring: #221b30;
     --focus: #d0c0f5;

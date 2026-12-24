@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Literal
 
-from .schemas import ORM, Amount, PlanTotals
+from .schemas import ORM, MapPointOut, PlanTotals
 
 
 class AlertOut(ORM):
@@ -9,18 +9,6 @@ class AlertOut(ORM):
     label: str
     detail: str
     level: Literal["alergia", "atencao"]
-
-
-class MapPointOut(ORM):
-    """O que o desenho do rosto precisa de um ponto do plano."""
-
-    region: str
-    treatment: str
-    x: float
-    y: float
-    amount: Amount
-    unit: str
-    point_key: str
 
 
 class FaceMapOut(ORM):

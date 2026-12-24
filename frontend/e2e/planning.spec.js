@@ -141,8 +141,15 @@ async function tapStage(page, fx, fy) {
   return { x: stage.x + position.x, y: stage.y + position.y }
 }
 
-async function openRegion(page, label) {
+/** "Ir para região" fica na barra; em tela estreita, dentro de "Mais opções do plano". */
+async function jumpTo(page, label) {
+  const more = page.getByRole('button', { name: 'Mais opções do plano' })
+  if (await more.isVisible()) await more.click()
   await regionJump(page).selectOption({ label })
+}
+
+async function openRegion(page, label) {
+  await jumpTo(page, label)
   await expect(page.locator('.stage-toolbar strong')).toHaveText(label)
   await settled(page)
   await pageSettled(page)
@@ -520,7 +527,7 @@ for (const { width, height } of [
       await opens(toward(sulcoD, fossaD, 0.35), 'Nasolabial', 'Lado direito')
       await opens(centerOf('gengival', 'D'), 'Sorriso gengival (LLSAN)', 'Lado direito')
 
-      await regionJump(page).selectOption({ label: 'Fossa piriforme' })
+      await jumpTo(page, 'Fossa piriforme')
       await expect(page.locator('.risk-note')).toHaveText('Preenchedor: risco vascular alto (artéria angular).')
       expect(appErrors(errors)).toEqual([])
     })
@@ -1150,12 +1157,12 @@ test.describe('marcar como aplicado', () => {
     const dialog = page.getByRole('dialog', { name: 'Marcar como aplicado' })
     await dialog.getByRole('button', { name: 'Marcar como aplicado' }).click()
     await expect(dialog).toHaveCount(0)
-    await expect(page.locator('.alert.ok')).toContainText('Aplicado em')
+    await expect(page.locator('.planner-status')).toContainText('Aplicado em')
     await expect(page.getByRole('status').filter({ hasText: 'Aplicado. 1 baixa(s) no estoque' })).toBeVisible()
 
     const lots = await api.get('/inventory/lots?available=true')
     expect(lots.find((l) => l.id === lot.id).balance).toBeCloseTo(9.8)
-    await expect(saveButton(page)).toBeDisabled()
+    await expect(saveButton(page), 'plano travado não oferece salvar').toHaveCount(0)
 
     await page.getByRole('button', { name: 'Novo plano a partir deste' }).click()
     await expect(saveButton(page)).toBeEnabled()
@@ -1173,8 +1180,8 @@ test.describe('marcar como aplicado', () => {
 
   test('plano aplicado não deixa editar os pontos na tela', async ({ page }) => {
     const { errors } = await openWithPlan(page, everyRegionFilled(), { apply: true })
-    await expect(page.locator('.alert.ok')).toContainText('Plano travado')
-    await expect(saveButton(page)).toBeDisabled()
+    await expect(page.locator('.planner-status')).toContainText('Plano travado')
+    await expect(saveButton(page)).toHaveCount(0)
     await openRegion(page, 'Testa')
     await expect.soft(plus(page, 0), 'botão de aumentar num plano travado').toBeDisabled()
     await expect.soft(amountInput(page, 0), 'campo de quantidade num plano travado').toBeDisabled()

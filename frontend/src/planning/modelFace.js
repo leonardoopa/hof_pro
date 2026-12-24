@@ -1,6 +1,7 @@
-// Rosto de referência: um retrato frontal de estúdio (frontend/public/reference-face.jpg), para planejar sem a foto do paciente.
-// O arquivo foi preparado a partir da imagem de referência do projeto: girado, recortado em cabeça e ombros, com as
-// linhas-guia e os pontos do mockup retirados.
+// Rosto de referência: um retrato frontal de estúdio, para planejar sem a foto do paciente.
+// O original (fixtures/reference-face.jpg) foi preparado a partir da imagem de referência do projeto: girado, recortado em
+// cabeça e ombros, com as linhas-guia e os pontos do mockup retirados. A tela usa public/reference-face.webp, o mesmo
+// quadro com o fundo transparente.
 //
 // MODEL_TEMPLATE guarda as posições sugeridas já calculadas para essa imagem: são as mesmas que `buildTemplate`
 // (template.js) gera a partir dos 478 pontos do MediaPipe, gravadas uma vez para o rosto de referência abrir igual em
@@ -95,7 +96,7 @@ export const MODEL_TEMPLATE = ROWS.map(([region, side, point_key, x, y]) => ({ r
 
 /** Substituto de uma imagem carregada: o palco só precisa de `src` e do tamanho natural. */
 export const MODEL_FACE = {
-  src: '/reference-face.jpg',
+  src: '/reference-face.webp',
   naturalWidth: W,
   naturalHeight: H,
   isModel: true,
