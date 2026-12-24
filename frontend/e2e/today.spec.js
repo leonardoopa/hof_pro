@@ -1,19 +1,8 @@
 // Hoje: a fila do dia, com o próximo atendimento já aberto. O relógio do navegador para às 10h do dia do servidor.
 import { expect, test } from '@playwright/test'
-import { collectPageErrors, createPatient, createPlan, saveAnamnesis, signIn } from './helpers.js'
+import { book, collectPageErrors, createPatient, createPlan, saveAnamnesis, signIn, stopClock } from './helpers.js'
 
 test.use({ timezoneId: 'America/Sao_Paulo' })
-
-/** Para o relógio às 10h e devolve at('14:00', dias) no dia do servidor. */
-async function stopClock(page, api) {
-  const { date } = await api.get('/today')
-  const at = (time, days = 0) => new Date(+new Date(`${date}T${time}:00-03:00`) + days * 86_400_000)
-  await page.clock.setFixedTime(at('10:00'))
-  return at
-}
-
-const book = (api, starts, body) =>
-  api.post('/appointments', { starts_at: starts.toISOString(), ends_at: new Date(+starts + 1_800_000).toISOString(), ...body })
 
 const queue = (page) => page.getByRole('list', { name: 'Atendimentos de hoje' })
 const tasks = (page) => page.getByRole('list', { name: 'Entre um atendimento e outro' })

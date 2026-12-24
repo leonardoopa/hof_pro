@@ -9,7 +9,7 @@ import TodayPage from './today/TodayPage'
 
 // Cada tela chega quando é aberta; as outras vêm em seguida, com a tela parada, para a próxima troca ser imediata.
 const screens = {
-  AgendaPage: () => import('./pages/AgendaPage'),
+  AgendaPage: () => import('./agenda/AgendaPage'),
   AnamnesisStep: () => import('./pages/AnamnesisStep'),
   ConsentStep: () => import('./pages/ConsentStep'),
   InventoryPage: () => import('./pages/InventoryPage'),

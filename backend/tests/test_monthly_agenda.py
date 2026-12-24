@@ -106,6 +106,58 @@ def test_create_list_and_audit(client, auth, patient):
     assert AccessLog.objects.filter(resource="agendamento", action="criar").count() == 2
 
 
+def test_list_brings_phone_and_face_map(client, auth):
+    """Para pedir a confirmação e mostrar o rosto sem abrir a ficha."""
+    maria = client.post("/api/patients", json={"full_name": "Maria", "phone": "(11) 98888-7777"}, headers=auth).json()
+    points = [{"region": "testa", "treatment": "botox", "x": 0.5, "y": 0.3, "amount": 4}, {"region": "boca", "treatment": "preenchimento", "x": 0.5, "y": 0.7, "amount": 0}]
+    assert client.post(f"/api/patients/{maria['id']}/plans", json={"points": points}, headers=auth).status_code == 201
+    book(client, auth, patient_id=maria["id"], notes="Prefere a tarde")
+    book(client, auth, hour=14, lead_name="Joana", lead_phone="(11) 97777-0000")
+    first, lead = client.get(f"/api/appointments?{rng()}", headers=auth).json()
+    assert (first["phone"], first["hidden"]) == ("(11) 98888-7777", False)
+    assert [(p["region"], p["treatment"]) for p in first["map"]["points"]] == [("testa", "botox")]  # só o que tem dose
+    assert (lead["phone"], lead["map"], lead["hidden"]) == ("(11) 97777-0000", None, False)
+
+
+def test_hidden_patient_has_no_phone_notes_or_map_in_the_agenda(client, auth, patient):
+    points = [{"region": "testa", "treatment": "botox", "x": 0.5, "y": 0.3, "amount": 4}]
+    client.post(f"/api/patients/{patient['id']}/plans", json={"points": points}, headers=auth)
+    booked = book(client, auth, patient_id=patient["id"], notes="Ligar para a filha").json()
+    assert client.post(f"/api/patients/{patient['id']}/anonymize", headers=auth).status_code == 200
+    row = client.get(f"/api/appointments?{rng()}", headers=auth).json()[0]
+    assert (row["phone"], row["notes"], row["map"], row["hidden"]) == ("", "", None, True)
+    # mudar o horário não toca na observação guardada
+    s, e = slot(16)
+    assert client.patch(f"/api/appointments/{booked['id']}", json={"starts_at": s, "ends_at": e}, headers=auth).json()["notes"] == ""
+    assert Appointment.objects.get(pk=booked["id"]).notes == "Ligar para a filha"
+
+
+def test_agenda_costs_the_same_for_a_full_week(client, auth, setup, django_assert_num_queries):
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    from api.routers.appointments import list_appointments
+    from apps.clinical.models import FacialPlan, PlanPoint
+
+    user, _ = setup
+    today = timezone.localdate()
+
+    def fill(hours):
+        for h in hours:
+            p = Patient.objects.create(owner=user, full_name=f"Paciente {h}")
+            PlanPoint.objects.create(plan=FacialPlan.objects.create(patient=p, created_by=user), region="testa", treatment="botox", x=0.5, y=0.3, amount=2)
+            s, e = slot(h)
+            Appointment.objects.create(owner=user, patient=p, starts_at=s, ends_at=e)
+
+    read = getattr(list_appointments, "__wrapped__", list_appointments)
+    fill([8])
+    with CaptureQueriesContext(connection) as one:
+        read(date_from=today, date_to=today + timedelta(days=3), user=user)
+    fill(range(9, 15))
+    with django_assert_num_queries(len(one)):
+        assert len(read(date_from=today, date_to=today + timedelta(days=3), user=user)) == 7
+
+
 def test_conflict_and_cancel_frees_slot(client, auth):
     first = book(client, auth, lead_name="A")
     assert first.status_code == 201

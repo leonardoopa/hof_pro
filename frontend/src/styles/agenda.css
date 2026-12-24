@@ -1,24 +1,634 @@
-/* Agenda semanal: grade simples em CSS. Usa as variáveis de tokens.css. */
-.agenda-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
-.agenda-bar h2 { margin: 0 8px; font-size: 16px; }
-.agenda-scroll { overflow-x: auto; }
-.agenda-grid { display: grid; grid-template-columns: 52px repeat(7, minmax(110px, 1fr)); min-width: 860px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
-.agenda-head { padding: 8px; text-align: center; font-size: 13px; color: var(--muted); border-bottom: 1px solid var(--line); }
-.agenda-head.today { color: var(--primary-strong); font-weight: 700; background: var(--primary-soft); }
-.agenda-hour { font-size: var(--text-xs); color: var(--muted); text-align: right; padding: 2px 6px; border-top: 1px solid var(--line); height: 48px; }
-.agenda-cell { position: relative; border-top: 1px solid var(--line); border-left: 1px solid var(--line); height: 48px; background: transparent; padding: 0; }
-.agenda-cell:hover { background: var(--primary-soft); }
-.agenda-slot { position: absolute; inset: 0; width: 100%; border: 0; background: transparent; padding: 0; cursor: pointer; }
-.agenda-slot:focus-visible { outline: none; box-shadow: var(--focus-ring); }
-.agenda-toggle { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
-.agenda-appt { position: absolute; z-index: 1; box-sizing: border-box; overflow: hidden; text-align: left; border: 0; border-radius: 8px; padding: 3px 6px; font-size: 12px; line-height: 1.25; background: var(--primary); color: var(--on-primary); cursor: pointer; }
-.agenda-appt small, .agenda-appt-name { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.agenda-appt small { opacity: 0.85; }
-.agenda-appt.confirmado { background: var(--ok); }
-.agenda-appt.realizado { background: var(--muted); }
-.agenda-appt.faltou { background: var(--warn); }
-.agenda-appt.cancelado { background: var(--danger-soft); color: var(--danger); text-decoration: line-through; }
-.agenda-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
-.agenda-form { display: grid; gap: 10px; }
-.agenda-row { display: flex; gap: 10px; flex-wrap: wrap; }
-.agenda-row > * { flex: 1; min-width: 130px; }
+/* Agenda: os dias em número grande na faixa lavanda e, embaixo, a grade de horas na folha branca. */
+.agenda {
+  --gutter: 60px;
+  --hour: 56px;
+}
+.agenda.dia {
+  --hour: 64px;
+}
+
+/* ---------- cabeçalho ---------- */
+.agenda-top {
+  display: grid;
+  grid-template:
+    'title title new'
+    'nav period tools' / auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 18px 14px;
+  margin-bottom: var(--space-5);
+}
+.agenda-top h1 {
+  grid-area: title;
+}
+.agenda-new {
+  grid-area: new;
+  justify-self: end;
+}
+.agenda-nav {
+  grid-area: nav;
+  display: flex;
+  gap: 6px;
+}
+.agenda-period {
+  grid-area: period;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 14px;
+}
+.agenda-period h2 {
+  font-family: var(--display);
+  font-size: 25px;
+  font-weight: var(--weight-regular);
+  line-height: 1.2;
+}
+.agenda-period h2::first-letter {
+  text-transform: uppercase;
+}
+.agenda-period p {
+  color: var(--muted);
+}
+.agenda-tools {
+  grid-area: tools;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.agenda-jump {
+  position: relative;
+}
+.agenda-jump:focus-within {
+  border-color: var(--primary);
+  box-shadow: var(--focus-ring);
+}
+.agenda-jump input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.agenda-jump input::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+
+/* ---------- dias ---------- */
+.agenda-band {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-sticky);
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  margin-inline: calc(-1 * var(--main-x));
+  padding: 8px var(--main-x) 0;
+  background: var(--primary-soft);
+}
+.agenda.semana .agenda-band {
+  padding-left: calc(var(--main-x) + var(--gutter));
+}
+.agenda-date {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 4px;
+  padding: 9px 2px 8px;
+  border-radius: var(--radius) var(--radius) 0 0;
+  color: var(--frame-muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  text-decoration: none;
+  transition: background-color var(--dur);
+}
+.agenda-date:hover {
+  background: color-mix(in srgb, var(--bg) 55%, transparent);
+}
+.agenda-date .figure {
+  display: grid;
+  place-items: center;
+  min-width: 54px;
+  height: 50px;
+  border-radius: var(--radius-pill);
+  color: var(--text);
+  font-size: 37px;
+}
+.agenda-date.is-today .figure {
+  background: var(--field);
+  color: var(--field-text);
+  font-size: 32px;
+}
+/* o dia aberto é a aba da grade logo abaixo */
+.agenda-date[aria-current] {
+  background: var(--bg);
+  color: var(--text);
+}
+.agenda-dots {
+  display: flex;
+  gap: 4px;
+  height: 5px;
+}
+.agenda-dots i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--primary);
+}
+.agenda.semana .agenda-band .agenda-dots {
+  display: none;
+}
+
+/* ---------- grade ---------- */
+.agenda-grid {
+  display: grid;
+  grid-template-columns: var(--gutter) repeat(var(--days), minmax(0, 1fr));
+  padding-top: 16px;
+}
+.agenda-hours {
+  position: relative;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+.agenda-hours span {
+  position: absolute;
+  top: calc(var(--top) * var(--hour));
+  right: 12px;
+  transform: translateY(-50%);
+}
+.agenda-hours .now {
+  color: var(--primary);
+  font-weight: var(--weight-semibold);
+}
+.agenda-day {
+  position: relative;
+  height: calc(var(--hours) * var(--hour) + 1px);
+  border-left: 1px solid var(--line);
+  background: linear-gradient(var(--line) 1px, transparent 1px) 0 0 / 100% var(--hour);
+}
+.agenda.semana .agenda-day:last-child {
+  border-right: 1px solid var(--line);
+}
+.agenda.semana .agenda-day.is-today {
+  background-color: color-mix(in srgb, var(--primary-soft) 42%, transparent);
+}
+.agenda-free {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.agenda-free:focus-visible {
+  outline-offset: -3px;
+}
+/* meia hora sob o ponteiro: onde o agendamento vai começar */
+.agenda-free span {
+  position: absolute;
+  top: calc(var(--top) * var(--hour) + 1px);
+  right: 3px;
+  left: 3px;
+  height: calc(var(--hour) / 2 - 1px);
+  padding: 3px 8px;
+  border-radius: 10px;
+  background: var(--primary-soft);
+  color: var(--primary-strong);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+  pointer-events: none;
+}
+/* passa por trás de quem está em atendimento, que já tem cor cheia */
+.agenda-now {
+  position: absolute;
+  top: calc(var(--top) * var(--hour) - 0.75px);
+  right: 0;
+  left: 0;
+  height: 1.5px;
+  background: var(--primary);
+  pointer-events: none;
+}
+.agenda-now::before {
+  content: '';
+  position: absolute;
+  top: -3.25px;
+  left: -4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: inherit;
+}
+
+/* ---------- agendamento ---------- */
+.agenda-appt {
+  --muted: var(--frame-muted);
+  border-radius: 10px;
+  background: var(--primary-soft);
+  color: var(--text);
+}
+.agenda-appt.ok {
+  background: var(--ok-soft);
+}
+.agenda-appt.ok .agenda-state,
+.agenda-key .ok {
+  color: var(--ok);
+}
+.agenda-appt.todo {
+  background: var(--warn-soft);
+}
+.agenda-appt.todo .agenda-state,
+.agenda-key .todo {
+  color: var(--warn);
+}
+.agenda-appt.now {
+  --muted: var(--on-primary);
+  --face-line: var(--on-primary);
+  background: var(--primary);
+  color: var(--on-primary);
+}
+.agenda-appt.done,
+.agenda-appt.off {
+  background: var(--surface-soft);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--muted);
+}
+.agenda-appt.canceled {
+  background: var(--bg);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  color: var(--muted);
+}
+.agenda-appt.canceled strong {
+  text-decoration: line-through;
+}
+.agenda-day .agenda-appt {
+  position: absolute;
+  z-index: 1;
+  top: calc(var(--top) * var(--hour) + 1px);
+  left: calc(100% * var(--lane) / var(--lanes) + 3px);
+  width: calc(100% / var(--lanes) - 6px);
+  height: max(22px, calc(var(--span) * var(--hour) - 1px));
+  container-type: size;
+}
+.agenda-open {
+  display: grid;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  color: inherit;
+  text-align: left;
+  transition: background-color var(--dur);
+}
+.agenda-day .agenda-open {
+  height: 100%;
+  overflow: hidden;
+}
+.agenda-open:hover {
+  background: color-mix(in srgb, currentColor 7%, transparent);
+}
+.agenda-open .line-face {
+  grid-area: face;
+}
+.agenda-time {
+  grid-area: time;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.agenda-open strong {
+  grid-area: name;
+}
+.agenda-kind {
+  grid-area: kind;
+  color: var(--muted);
+}
+.agenda-open strong,
+.agenda-kind {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.agenda-state {
+  grid-area: state;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--muted);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+}
+
+/* coluna da semana: hora, nome e o que é; a situação fica no ícone e no texto para leitor de tela */
+@container (max-width: 239px) {
+  .agenda-open {
+    grid-template:
+      'time state' 16px
+      'name name' auto
+      'kind kind' auto / minmax(0, 1fr) auto;
+    align-content: start;
+    padding: 4px 8px;
+    font-size: var(--text-xs);
+    line-height: 16px;
+  }
+  .agenda-open strong {
+    font-size: var(--text-sm);
+    font-weight: var(--weight-semibold);
+    line-height: 17px;
+  }
+  .agenda-open .line-face,
+  .agenda-ask {
+    display: none;
+  }
+  .agenda-time span,
+  .agenda-state span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+@container (max-width: 239px) and (max-height: 48px) {
+  .agenda-kind {
+    display: none;
+  }
+}
+@container (max-width: 239px) and (max-height: 36px) {
+  .agenda-open {
+    grid-template: 'time name state' 1fr / auto minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 6px;
+    padding-block: 0;
+  }
+}
+@container (max-width: 239px) and (min-height: 68px) {
+  .agenda-open strong {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+  }
+}
+
+/* dia e lista: com lugar, entra o rosto e a situação por extenso */
+@container (min-width: 240px) {
+  .agenda-open {
+    grid-template:
+      'face name name' auto
+      'face time kind' auto
+      'face state state' auto / 42px auto minmax(0, 1fr);
+    align-content: center;
+    column-gap: 12px;
+    padding: 6px 12px;
+    font-size: var(--text-md);
+    line-height: 1.35;
+  }
+  .agenda-open .line-face {
+    align-self: center;
+    width: 42px;
+  }
+  .agenda-open strong {
+    font-family: var(--display);
+    font-size: 20px;
+    font-weight: var(--weight-regular);
+    line-height: 1.2;
+  }
+  .agenda-ask {
+    position: absolute;
+    top: 50%;
+    right: 12px;
+    transform: translateY(-50%);
+  }
+  .agenda-appt:has(.agenda-ask) .agenda-open {
+    padding-right: 194px;
+  }
+}
+@container (min-width: 240px) and (max-height: 62px) {
+  .agenda-open {
+    grid-template:
+      'face name state' auto
+      'face time kind' auto / 32px auto minmax(0, 1fr);
+  }
+  .agenda-open .line-face {
+    width: 32px;
+  }
+}
+@container (min-width: 240px) and (max-height: 46px) {
+  .agenda-open {
+    grid-template: 'time name kind state' 1fr / auto auto minmax(0, 1fr) auto;
+    align-items: center;
+    padding-block: 0;
+  }
+  .agenda-open strong {
+    font-size: 18px;
+  }
+  .agenda-open .line-face,
+  .agenda-time span {
+    display: none;
+  }
+}
+@container (min-width: 620px) and (min-height: 47px) {
+  .agenda-open {
+    grid-template:
+      'face name state' auto
+      'face time kind' auto / 42px minmax(0, 300px) minmax(0, 1fr);
+  }
+  .agenda-state {
+    align-self: end;
+  }
+}
+
+/* situações da semana, embaixo da grade */
+.agenda-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+  margin: var(--space-5) 0 0 var(--gutter);
+  padding: 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  list-style: none;
+}
+.agenda-key li {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.agenda-key i {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 22px;
+  border-radius: 7px;
+}
+
+/* ---------- semana em lista (celular) ---------- */
+.agenda-list {
+  margin: 0 calc(-1 * var(--main-x));
+  padding: 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
+}
+.agenda-list > li {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  border-bottom: 1px solid var(--line);
+}
+.agenda-list .agenda-date {
+  border-radius: 0;
+  background: var(--primary-soft);
+}
+.agenda-list .agenda-dots {
+  display: none;
+}
+.agenda-list li > div {
+  display: grid;
+  align-content: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 8px var(--main-x) 8px 10px;
+}
+.agenda-list p {
+  padding-left: 12px;
+  color: var(--muted);
+}
+.agenda-list .agenda-appt {
+  position: relative;
+  container-type: inline-size;
+}
+.agenda-list .agenda-open {
+  min-height: 66px;
+}
+
+/* ---------- janela do agendamento ---------- */
+.agenda-form {
+  display: grid;
+  gap: 14px;
+}
+.agenda-form > .yesno {
+  justify-self: start;
+}
+.agenda-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.agenda-row.when {
+  grid-template-columns: minmax(0, 1.4fr) repeat(2, minmax(0, 1fr));
+}
+.agenda-situation {
+  display: grid;
+  gap: 12px;
+  padding-bottom: var(--space-4);
+  border-bottom: 1px solid var(--line);
+}
+.agenda-situation p {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 7px;
+  padding: 5px 13px;
+  font-weight: var(--weight-medium);
+}
+.agenda-situation > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.agenda-cancel {
+  margin-right: auto;
+}
+
+@media (max-width: 700px) {
+  .agenda {
+    --gutter: 48px;
+  }
+  .agenda.dia {
+    --hour: 78px;
+  }
+  .agenda-top {
+    grid-template:
+      'title title new'
+      'period period jump'
+      'view nav nav'
+      'canceled canceled canceled' / auto minmax(0, 1fr) auto;
+    gap: 12px;
+    margin-bottom: var(--space-4);
+  }
+  .agenda-nav {
+    justify-self: end;
+  }
+  .agenda-period {
+    display: block;
+  }
+  .agenda-period h2 {
+    font-size: 21px;
+  }
+  .agenda-tools {
+    display: contents;
+  }
+  .agenda-tools .yesno {
+    grid-area: view;
+  }
+  .agenda-jump {
+    grid-area: jump;
+    justify-self: end;
+  }
+  .agenda-canceled {
+    grid-area: canceled;
+    justify-self: start;
+  }
+  .agenda-new {
+    width: 48px;
+    min-height: 48px;
+    padding: 0;
+  }
+  .agenda-new span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .agenda-date .figure {
+    min-width: 44px;
+    height: 44px;
+    font-size: 30px;
+  }
+  .agenda-date.is-today .figure {
+    font-size: 26px;
+  }
+  .agenda-day {
+    margin-right: calc(-1 * var(--main-x) + 6px);
+  }
+  .agenda-ask {
+    right: 8px;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+  }
+  .agenda-ask span {
+    display: none;
+  }
+  .agenda-appt:has(.agenda-ask) .agenda-open {
+    padding-right: 58px;
+  }
+  .agenda-row.when {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .agenda-row.when > :first-child {
+    grid-column: 1 / -1;
+  }
+}
+@media (hover: none) {
+  .agenda-free span {
+    display: none;
+  }
+}

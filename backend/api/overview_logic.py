@@ -36,6 +36,19 @@ def map_points(plan_ids: list[int]) -> dict[int, list[dict]]:
     return out
 
 
+def maps_for(patient_ids: list[int]) -> dict[int, dict]:
+    """Mapa do rosto de cada paciente, pelo plano mais recente. Quem não tem plano ou está com dados ocultos fica de fora."""
+    plans = {
+        patient_id: (plan_id, photo_id)
+        for patient_id, plan_id, photo_id in Patient.objects.filter(pk__in=patient_ids, anonymized_at__isnull=True)
+        .annotate(plan_id=latest_plan("id"), plan_photo_id=latest_plan("photo_id"))
+        .values_list("id", "plan_id", "plan_photo_id")
+        if plan_id
+    }
+    points = map_points([plan_id for plan_id, _ in plans.values()])
+    return {patient_id: {"photo_id": photo_id, "points": points.get(plan_id, [])} for patient_id, (plan_id, photo_id) in plans.items()}
+
+
 def _used(plan: FacialPlan) -> list[PlanPoint]:
     return [p for p in plan.points.all() if p.amount > 0]
 

@@ -11,6 +11,7 @@ import Skeleton from '../components/Skeleton'
 import { useToast } from '../components/Toast'
 import { useMedia } from '../components/useMedia'
 import { useNow } from '../components/useNow'
+import { useRefresh } from '../components/useRefresh'
 import PatientDataModal from '../pages/PatientDataModal'
 import { clinicToday } from '../planning/technique'
 import { fromDay } from './dates'
@@ -19,28 +20,22 @@ import { TaskQueue, VisitQueue } from './QueueList'
 import TaskPanel from './TaskPanel'
 import VisitPanel from './VisitPanel'
 
-const STALE = 60_000
-
 /** A fila do dia. Relida ao voltar para a aba e quando o dia vira. */
 function useToday(now) {
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
-  const readAt = useRef(0)
-  const load = useCallback(() => {
-    readAt.current = Date.now()
-    return api
-      .today()
-      .then((next) => {
-        setData(next)
-        setError(null)
-      })
-      .catch(setError)
-  }, [])
+  const load = useRefresh(
+    useCallback(
+      () =>
+        api.today().then((next) => {
+          setData(next)
+          setError(null)
+        }, setError),
+      [],
+    ),
+  )
   useEffect(() => {
     load()
-    const onShow = () => document.visibilityState === 'visible' && Date.now() - readAt.current > STALE && load()
-    document.addEventListener('visibilitychange', onShow)
-    return () => document.removeEventListener('visibilitychange', onShow)
   }, [load])
   const turned = Boolean(data) && clinicToday(now) > data.date
   useEffect(() => {
@@ -128,7 +123,7 @@ export default function TodayPage() {
       navigate(`/pacientes/${id}/anamnese`)
     })
 
-  const edit = (v) => setForm({ ...v, lead_name: v.patient_id ? '' : v.name, lead_phone: v.patient_id ? '' : v.phone })
+  const edit = (v) => setForm({ ...v, patient_name: v.patient_id ? v.name : null, lead_name: v.patient_id ? '' : v.name, lead_phone: v.patient_id ? '' : v.phone })
   const book = ({ patient_id }) => setForm({ ...nextSlot(now, patient_id), kind: 'Revisão' })
 
   const detail = visit ? (
@@ -174,10 +169,12 @@ export default function TodayPage() {
       {form && (
         <AppointmentForm
           initial={form}
+          now={now}
           onClose={() => setForm(null)}
-          onSaved={() => {
+          onSaved={(note) => {
             setForm(null)
             load()
+            if (note) toast(note.text, { label: 'Desfazer', run: () => run(() => note.undo().then(load)) })
           }}
         />
       )}

@@ -86,3 +86,15 @@ export const createPlan = (api, patient, ...pairs) =>
   api.post(`/patients/${patient.id}/plans`, {
     points: pairs.map(([region, treatment], i) => ({ region, treatment, x: 0.4 + i * 0.05, y: 0.36, amount: 2 })),
   })
+
+/** Para o relógio do navegador às 10h e devolve at('14:00', dias) no dia do servidor. Pede timezoneId 'America/Sao_Paulo'. */
+export async function stopClock(page, api) {
+  const { date } = await api.get('/today')
+  const at = (time, days = 0) => new Date(+new Date(`${date}T${time}:00-03:00`) + days * 86_400_000)
+  await page.clock.setFixedTime(at('10:00'))
+  return at
+}
+
+/** Agendamento de meia hora a partir de `starts`. */
+export const book = (api, starts, body) =>
+  api.post('/appointments', { starts_at: starts.toISOString(), ends_at: new Date(+starts + 1_800_000).toISOString(), ...body })
