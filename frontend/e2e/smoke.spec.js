@@ -626,9 +626,8 @@ test('as abas seguem a ordem do atendimento', async ({ page }) => {
   await page.goto(`/pacientes/${patient.id}/anamnese`)
 
   const tabs = page.getByRole('navigation', { name: 'Etapas do atendimento' }).getByRole('link')
-  await expect(tabs).toHaveText(
-    ['Anamnese', 'Prontuário / Termos', 'Planejamento', 'Evolução', 'Resumo e Orientações', 'Intercorrências', 'Histórico'].map(
-      (label, i) => `${i + 1}${label}`,
-    ),
-  )
+  // depois do nome vem o estado da etapa, quando há um (patient-header.spec.js)
+  await expect(tabs).toHaveText([
+    /^Anamnese/, /^Prontuário \/ Termos/, /^Planejamento/, /^Evolução/, /^Resumo e Orientações/, /^Intercorrências/, /^Histórico/,
+  ])
 })

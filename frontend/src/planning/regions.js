@@ -218,6 +218,11 @@ export function pointLabel(region, key) {
 }
 export const treatmentOf = (key) => TREATMENTS.find((t) => t.key === key) ?? TREATMENTS[1]
 export const treatmentColor = (key) => treatmentOf(key).color
+/** "Botox, preenchimento e skinbooster" */
+export const treatmentLabels = (keys) =>
+  new Intl.ListFormat('pt-BR').format(
+    keys.map((key, i) => (i && key !== 'botox' ? treatmentOf(key).label.toLowerCase() : treatmentOf(key).label)),
+  )
 
 export const round2 = (n) => Math.round(n * 100) / 100
 /** Lê quantidade digitada: "0,3" e "0.3" valem o mesmo. Vazio ou inválido vale 0. */

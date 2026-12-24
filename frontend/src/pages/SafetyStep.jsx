@@ -338,7 +338,7 @@ function EventCard({ event, onChanged }) {
 }
 
 export default function SafetyStep() {
-  const { patient } = useOutletContext()
+  const { patient, refreshOverview } = useOutletContext()
   const [events, setEvents] = useState(null)
   const [applications, setApplications] = useState([])
   const [lots, setLots] = useState([])
@@ -389,7 +389,14 @@ export default function SafetyStep() {
       <ErrorList error={error} />
       {events && !events.length && <p className="inv-meta">Nenhuma intercorrência registrada.</p>}
       {events?.map((e) => (
-        <EventCard key={e.id} event={e} onChanged={(updated) => setEvents((list) => list.map((x) => (x.id === updated.id ? updated : x)))} />
+        <EventCard
+          key={e.id}
+          event={e}
+          onChanged={(updated) => {
+            setEvents((list) => list.map((x) => (x.id === updated.id ? updated : x)))
+            refreshOverview()
+          }}
+        />
       ))}
 
       {modal && (
@@ -402,6 +409,7 @@ export default function SafetyStep() {
           onSaved={() => {
             setModal(null)
             load()
+            refreshOverview()
           }}
         />
       )}

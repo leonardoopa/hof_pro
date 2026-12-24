@@ -73,3 +73,16 @@ export async function syntheticPhoto(page, { width = 800, height = 1000 } = {}) 
   )
   return { name: 'sintetica.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(dataUrl.split(',')[1], 'base64') }
 }
+
+/** Anamnese salva com "não" em tudo, menos nas chaves de `yes` ({ alergias: 'Dipirona' }). */
+export async function saveAnamnesis(api, patient, yes = {}) {
+  const questions = (await api.get('/anamnesis/questions')).filter((q) => q.section === 'saude')
+  const answers = questions.map((q) => ({ question_id: q.id, answer: q.key in yes, detail: yes[q.key] ?? '' }))
+  return api.put(`/patients/${patient.id}/anamnesis`, { answers, notes: '' })
+}
+
+/** Plano com um ponto por par [região, tratamento]. */
+export const createPlan = (api, patient, ...pairs) =>
+  api.post(`/patients/${patient.id}/plans`, {
+    points: pairs.map(([region, treatment], i) => ({ region, treatment, x: 0.4 + i * 0.05, y: 0.36, amount: 2 })),
+  })

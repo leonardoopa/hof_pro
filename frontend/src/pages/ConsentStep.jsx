@@ -100,7 +100,7 @@ function TermRow({ term, signatures, onSign, onRevoke }) {
 }
 
 export default function ConsentStep() {
-  const { patient } = useOutletContext()
+  const { patient, refreshOverview } = useOutletContext()
   const [terms, setTerms] = useState(null)
   const [signatures, setSignatures] = useState([])
   const [trace, setTrace] = useState(null)
@@ -131,6 +131,7 @@ export default function ConsentStep() {
     try {
       await api.consent.revoke(signature.id)
       await load()
+      refreshOverview()
       toast('Autorização revogada')
     } catch (err) {
       setError(err)
@@ -263,6 +264,7 @@ export default function ConsentStep() {
           onSigned={() => {
             setSigning(null)
             load()
+            refreshOverview()
             toast('Assinatura registrada')
           }}
         />

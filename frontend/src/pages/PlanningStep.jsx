@@ -71,7 +71,7 @@ function AmountField({ value, onChange, onStep, ...props }) {
 }
 
 export default function PlanningStep() {
-  const { patient } = useOutletContext()
+  const { patient, refreshOverview } = useOutletContext()
   const navigate = useNavigate()
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -298,6 +298,7 @@ export default function PlanningStep() {
     try {
       setPlan(plan ? await api.plans.update(plan.id, body) : await api.plans.create(patient.id, body))
       setDirty(false)
+      refreshOverview()
       toast('Plano salvo')
     } catch (err) {
       setError(err)
@@ -341,6 +342,7 @@ export default function PlanningStep() {
     try {
       const result = await api.plans.apply(plan.id)
       setPlan(await api.plans.get(plan.id))
+      refreshOverview()
       setLots(await api.inventory.lots({ available: true }))
       toast(
         result.without_lot

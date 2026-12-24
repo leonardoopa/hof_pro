@@ -80,6 +80,7 @@ export const api = {
   patients: {
     list: (q = '', archived = false) => data(`/patients?q=${encodeURIComponent(q)}&archived=${archived}`),
     get: (id) => data(`/patients/${id}`),
+    overview: (id) => data(`/patients/${id}/overview`),
     create: (body) => data('/patients', { method: 'POST', json: body }),
     update: (id, body) => data(`/patients/${id}`, { method: 'PATCH', json: body }),
     archive: (id) => data(`/patients/${id}/archive`, { method: 'POST' }),

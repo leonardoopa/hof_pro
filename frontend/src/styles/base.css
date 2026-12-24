@@ -156,6 +156,24 @@ input[type='radio'] {
     font-size: 34px;
   }
 }
+/* No celular a ação da tela fica ao lado do título; a frase vem embaixo, na largura toda. */
+@media (max-width: 700px) {
+  .page-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 6px var(--space-3);
+    margin-bottom: var(--space-5);
+  }
+  .page-head > div:first-child {
+    display: contents;
+  }
+  .page-head p {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    margin: 0;
+  }
+}
 
 /* ---------- cartão ---------- */
 /* Plano, com um fio de borda. Sombra fica só no que flutua: menu, modal, aviso. */

@@ -133,9 +133,7 @@
   margin: 16mm;
 }
 @media print {
-  .sidebar,
-  .patient-head,
-  .stepper,
+  .patient-band,
   .no-print,
   .toast {
     display: none !important;
@@ -145,12 +143,6 @@
   #root {
     height: auto;
     background: #fff !important;
-  }
-  .shell {
-    display: block;
-  }
-  .main {
-    padding: 0;
   }
   .guidance {
     max-width: none;

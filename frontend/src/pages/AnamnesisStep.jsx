@@ -98,7 +98,7 @@ function AnamnesisSignature({ patient, version, signature, declaration, dirty, o
 }
 
 export default function AnamnesisStep() {
-  const { patient } = useOutletContext()
+  const { patient, refreshOverview } = useOutletContext()
   const navigate = useNavigate()
   const [questions, setQuestions] = useState(null)
   const [answers, setAnswers] = useState({}) // question_id -> { answer: bool | null, detail, choices }
@@ -172,6 +172,7 @@ export default function AnamnesisStep() {
       setVersion(saved.version)
       setSignature(saved.signature)
       setDirty(false)
+      refreshOverview()
       toast(saved.version === version ? `Nada mudou: continua a versão ${version}` : 'Anamnese salva')
     } catch (err) {
       setError(err)
@@ -321,6 +322,7 @@ export default function AnamnesisStep() {
         dirty={dirty}
         onSigned={(saved) => {
           setSignature(saved.signature)
+          refreshOverview()
           toast('Anamnese assinada')
         }}
       />

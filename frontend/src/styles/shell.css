@@ -21,11 +21,15 @@
 }
 
 .main {
+  /* medidas da folha: uma faixa que encosta nas bordas (ficha) desconta estas margens */
+  --main-top: 40px;
+  --main-x: clamp(24px, 3.2vw, 48px);
+  --main-radius: 32px 0 0 0;
   min-width: 0;
   min-height: 100vh;
   min-height: 100dvh;
-  padding: 40px clamp(24px, 3.2vw, 48px) 64px;
-  border-radius: 32px 0 0 0;
+  padding: var(--main-top) var(--main-x) 64px;
+  border-radius: var(--main-radius);
   background: var(--bg);
 }
 .main:focus {
@@ -152,9 +156,11 @@
     font-size: 30px;
   }
   .main {
+    --main-top: 26px;
+    --main-x: clamp(16px, 4vw, 32px);
+    --main-radius: 24px 24px 0 0;
     min-height: 0;
-    padding: 26px clamp(16px, 4vw, 32px) calc(96px + env(safe-area-inset-bottom));
-    border-radius: 24px 24px 0 0;
+    padding-bottom: calc(96px + env(safe-area-inset-bottom));
   }
 
   .tabbar {

@@ -3,24 +3,39 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../api/client'
 import ErrorList from '../components/ErrorList'
+import LineFace from '../components/LineFace'
 import Onboarding from '../components/Onboarding'
+import Skeleton from '../components/Skeleton'
+import { faceMapPoints } from '../planning/faceMap'
+import { ageFrom } from './age'
 import PatientDataModal from './PatientDataModal'
+import { byLetter } from './patientIndex'
 
-const initials = (name = '') =>
-  name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0].toUpperCase())
-    .join('')
-
-export function ageFrom(birthDate) {
-  if (!birthDate) return null
-  const born = new Date(birthDate)
-  const now = new Date()
-  let age = now.getFullYear() - born.getFullYear()
-  if (now < new Date(now.getFullYear(), born.getMonth(), born.getDate())) age -= 1
-  return age
+/** O rosto pequeno leva os pontos do plano mais recente: a lista se reconhece pelo que cada paciente fez. */
+function PatientRow({ patient }) {
+  const age = ageFrom(patient.birth_date)
+  const meta = [age != null && `${age} anos`, patient.phone].filter(Boolean)
+  return (
+    <li>
+      <Link to={`/pacientes/${patient.id}`} className="patient-row">
+        <LineFace size="mini" points={faceMapPoints(patient.map)} />
+        <div>
+          <strong>{patient.full_name}</strong>
+          <span className="meta">
+            {(meta.length ? meta : ['Sem contato']).map((text) => (
+              <span key={text}>{text}</span>
+            ))}
+          </span>
+        </div>
+        <div className="row-chips">
+          {!patient.anamnesis_done && <span className="chip warn">Anamnese pendente</span>}
+          <span className="plans">
+            {patient.plans_count} {patient.plans_count === 1 ? 'plano' : 'planos'}
+          </span>
+        </div>
+      </Link>
+    </li>
+  )
 }
 
 export default function PatientsPage() {
@@ -49,7 +64,7 @@ export default function PatientsPage() {
   }, [])
 
   useEffect(() => {
-    const timer = setTimeout(() => load(query, archived), 250)
+    const timer = setTimeout(() => load(query, archived), query ? 250 : 0) // espera só enquanto a pessoa digita
     return () => clearTimeout(timer)
   }, [query, archived, load])
 
@@ -88,35 +103,38 @@ export default function PatientsPage() {
       </div>
 
       <ErrorList error={error} />
+      {!patients && !error && <Skeleton rows={6} />}
 
       {patients && patients.length === 0 && !query && !archived && (
         <Onboarding hasProducts={hasProducts} onNewPatient={() => setCreating(true)} onDemoLoaded={() => load('', false)} />
       )}
 
       {patients && patients.length === 0 && (query || archived) && (
-        <div className="card empty">
+        <div className="empty">
           <p>{query ? 'Nenhum paciente encontrado.' : 'Nenhum paciente arquivado.'}</p>
         </div>
       )}
 
-      <div className="patient-list">
-        {patients?.map((p) => {
-          const age = ageFrom(p.birth_date)
-          return (
-            <Link key={p.id} to={`/pacientes/${p.id}`} className="patient-row">
-              <div className="avatar">{initials(p.full_name)}</div>
-              <div>
-                <strong>{p.full_name}</strong>
-                <span className="meta">{[age != null && `${age} anos`, p.phone].filter(Boolean).join(' · ') || 'Sem contato'}</span>
-              </div>
-              <div className="row-chips">
-                <span className={`chip ${p.anamnesis_done ? 'ok' : 'warn'}`}>Anamnese {p.anamnesis_done ? 'concluída' : 'pendente'}</span>
-                <span className="chip">{p.plans_count} {p.plans_count === 1 ? 'plano' : 'planos'}</span>
-              </div>
-            </Link>
-          )
-        })}
-      </div>
+      {query ? (
+        <ul className="patient-found">
+          {patients?.map((p) => (
+            <PatientRow key={p.id} patient={p} />
+          ))}
+        </ul>
+      ) : (
+        <div className="patient-index">
+          {byLetter(patients ?? []).map(([letter, rows]) => (
+            <section key={letter} className="patient-letter">
+              <h2>{letter}</h2>
+              <ul>
+                {rows.map((p) => (
+                  <PatientRow key={p.id} patient={p} />
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+      )}
 
       {creating && (
         <PatientDataModal

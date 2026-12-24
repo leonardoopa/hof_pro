@@ -15,10 +15,12 @@ from apps.audit.models import AccessLog
 from apps.patients.cpf import is_valid_cpf, normalize_cpf
 from apps.patients.models import Patient, PatientHiddenData, PatientPhoto
 
+from .. import overview_logic
 from ..audit import log_access
 from ..deps import current_user, get_patient_or_404
 from ..orm import orm, run
 from ..schemas import PatientIn, PatientOut, PatientPatch, PhotoOut
+from ..schemas_overview import FaceMapOut, OverviewOut
 
 router = APIRouter(tags=["pacientes"])
 
@@ -77,11 +79,18 @@ def _save_with_cpf(patient: Patient) -> None:
 class PatientListOut(PatientOut):
     anamnesis_done: bool
     plans_count: int
+    map: FaceMapOut | None  # o plano mais recente, para o rosto pequeno da lista; oculto não tem mapa
 
 
-def _list_item(p: Patient) -> PatientListOut:
+def _list_item(p: Patient, points: dict[int, list[dict]]) -> PatientListOut:
+    has_map = p.plan_id is not None and p.anonymized_at is None
     return PatientListOut.model_validate(
-        {**PatientOut.model_validate(p).model_dump(), "anamnesis_done": bool(p.anamnesis_done), "plans_count": p.plans_count}
+        {
+            **PatientOut.model_validate(p).model_dump(),
+            "anamnesis_done": bool(p.anamnesis_done),
+            "plans_count": p.plans_count,
+            "map": {"photo_id": p.plan_photo_id, "points": points.get(p.plan_id, [])} if has_map else None,
+        }
     )
 
 
@@ -93,6 +102,8 @@ def list_patients(q: str = "", archived: bool = False, user: User = Depends(curr
         .annotate(
             anamnesis_done=Count("anamnesis", distinct=True),
             plans_count=Count("plans", distinct=True),
+            plan_id=overview_logic.latest_plan("id"),
+            plan_photo_id=overview_logic.latest_plan("photo_id"),
         )
     )
     if q.strip():
@@ -102,7 +113,9 @@ def list_patients(q: str = "", archived: bool = False, user: User = Depends(curr
         if len(digits) >= 3:  # com ou sem pontuação; paciente oculto tem o CPF vazio e não aparece
             match |= Q(cpf__startswith=digits)
         qs = qs.filter(match)
-    return [_list_item(p) for p in qs]
+    patients = list(qs)
+    points = overview_logic.map_points([p.plan_id for p in patients if p.plan_id and p.anonymized_at is None])
+    return [_list_item(p, points) for p in patients]
 
 
 @router.post("/patients", response_model=PatientOut, status_code=status.HTTP_201_CREATED)
@@ -117,6 +130,14 @@ def create_patient(data: PatientIn, user: User = Depends(current_user)):
 @orm
 def get_patient(patient_id: int, user: User = Depends(current_user)):
     return get_patient_or_404(user, patient_id)
+
+
+@router.get("/patients/{patient_id}/overview", response_model=OverviewOut)
+@orm
+def patient_overview(patient_id: int, user: User = Depends(current_user)):
+    """O que o cabeçalho da ficha mostra: alertas, o que falta assinar, plano atual, última aplicação e próximo horário."""
+    patient = get_patient_or_404(user, patient_id)
+    return overview_logic.overviews_for(user, [patient])[patient.id]
 
 
 @router.patch("/patients/{patient_id}", response_model=PatientOut)
