@@ -1,9 +1,11 @@
-import { Pencil, Plus, Power, PowerOff, Tags } from 'lucide-react'
+import { Tags } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../api/client'
+import ActionMenu from '../components/ActionMenu'
 import ErrorList from '../components/ErrorList'
 import Modal from '../components/Modal'
-import { GROUPS, REGIONS, TREATMENTS, regionLabel } from '../planning/regions'
+import Skeleton from '../components/Skeleton'
+import { GROUPS, REGIONS, TREATMENTS, regionLabel, treatmentColor } from '../planning/regions'
 import { centsToInput, formatBRL, parseBRL } from './money'
 import { THIRD_LABEL } from './tercos'
 
@@ -105,15 +107,11 @@ function PriceModal({ price, onClose, onSaved }) {
           <span>{third ? 'Preço do terço completo (R$)' : `Preço por ${unitOf(treatment)} (R$)`}</span>
           <input className="input" value={value} onChange={(e) => setValue(e.target.value)} inputMode="decimal" autoComplete="off" placeholder="0,00" autoFocus />
         </label>
-        {third ? (
-          <p className="fin-hint-block">
-            Valor fechado do terço inteiro, sem contar {unitOf(treatment)}. O orçamento do plano continua por unidade; quando ele tiver {treatmentLabel(treatment)} em 2 ou mais regiões do terço, aparece a sugestão de trocar essas linhas por este valor.
-          </p>
-        ) : (
-          <p className="fin-hint-block">
-            O preço é por unidade do plano ({unitOf(treatment)}). Sem região, vale para qualquer região do tratamento; havendo preço da região, ele vence.
-          </p>
-        )}
+        <p className="fin-note">
+          {third
+            ? `Valor fechado do terço inteiro, sem contar ${unitOf(treatment)}. O orçamento do plano continua por ${unitOf(treatment)}. Quando ele tiver ${treatmentLabel(treatment)} em 2 ou mais regiões do terço, aparece a sugestão de trocar essas linhas por este valor.`
+            : `O preço é por ${unitOf(treatment)} do plano. Sem região, vale para qualquer região do tratamento. Se a região tiver preço próprio, vale o dela.`}
+        </p>
         <div className="modal-actions">
           <button type="button" className="btn" onClick={onClose}>
             Cancelar
@@ -127,10 +125,45 @@ function PriceModal({ price, onClose, onSaved }) {
   )
 }
 
-export default function PricesTab({ notify }) {
+/** Uma linha da tabela. O preço desativado fica à vista, apagado, e volta pelo menu. */
+function PriceRow({ price: p, busy, onEdit, onToggle }) {
+  const toggle = p.active ? 'Desativar' : 'Reativar'
+  return (
+    <tr className={p.active ? undefined : 'is-off'}>
+      <th scope="row">
+        {p.name}
+        {!p.active && <span className="chip canceled">Desativado</span>}
+      </th>
+      <td>
+        <span className="price-treatment">
+          <i className="t-dot" style={{ '--c': treatmentColor(p.treatment) }} /> {treatmentLabel(p.treatment)}
+        </span>
+      </td>
+      <td>{p.pricing === 'terco' ? THIRD_LABEL[p.group] : p.region ? regionLabel(p.region) : <span className="muted">Qualquer região</span>}</td>
+      <td className="num main-value">
+        <span className="figure">{formatBRL(p.unit_price_cents)}</span> <span className="price-unit">{p.pricing !== 'terco' && `por ${unitOf(p.treatment)}`}</span>
+      </td>
+      <td>
+        <div className="price-actions">
+          <button type="button" className="btn small" onClick={onEdit} aria-label={`Editar ${p.name}`}>
+            Editar
+          </button>
+          <ActionMenu label={`Mais opções de ${p.name}`}>
+            <button type="button" className="btn ghost" onClick={onToggle} disabled={busy} aria-label={`${toggle} ${p.name}`}>
+              {toggle}
+            </button>
+          </ActionMenu>
+        </div>
+      </td>
+    </tr>
+  )
+}
+
+/** `creating` abre o formulário de um preço novo: o botão fica no alto da tela. */
+export default function PricesTab({ notify, creating, onCreating }) {
   const [items, setItems] = useState(null)
   const [error, setError] = useState(null)
-  const [editing, setEditing] = useState(undefined) // undefined = fechado, null = novo, objeto = editar
+  const [editing, setEditing] = useState(null)
   const [busyId, setBusyId] = useState(null)
 
   const load = useCallback(() => {
@@ -161,92 +194,70 @@ export default function PricesTab({ notify }) {
     }
   }
 
+  const close = () => {
+    setEditing(null)
+    onCreating(false)
+  }
   const sorted = items && [...items].sort((a, b) => Number(b.active) - Number(a.active))
 
   return (
-    <section>
-      <div className="fin-bar">
-        <p className="fin-hint-block">
-          Preços por unidade (U ou ml) usados ao gerar o orçamento a partir de um plano. O preço da região vence o do tratamento em geral. O preço de terço completo é fechado e aparece como sugestão no orçamento.
-        </p>
-        <button className="btn primary" onClick={() => setEditing(null)}>
-          <Plus size={16} /> Novo preço
-        </button>
-      </div>
+    <>
       <ErrorList error={error} />
-
-      {items === null && !error && <p className="fin-hint">Carregando…</p>}
+      {items === null && !error && <Skeleton rows={4} />}
       {items === null && error && (
-        <button className="btn" onClick={load}>
+        <button type="button" className="btn" onClick={load}>
           Tentar de novo
         </button>
       )}
       {items?.length === 0 && (
         <div className="empty-state">
-          <Tags size={26} />
+          <Tags size={26} aria-hidden="true" />
           <h2>Nenhum preço cadastrado</h2>
-          <p>Cadastre o preço por unidade de cada tratamento para que o orçamento saia preenchido a partir do plano.</p>
-          <button className="btn primary" onClick={() => setEditing(null)}>
-            <Plus size={16} /> Novo preço
+          <p>Cadastre o preço por unidade de cada tratamento, e o orçamento já sai do plano com os valores.</p>
+          <button type="button" className="btn" onClick={() => onCreating(true)}>
+            Novo preço
           </button>
         </div>
       )}
       {sorted?.length > 0 && (
-        <div className="card fin-card">
-          <div className="fin-table-wrap">
-            <table className="fin-table">
-              <thead>
-                <tr>
-                  <th>Nome</th>
-                  <th>Tratamento</th>
-                  <th>Região</th>
-                  <th className="num">Preço</th>
-                  <th>Situação</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {sorted.map((p) => (
-                  <tr key={p.id} className={p.active ? undefined : 'inactive'}>
-                    <td>{p.name}</td>
-                    <td>{treatmentLabel(p.treatment)}</td>
-                    <td>{p.pricing === 'terco' ? THIRD_LABEL[p.group] : p.region ? regionLabel(p.region) : <span className="fin-muted">Qualquer região</span>}</td>
-                    <td className="num fin-money">
-                      {formatBRL(p.unit_price_cents)}
-                      {p.pricing !== 'terco' && <span className="fin-muted"> / {unitOf(p.treatment)}</span>}
-                    </td>
-                    <td>
-                      <span className={`chip${p.active ? ' ok' : ''}`}>{p.active ? 'Ativo' : 'Inativo'}</span>
-                    </td>
-                    <td>
-                      <div className="fin-row-actions">
-                        <button className="btn small" onClick={() => setEditing(p)} aria-label={`Editar ${p.name}`}>
-                          <Pencil size={14} /> Editar
-                        </button>
-                        <button className="btn small" onClick={() => toggle(p)} disabled={busyId === p.id} aria-label={`${p.active ? 'Desativar' : 'Reativar'} ${p.name}`}>
-                          {p.active ? <PowerOff size={14} /> : <Power size={14} />} {p.active ? 'Desativar' : 'Reativar'}
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <>
+          <p className="fin-note">
+            O orçamento feito a partir do plano usa estes preços, por U ou por ml. Se a região tiver preço próprio, vale o dela. O preço de terço completo é fechado e aparece no orçamento como sugestão de troca.
+          </p>
+          <table className="table stack prices" aria-label="Preços">
+            <thead>
+              <tr>
+                <th scope="col">Nome</th>
+                <th scope="col">Tratamento</th>
+                <th scope="col">Região</th>
+                <th scope="col" className="num">
+                  Preço
+                </th>
+                <th scope="col">
+                  <span className="sr-only">Ações</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {sorted.map((p) => (
+                <PriceRow key={p.id} price={p} busy={busyId === p.id} onEdit={() => setEditing(p)} onToggle={() => toggle(p)} />
+              ))}
+            </tbody>
+          </table>
+        </>
       )}
 
-      {editing !== undefined && (
+      {(creating || editing) && (
         <PriceModal
           price={editing}
-          onClose={() => setEditing(undefined)}
+          onClose={close}
           onSaved={(message) => {
-            setEditing(undefined)
+            close()
             notify(message)
             load()
           }}
         />
       )}
-    </section>
+    </>
   )
 }
