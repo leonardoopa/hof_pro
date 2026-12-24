@@ -1,5 +1,6 @@
-import { Check, MessageCircle } from 'lucide-react'
+import { MessageCircle } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import Checklist from '../components/Checklist'
 import ClinicalAlerts from '../components/ClinicalAlerts'
 import LineFace from '../components/LineFace'
 import { faceMapPoints } from '../planning/faceMap'
@@ -8,25 +9,6 @@ import { waLink } from '../returns/message'
 import { confirmMessage } from './confirm'
 import { ddmmyyyy, hhmm } from './dates'
 import { checklist, visitState } from './queue'
-
-function Checklist({ visit, now }) {
-  const rows = checklist(visit, now)
-  if (!rows.length) return null
-  return (
-    <div className="visit-before">
-      <h3 id="antes">Antes de começar</h3>
-      <ul aria-labelledby="antes">
-        {rows.map((row) => (
-          <li key={row.text} className={row.done ? 'done' : 'todo'}>
-            {row.done ? <Check size={16} strokeWidth={2.4} aria-hidden="true" /> : <i aria-hidden="true" />}
-            <span>{row.text}</span>
-            {row.to && <Link to={row.to}>{row.action}</Link>}
-          </li>
-        ))}
-      </ul>
-    </div>
-  )
-}
 
 /** Rosto com os pontos do plano. A legenda diz de quando são e quanto de cada produto. */
 function FaceMap({ plan }) {
@@ -81,7 +63,7 @@ export default function VisitPanel({ visit, now, busy, onStatus, onConvert, onEd
         {overview && overview.anamnesis !== 'ausente' && <ClinicalAlerts overview={overview} patientId={patientId} />}
         {!patientId && <p className="visit-new">Ainda não tem ficha. Cadastre para preencher a anamnese e planejar.</p>}
         {visit.notes && <p className="visit-notes">{visit.notes}</p>}
-        {tone !== 'done' && tone !== 'off' && <Checklist visit={visit} now={now} />}
+        {tone !== 'done' && tone !== 'off' && <Checklist title="Antes de começar" rows={checklist(visit, now)} />}
         <div className="visit-actions">
           {patientId ? (
             <Link className="btn primary" to={`/pacientes/${patientId}/anamnese`}>

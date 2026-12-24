@@ -415,13 +415,6 @@
 }
 
 /* ---------- foto ---------- */
-.photo-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  justify-content: center;
-  margin-top: 6px;
-}
 .camera {
   width: 100%;
   border-radius: var(--radius-sm);
@@ -679,25 +672,10 @@
   white-space: nowrap;
 }
 
-.split {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  color: var(--muted);
-  font-size: var(--text-sm);
-}
-.split input {
-  width: 140px;
-  accent-color: var(--primary);
-}
 .note {
   margin-top: var(--space-2);
   color: var(--muted);
   font-size: var(--text-sm);
-}
-.note.center {
-  text-align: center;
-  min-height: 18px;
 }
 
 .risk-note {
@@ -820,8 +798,7 @@
   border-color: var(--line-strong);
   color: var(--text);
 }
-.input.mini:focus-visible,
-.split input:focus-visible {
+.input.mini:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
@@ -859,9 +836,6 @@
     padding-inline: 4px;
     background: none;
     backdrop-filter: none;
-  }
-  .split input {
-    width: 100px;
   }
   .prow .amount .input {
     width: 64px;

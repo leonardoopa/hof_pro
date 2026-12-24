@@ -24,7 +24,6 @@
   cursor: crosshair;
   margin-bottom: 6px;
 }
-.sign-form .check { display: flex; gap: 8px; align-items: center; font-size: 14px; margin-top: 8px; }
 .consent code { font-size: 12px; }
 
 /* Anamnese: assinatura do paciente sobre a versão salva */
@@ -42,13 +41,6 @@
   border-radius: var(--radius-sm);
   background: var(--surface-soft);
   line-height: 1.5;
-}
-.anamnesis-signature .check {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  margin-top: 8px;
-  font-size: 14px;
 }
 .anamnesis-signature .hint {
   overflow-wrap: anywhere;

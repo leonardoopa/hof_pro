@@ -31,30 +31,6 @@
 .question-main p {
   flex: 1;
 }
-.yesno {
-  display: inline-flex;
-  padding: 3px;
-  border-radius: var(--radius-pill);
-  background: var(--bg);
-}
-.yesno button {
-  min-width: 62px;
-  padding: 6px 14px;
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: transparent;
-  color: var(--muted);
-  font-weight: var(--weight-medium);
-}
-.yesno button[aria-pressed='true'] {
-  background: var(--surface);
-  color: var(--text);
-  box-shadow: var(--shadow-sm);
-}
-.yesno button.yes[aria-pressed='true'] {
-  background: var(--primary);
-  color: var(--on-primary);
-}
 .question .detail {
   margin-top: 10px;
 }

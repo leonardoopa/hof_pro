@@ -105,6 +105,8 @@ export const api = {
       const res = await request(`/photos/${photoId}/file`)
       return URL.createObjectURL(await res.blob())
     },
+    // Libera a arte de antes e depois: confere a autorização de imagem e devolve o crédito que vai escrito nela.
+    release: (patientId, body) => data(`/patients/${patientId}/image-exports`, { method: 'POST', json: body }),
   },
 
   guidance: {

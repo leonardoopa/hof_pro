@@ -228,43 +228,6 @@
 .visit-notes {
   max-width: 46ch;
 }
-.visit-before h3 {
-  margin-bottom: 4px;
-  font-size: var(--text-base);
-}
-.visit-before ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.visit-before li {
-  display: grid;
-  grid-template-columns: 18px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 10px;
-  min-height: 44px;
-  padding: 4px 0;
-  border-bottom: 1px solid var(--line);
-  line-height: 1.35;
-}
-.visit-before li.done {
-  color: var(--muted);
-}
-.visit-before li.done svg {
-  color: #a8e0b4;
-}
-.visit-before li i {
-  width: 9px;
-  height: 9px;
-  margin-left: 4px;
-  border-radius: 50%;
-  background: #ffc766;
-}
-.visit-before a {
-  padding: 8px 0;
-  color: var(--text);
-  font-weight: var(--weight-medium);
-}
 .visit-actions {
   display: flex;
   flex-wrap: wrap;

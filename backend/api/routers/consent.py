@@ -13,13 +13,13 @@ from apps.accounts.models import User
 from apps.audit.models import AccessLog
 from apps.consent.models import Signature, Term, compute_hash
 from apps.patients.cpf import format_cpf
-from apps.patients.models import Patient
+from apps.patients.models import Patient, PatientPhoto
 
 from ..audit import client_ip, log_access
 from ..deps import current_user, get_patient_or_404
 from ..orm import orm
 from ..printing import esc, page
-from ..schemas_consent import SignatureOut, SignIn, TermOut
+from ..schemas_consent import ImageExportIn, ImageExportOut, SignatureOut, SignIn, TermOut
 
 router = APIRouter(tags=["consentimento"])
 
@@ -138,6 +138,26 @@ def revoke(signature_id: int, user: User = Depends(current_user)):
         sig.revoked_at = timezone.now()
         sig.save(update_fields=["revoked_at"])
     return _sig_out(sig)
+
+
+@router.post("/patients/{patient_id}/image-exports", response_model=ImageExportOut, status_code=status.HTTP_201_CREATED)
+@orm
+def export_image(patient_id: int, data: ImageExportIn, request: Request, user: User = Depends(current_user)):
+    """Libera a arte de antes e depois, montada no navegador. A Resolução CFO-196/2019 pede autorização prévia do
+    paciente e o nome com a inscrição do profissional em cada imagem: os dois são conferidos aqui, na hora de gerar."""
+    patient = get_patient_or_404(user, patient_id)
+    wanted = {data.before_photo_id, data.after_photo_id}
+    if len(wanted) < 2:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Escolha duas fotos diferentes.")
+    faces = patient.photos.exclude(kind=PatientPhoto.Kind.LABEL)
+    if patient.anonymized_at is not None or faces.filter(pk__in=wanted).count() < 2:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Foto não encontrada.")
+    if not patient.signatures.filter(term__kind=Term.Kind.IMAGE_USE, revoked_at__isnull=True).exists():
+        raise HTTPException(status.HTTP_409_CONFLICT, "O paciente não tem autorização de uso de imagem válida.")
+    if not (user.full_name.strip() and user.license_number.strip()):
+        raise HTTPException(status.HTTP_409_CONFLICT, "Preencha seu nome e o registro no CRO em Meu perfil.")
+    log_access(user, AccessLog.Action.CREATE, "arte_antes_depois", patient.id, request)
+    return ImageExportOut(credit=", ".join(filter(None, (user.full_name, user.professional_title, user.license_number))))
 
 
 @router.get("/consents/{signature_id}/signature")

@@ -13,3 +13,12 @@ export function daysBetween(from, to) {
 
 /** "2026-12-24" como dia do calendário: new Date() leria meia-noite em UTC, véspera no Brasil. */
 export const fromDay = (day) => new Date(`${day}T12:00:00`)
+
+const count = (n, one, many) => `${n} ${n === 1 ? one : many}`
+
+/** Tempo decorrido na unidade em que se fala dele: "16 dias", "3 meses", "2 anos". */
+export function span(days) {
+  if (days < 60) return count(days, 'dia', 'dias')
+  const months = Math.round(days / 30.44)
+  return months < 24 ? count(months, 'mês', 'meses') : count(Math.floor(months / 12), 'ano', 'anos')
+}
