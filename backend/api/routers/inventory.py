@@ -45,6 +45,7 @@ def _lot_out(lot: Lot, today) -> LotOut:
         id=lot.id,
         product_id=lot.product_id,
         product_label=f"{lot.product.brand} {lot.product.name}",
+        product_kind=lot.product.kind,
         unit=lot.product.unit,
         number=lot.number,
         expires_on=lot.expires_on,

@@ -57,6 +57,7 @@ def test_event_rejects_application_from_another_patient(client, auth, patient):
 
 def test_hyaluronidase_writes_off_stock_and_never_goes_negative(client, auth, patient):
     hy = hyaluronidase_lot(client, auth, quantity=1500)
+    assert hy["product_kind"] == "outro"  # a tela tira a toxina da lista de hialuronidase: as duas são contadas em U
     body = event_body(hyaluronidase_lot_id=hy["id"], hyaluronidase_amount=1000)
     r = client.post(f"/api/patients/{patient['id']}/adverse-events", json=body, headers=auth)
     assert r.status_code == 201
