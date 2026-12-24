@@ -21,6 +21,7 @@ from .routers import (
     returns,
     safety,
     timeline,
+    today,
 )
 
 
@@ -39,7 +40,7 @@ def create_app(django_app=None) -> FastAPI:
     api = APIRouter(prefix="/api")
     for module in (
         auth, patients, anamnesis, appointments, plans, guidance, inventory, consent, reports, demo, audit, safety,
-        timeline, returns, compliance, finance, assistant,
+        timeline, returns, compliance, finance, assistant, today,
     ):
         api.include_router(module.router)
 

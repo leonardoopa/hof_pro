@@ -254,6 +254,7 @@
   color: var(--text);
   font-size: var(--text-xs);
   font-weight: var(--weight-semibold);
+  line-height: 17px; /* fitLabels (layout.js) conta com esta altura */
   white-space: nowrap;
   transform: translateX(-50%);
   opacity: 0;

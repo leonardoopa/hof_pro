@@ -1,9 +1,10 @@
 import { Archive, ArchiveRestore, ChevronLeft, Eye, EyeOff, UserPen } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { NavLink, Outlet, useNavigate, useParams } from 'react-router-dom'
 import { api } from '../api/client'
 import ConfirmModal from '../components/ConfirmModal'
 import ErrorList from '../components/ErrorList'
+import Skeleton from '../components/Skeleton'
 import { formatCpf } from './cpf'
 import PatientDataModal from './PatientDataModal'
 import { ageFrom } from './PatientsPage'
@@ -114,7 +115,9 @@ export default function PatientWorkspace() {
         ))}
       </nav>
 
-      <Outlet context={{ patient }} />
+      <Suspense fallback={<Skeleton />}>
+        <Outlet context={{ patient }} />
+      </Suspense>
 
       {editing && (
         <PatientDataModal

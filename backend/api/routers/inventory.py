@@ -198,15 +198,17 @@ def lot_movements(lot_id: int, user: User = Depends(current_user)):
     ]
 
 
+def alert_lots(user: User, today):
+    """Lotes com saldo que já venceram ou vencem em até ALERT_DAYS dias."""
+    return Lot.objects.filter(product__owner=user, balance__gt=0, expires_on__lte=today + timedelta(days=ALERT_DAYS))
+
+
 @router.get("/inventory/alerts", response_model=AlertsOut)
 @orm
 def alerts(user: User = Depends(current_user)):
     """Lotes com saldo que já venceram ou vencem em até 30 dias."""
     today = timezone.localdate()
-    qs = Lot.objects.filter(
-        product__owner=user, balance__gt=0, expires_on__lte=today + timedelta(days=ALERT_DAYS)
-    ).select_related("product")
-    lots = [_lot_out(l, today) for l in qs]
+    lots = [_lot_out(l, today) for l in alert_lots(user, today).select_related("product")]
     return AlertsOut(
         expired=[l for l in lots if l.expired],
         expiring=[l for l in lots if not l.expired],

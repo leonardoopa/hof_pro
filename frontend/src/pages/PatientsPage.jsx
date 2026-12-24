@@ -2,10 +2,17 @@ import { Archive, Plus, Search } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../api/client'
-import { initials } from '../components/AppLayout'
 import ErrorList from '../components/ErrorList'
 import Onboarding from '../components/Onboarding'
 import PatientDataModal from './PatientDataModal'
+
+const initials = (name = '') =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0].toUpperCase())
+    .join('')
 
 export function ageFrom(birthDate) {
   if (!birthDate) return null

@@ -182,6 +182,7 @@ export const api = {
     summary: (month) => data(`/finance/summary?month=${month}`),
   },
 
+  nav: { counts: () => data('/nav-counts') },
   demo: { load: () => data('/demo', { method: 'POST' }) },
 
   safety: {

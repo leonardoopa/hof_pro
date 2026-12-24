@@ -1,4 +1,16 @@
 /* ---------- pacientes ---------- */
+.avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--primary-soft);
+  color: var(--primary-strong);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
 .patient-list {
   display: grid;
   gap: 10px;
