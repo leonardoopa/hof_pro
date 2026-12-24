@@ -15,9 +15,9 @@ CSS = """
 body{margin:0;padding:0 16px 64px;background:#e2d6f5;color:#2a2236;font:15px/1.5 Figtree,system-ui,-apple-system,'Segoe UI',sans-serif}
 .bar,.sheet{max-width:880px;margin:0 auto}
 .bar{padding:14px 0;text-align:right}
-.bar button{min-height:42px;padding:0 20px;border:0;border-radius:12px;background:#6c4f9c;color:#fff;font:inherit;font-weight:500;cursor:pointer}
+.bar button{min-height:42px;padding:0 20px;border:0;border-radius:12px;background:#6c509c;color:#fff;font:inherit;font-weight:500;cursor:pointer}
 .bar button:hover{background:#573e83}
-.bar button:focus-visible{outline:3px solid #6c4f9c;outline-offset:3px}
+.bar button:focus-visible{outline:3px solid #6c509c;outline-offset:3px}
 .sheet{box-sizing:border-box;padding:48px 56px 56px;border-radius:8px;background:#fff}
 .by{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 32px}
 .by p{display:flex;flex-wrap:wrap;gap:0 18px;margin:0}
