@@ -42,16 +42,17 @@ def list_questions(user: User = Depends(current_user)):
     return list(AnamnesisQuestion.objects.filter(active=True))
 
 
-def _signature_out(version: AnamnesisVersion) -> AnamnesisSignatureOut | None:
+def _signature_out(patient: Patient, version: AnamnesisVersion) -> AnamnesisSignatureOut | None:
     sig = AnamnesisSignature.objects.filter(version=version).first()
     if sig is None:
         return None
     return AnamnesisSignatureOut(
-        id=sig.id, version=version.number, signer_name=sig.signer_name, signed_at=sig.signed_at, document_hash=sig.document_hash
+        id=sig.id, version=version.number, signed_at=sig.signed_at, document_hash=sig.document_hash,
+        signer_name="" if patient.anonymized_at else sig.signer_name,  # com os dados ocultos, o nome não sai do servidor
     )
 
 
-def _out(anamnesis: Anamnesis | None) -> AnamnesisOut:
+def _out(patient: Patient, anamnesis: Anamnesis | None) -> AnamnesisOut:
     if anamnesis is None:
         return AnamnesisOut(answers=[], notes="", updated_at=None, version=None, declaration=ANAMNESIS_DECLARATION)
     latest = anamnesis.versions.first()
@@ -61,7 +62,7 @@ def _out(anamnesis: Anamnesis | None) -> AnamnesisOut:
         notes=anamnesis.notes,
         updated_at=anamnesis.updated_at,
         version=latest.number if latest else None,
-        signature=_signature_out(latest) if latest else None,
+        signature=_signature_out(patient, latest) if latest else None,
         declaration=ANAMNESIS_DECLARATION,
     )
 
@@ -70,7 +71,7 @@ def _out(anamnesis: Anamnesis | None) -> AnamnesisOut:
 @orm
 def get_anamnesis(patient_id: int, user: User = Depends(current_user)):
     patient = get_patient_or_404(user, patient_id)
-    return _out(Anamnesis.objects.filter(patient=patient).first())
+    return _out(patient, Anamnesis.objects.filter(patient=patient).first())
 
 
 def _normalize(question: AnamnesisQuestion, a: AnswerIn) -> tuple[bool | None, str, list[str]] | None:
@@ -128,7 +129,7 @@ def save_anamnesis(patient_id: int, data: AnamnesisIn, user: User = Depends(curr
                 for question_id, (answer, detail, choices) in answers.items()
             )
             anamnesis.record_version(user)
-    return _out(anamnesis)
+    return _out(patient, anamnesis)
 
 
 def versions_out(patient: Patient, limit: int | None = None) -> list[AnamnesisVersionOut]:
@@ -145,7 +146,7 @@ def versions_out(patient: Patient, limit: int | None = None) -> list[AnamnesisVe
                 VersionAnswerOut.model_validate(a)
                 for a in sorted(v.answers.all(), key=lambda a: a.question.section != QuestionSection.PRE_PROCEDURE)
             ],
-            signature=_signature_out(v),
+            signature=_signature_out(patient, v),
         )
         for v in versions[:limit]
     ]
@@ -184,13 +185,15 @@ def sign_anamnesis(patient_id: int, data: AnamnesisSignIn, request: Request, use
             log_access(user, AccessLog.Action.CREATE, "assinatura_anamnese", sig.id, request)
     except IntegrityError:  # duas assinaturas ao mesmo tempo para a mesma versão: a segunda perde
         raise HTTPException(status.HTTP_409_CONFLICT, f"A versão {version.number} da anamnese já está assinada.")
-    return _out(anamnesis)
+    return _out(patient, anamnesis)
 
 
 @router.get("/anamnesis-signatures/{signature_id}/image")
 @orm
 def signature_image(signature_id: int, user: User = Depends(current_user)):
-    sig = AnamnesisSignature.objects.filter(pk=signature_id, version__anamnesis__patient__owner=user).first()
+    sig = AnamnesisSignature.objects.filter(
+        pk=signature_id, version__anamnesis__patient__owner=user, version__anamnesis__patient__anonymized_at__isnull=True
+    ).first()
     if sig is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Assinatura não encontrada.")
     return Response(bytes(sig.image), media_type="image/png", headers={"Cache-Control": "private, no-store"})

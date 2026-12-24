@@ -444,6 +444,42 @@ def test_archive_leaves_the_list_and_keeps_everything(client, auth, other_auth, 
     assert patient_actions(client, auth) == ["reativar", "arquivar"]
 
 
+def test_hidden_data_covers_the_name_and_the_signature_of_who_signed(client, auth, patient, questions):
+    """Quem assina é quase sempre o próprio paciente: o nome e o traço dele também identificam."""
+    pid = patient["id"]
+    term = Term.objects.create(kind="uso_imagem", version=99, title="Uso de imagem", content="c")
+    signing = {"signer_name": "Joana Real", "signature": signature_data()}
+    consent = client.post(f"/api/patients/{pid}/consents", json=signing | {"term_id": term.id}, headers=auth).json()
+    client.put(
+        f"/api/patients/{pid}/anamnesis", json={"notes": "", "answers": [{"question_id": q.id, "answer": False} for q in questions]}, headers=auth
+    )
+    anamnesis = client.post(f"/api/patients/{pid}/anamnesis/signature", json=signing, headers=auth).json()["signature"]
+    images = [f"/api/consents/{consent['id']}/signature", f"/api/anamnesis-signatures/{anamnesis['id']}/image"]
+
+    def names():
+        return [
+            client.get(f"/api/patients/{pid}/consents", headers=auth).json()[0]["signer_name"],
+            client.get(f"/api/patients/{pid}/anamnesis", headers=auth).json()["signature"]["signer_name"],
+            client.get(f"/api/patients/{pid}/anamnesis/versions", headers=auth).json()[0]["signature"]["signer_name"],
+        ]
+
+    def document():
+        return client.get(f"/api/consents/{consent['id']}/document", headers=auth).text
+
+    client.post(f"/api/patients/{pid}/anonymize", headers=auth)
+    assert names() == ["", "", ""]
+    assert client.post(f"/api/consents/{consent['id']}/revoke", headers=auth).json()["signer_name"] == ""
+    assert [client.get(url, headers=auth).status_code for url in images] == [404, 404]
+    paper = document()
+    assert "Joana" not in paper and "data:image/png" not in paper and "Nome e assinatura ocultos" in paper
+    assert "Este documento é igual ao que foi assinado." in paper  # a conferência usa o que está guardado
+
+    client.post(f"/api/patients/{pid}/reveal", headers=auth)
+    assert names() == ["Joana Real"] * 3
+    assert [client.get(url, headers=auth).status_code for url in images] == [200, 200]
+    assert "Joana Real" in document() and "data:image/png" in document()
+
+
 def test_hide_masks_personal_data_deletes_nothing_and_reveal_restores(client, auth, other_auth, questions):
     from apps.clinical.models import Anamnesis
     from apps.inventory.models import Application

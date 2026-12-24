@@ -84,10 +84,7 @@ def record_of(user: User, patient: Patient) -> dict:
     alerts = alerts_logic.alerts_for([patient.id]).get(patient.id, [])
     if hidden:
         alerts = [a | {"detail": ""} for a in alerts]
-        consents = [s.model_copy(update={"signer_name": ""}) for s in consents]
         events = [e.model_copy(update={"description": "", "conduct": ""}) for e in events]
-        if anamnesis and anamnesis.signature:
-            anamnesis.signature.signer_name = ""
 
     return {
         "issued_at": timezone.now(),

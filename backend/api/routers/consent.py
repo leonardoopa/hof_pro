@@ -46,7 +46,8 @@ def _decode_signature(raw: str) -> bytes:
 def _sig_out(s: Signature) -> SignatureOut:
     return SignatureOut(
         id=s.id, term_id=s.term_id, kind=s.term.kind, title=s.term_title, version=s.term.version,
-        signer_name=s.signer_name, signed_at=s.signed_at, ip_address=s.ip_address,
+        # Quem assina é quase sempre o próprio paciente: com os dados ocultos, o nome não sai do servidor.
+        signer_name="" if s.patient.anonymized_at else s.signer_name, signed_at=s.signed_at, ip_address=s.ip_address,
         document_hash=s.document_hash, revoked_at=s.revoked_at,
     )
 
@@ -164,6 +165,8 @@ def export_image(patient_id: int, data: ImageExportIn, request: Request, user: U
 @orm
 def signature_image(signature_id: int, request: Request, user: User = Depends(current_user)):
     sig = _own_signature(user, signature_id)
+    if sig.patient.anonymized_at is not None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Assinatura não encontrada.")
     log_access(user, AccessLog.Action.VIEW, "assinatura", sig.id, request)
     return Response(bytes(sig.image), media_type="image/png", headers={"Cache-Control": "private, no-store"})
 
@@ -178,9 +181,20 @@ def document(signature_id: int, request: Request, user: User = Depends(current_u
         patient_id=sig.patient_id, signer_name=sig.signer_name, signed_at=sig.signed_at, image=sig.image,
     )
     intact = expected == sig.document_hash
-    img = base64.b64encode(bytes(sig.image)).decode()
     local = timezone.localtime(sig.signed_at).strftime("%d/%m/%Y, às %H:%M")
     utc = sig.signed_at.astimezone(dt_timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
+    when = f"Assinado em {esc(local)} (horário de Brasília), {esc(utc)}<br>Endereço IP: {esc(sig.ip_address or 'não registrado')}"
+    if sig.patient.anonymized_at is not None:
+        signature = (
+            "<p>Nome e assinatura ocultos, como os outros dados do paciente. "
+            f"Para imprimir com eles, escolha “Mostrar dados” na ficha.</p><p>{when}</p>"
+        )
+    else:
+        img = base64.b64encode(bytes(sig.image)).decode()
+        signature = (
+            f'<div class="sig"><img alt="Assinatura" src="data:image/png;base64,{img}"></div>'
+            f"<p><strong>{esc(sig.signer_name)}</strong><br>{when}</p>"
+        )
     revoked = (
         f"<p><strong>Autorização revogada em {esc(timezone.localtime(sig.revoked_at).strftime('%d/%m/%Y, às %H:%M'))}.</strong></p>"
         if sig.revoked_at else ""
@@ -196,9 +210,7 @@ def document(signature_id: int, request: Request, user: User = Depends(current_u
     ]
     body = (
         f'<div class="term">{esc(sig.term_content)}</div>{revoked}'
-        f'<div class="end"><h2>Assinatura</h2><div class="sig"><img alt="Assinatura" src="data:image/png;base64,{img}"></div>'
-        f"<p><strong>{esc(sig.signer_name)}</strong><br>Assinado em {esc(local)} (horário de Brasília), {esc(utc)}"
-        f"<br>Endereço IP: {esc(sig.ip_address or 'não registrado')}</p></div>"
+        f'<div class="end"><h2>Assinatura</h2>{signature}</div>'
         f'<div class="end"><h2>Código de verificação</h2>{checked}<p class="hash">{esc(sig.document_hash)}</p>'
         '<p class="muted">Código SHA-256 do texto do termo, da versão, do nome de quem assinou, do paciente, da data e da '
         "hora e da imagem da assinatura. Se qualquer um deles mudar, o código deixa de conferir.</p></div>"
