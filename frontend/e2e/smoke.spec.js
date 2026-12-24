@@ -387,7 +387,7 @@ test('estoque: cria produto e lote pela tela', async ({ page }) => {
   await lot.getByRole('button', { name: 'Registrar entrada' }).click()
   await expect(lot).toHaveCount(0)
 
-  await expect(page.locator('.inv-table').getByText('L-TELA')).toBeVisible()
+  await expect(page.getByRole('row').filter({ hasText: 'L-TELA' })).toBeVisible()
   await expect(page.getByRole('button', { name: /Excluir/ })).toHaveCount(0) // produto se desativa; lote errado se ajusta com motivo
   const lots = await api.get('/inventory/lots?available=true')
   expect(lots.find((l) => l.number === 'L-TELA')).toMatchObject({ balance: 12.5 })
@@ -399,7 +399,7 @@ test('estoque: cadastra o produto já com o primeiro lote', async ({ page }) => 
   const api = await signIn(page)
   await page.goto('/estoque')
 
-  await page.getByRole('button', { name: 'Produto', exact: true }).click()
+  await page.getByRole('button', { name: 'Novo produto' }).click()
   const product = page.getByRole('dialog', { name: 'Novo produto' })
   await product.getByLabel('Marca').fill('Marca E2E')
   await product.getByLabel('Nome').fill('Preenchedor com lote')
@@ -413,13 +413,19 @@ test('estoque: cadastra o produto já com o primeiro lote', async ({ page }) => 
   await product.getByRole('button', { name: 'Salvar' }).click()
   await expect(product).toHaveCount(0)
 
-  const card = page.locator('.inv-product').filter({ hasText: 'Marca E2E Preenchedor com lote' })
+  const card = page.getByRole('region', { name: 'Marca E2E Preenchedor com lote' })
   const row = card.getByRole('row').filter({ hasText: 'L-NOVO' })
   await expect(row).toContainText('30/06/2099')
   await expect(row).toContainText('2,5 ml') // vírgula decimal, como no Brasil
   await expect(row).not.toContainText('2.5')
+  const more = row.getByRole('button', { name: 'Mais ações do lote L-NOVO' })
+  await more.click()
   await page.getByRole('button', { name: 'Histórico do lote L-NOVO' }).click()
-  await expect(card.getByText(/saldo 2,5/)).toContainText('+2,5 → saldo 2,5')
+  const history = page.getByRole('dialog', { name: 'Histórico do lote L-NOVO' })
+  await expect(history.getByRole('listitem')).toContainText('Entrada +2,5 ml')
+  await expect(history.getByRole('listitem')).toContainText('saldo 2,5 ml')
+  await history.getByRole('button', { name: 'Fechar' }).click()
+  await more.click()
   await page.getByRole('button', { name: 'Ajustar saldo do lote L-NOVO' }).click()
   const adjust = page.getByRole('dialog', { name: 'Ajustar saldo do lote L-NOVO' })
   await expect(adjust.getByLabel('Novo saldo (ml)')).toHaveValue('2,5')
@@ -436,7 +442,7 @@ test('estoque: primeiro lote perto de vencer entra nos alertas, e a entrada com 
   await signIn(page)
   await page.goto('/estoque')
 
-  await page.getByRole('button', { name: 'Produto', exact: true }).click()
+  await page.getByRole('button', { name: 'Novo produto' }).click()
   const product = page.getByRole('dialog', { name: 'Novo produto' })
   await product.getByLabel('Marca').fill('Marca E2E')
   await product.getByLabel('Nome').fill('Lote perto de vencer')
@@ -448,7 +454,9 @@ test('estoque: primeiro lote perto de vencer entra nos alertas, e a entrada com 
   await expect(product).toHaveCount(0)
   await expect(page.getByRole('row').filter({ hasText: 'L-PERTO' })).toContainText(/0[.,]5 ml/)
   const soonBR = soon.split('-').reverse().join('/')
-  await expect(page.locator('.inv-alerts')).toContainText(`Marca E2E Lote perto de vencer (lote L-PERTO, ${soonBR})`)
+  const attention = page.getByRole('region', { name: 'Precisam de atenção' })
+  await expect(attention).toContainText('Marca E2E Lote perto de vencer')
+  await expect(attention).toContainText(new RegExp(`Lote L-PERTO vence em \\d+ dias, ${soonBR}`))
 
   // O número do primeiro lote vale para as próximas entradas do mesmo produto, sem diferenciar maiúsculas.
   await page.getByRole('button', { name: 'Entrada de lote' }).click()
