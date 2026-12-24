@@ -14,7 +14,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  font-size: var(--text-xl);
+  font-size: var(--text-lg);
 }
 .safety-actions {
   display: flex;
@@ -44,7 +44,7 @@
 }
 .protocol-timer b {
   margin-left: auto;
-  font-size: var(--text-xl);
+  font-size: var(--text-lg);
   font-variant-numeric: tabular-nums;
 }
 .protocol-steps {

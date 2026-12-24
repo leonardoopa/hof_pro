@@ -23,7 +23,7 @@
   background: var(--primary-soft);
 }
 .compliance-stats .stat strong {
-  font-size: var(--text-4xl);
+  font-size: var(--text-2xl);
   font-variant-numeric: tabular-nums;
   color: var(--primary-strong);
 }

@@ -30,10 +30,10 @@
   border-bottom: 1px solid var(--line);
 }
 .sheet-head .logo {
-  font-size: var(--text-4xl);
+  font-size: var(--text-2xl);
 }
 .sheet-meta h1 {
-  font-size: var(--text-3xl);
+  font-size: var(--text-xl);
   font-weight: var(--weight-semibold);
 }
 .sheet-meta p {
@@ -46,7 +46,7 @@
 }
 .sheet-section h2 {
   margin-bottom: var(--space-3);
-  font-size: var(--text-xl);
+  font-size: var(--text-lg);
   font-weight: var(--weight-semibold);
   color: var(--primary-strong);
 }

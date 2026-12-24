@@ -200,12 +200,13 @@ export const REGIONS = [
 ]
 
 // unit: toxina em unidades (U), demais produtos em ml. initial = dose ao ativar um ponto vazio.
+// color: variável de tokens.css, que muda com o tema; sobre a foto valem sempre as cores do tema claro (.stage).
 export const TREATMENTS = [
-  { key: 'botox', label: 'Botox', unit: 'U', step: 1, initial: 2, color: '#8b74a6' },
-  { key: 'preenchimento', label: 'Preenchimento', unit: 'ml', step: 0.1, initial: 0.2, color: '#d98c9b' },
-  { key: 'bioestimulador', label: 'Bioestimulador', unit: 'ml', step: 0.5, initial: 0.5, color: '#c4a05a' },
-  { key: 'skinbooster', label: 'Skinbooster', unit: 'ml', step: 0.1, initial: 0.1, color: '#5f9f9a' },
-  { key: 'outro', label: 'Outro', unit: 'ml', step: 0.1, initial: 0.1, color: '#8b8696' },
+  { key: 'botox', label: 'Botox', unit: 'U', step: 1, initial: 2, color: 'var(--t-botox)' },
+  { key: 'preenchimento', label: 'Preenchimento', unit: 'ml', step: 0.1, initial: 0.2, color: 'var(--t-preenchimento)' },
+  { key: 'bioestimulador', label: 'Bioestimulador', unit: 'ml', step: 0.5, initial: 0.5, color: 'var(--t-bioestimulador)' },
+  { key: 'skinbooster', label: 'Skinbooster', unit: 'ml', step: 0.1, initial: 0.1, color: 'var(--t-skinbooster)' },
+  { key: 'outro', label: 'Outro', unit: 'ml', step: 0.1, initial: 0.1, color: 'var(--t-outro)' },
 ]
 
 export const regionOf = (key) => REGIONS.find((r) => r.key === key)
@@ -216,6 +217,7 @@ export function pointLabel(region, key) {
   return key && Object.hasOwn(points, key) ? points[key] : ''
 }
 export const treatmentOf = (key) => TREATMENTS.find((t) => t.key === key) ?? TREATMENTS[1]
+export const treatmentColor = (key) => treatmentOf(key).color
 
 export const round2 = (n) => Math.round(n * 100) / 100
 /** Lê quantidade digitada: "0,3" e "0.3" valem o mesmo. Vazio ou inválido vale 0. */

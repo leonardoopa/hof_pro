@@ -87,3 +87,17 @@ emergência e modelos de plano ficam para depois porque pedem dado novo no banco
 - pytest em SQLite e PostgreSQL, `npm test`, build e Playwright passam.
 - Contraste AA, foco visível, teclado e movimento reduzido conferidos.
 - README descreve o que existe, e `DESIGN.md` registra o sistema visual.
+
+## Ajuste de 2026-12-23: mais ousado em todo o projeto
+
+Pedido do responsável depois do primeiro desenho. Um movimento só, levado até o fim, e o resto quieto em volta dele:
+
+- **O rosto em traço ganha um campo violeta.** Ele deixa de ser ilustração dentro de um cartão branco e passa a ocupar, grande,
+  um campo cheio na cor `--field`. Só o rosto usa esse campo: Hoje, cabeçalho da ficha, sessões anteriores, relatórios, login.
+- **Moldura lavanda, folha branca.** Trilho e barras formam uma moldura lavanda de verdade; o trabalho acontece numa folha
+  branca com fios finos, sem cartão sobre fundo cinza.
+- **Letra do logotipo em tamanho cheio.** Título de tela em Jost 300 com 46 px (34 px no celular); hora, dia e valor que se
+  leem de longe usam a mesma letra. Rótulo, botão e tabela continuam em Figtree.
+- **Frase no lugar de blocos de números.** Relatórios, financeiro, retornos e pendências abrem com uma frase que traz o número
+  dentro, em vez de uma fileira de caixas.
+- Fica igual: nome, logotipo, matiz lavanda, retrato de referência, fluxo e textos das telas.

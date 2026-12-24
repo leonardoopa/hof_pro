@@ -1,35 +1,62 @@
-/* Design system lavanda: tokens de cor, espaçamento, raio, sombra, tipografia e movimento.
-   Tema claro por padrão; escuro via prefers-color-scheme ou data-theme="dark" (toggle persistido).
-   Contrastes de texto conferidos para WCAG AA (>= 4.5:1). */
+/* Tokens do HOF PRO: cor, espaço, raio, sombra, letra e movimento.
+   Tema claro por padrão; escuro por prefers-color-scheme ou por data-theme="dark" (escolha salva).
+   Contraste de texto conferido para WCAG AA (4,5:1 ou mais) nos dois temas. */
 
 :root {
   color-scheme: light;
 
-  /* cor */
-  --bg: #f4f2f7;
+  /* superfícies */
+  --frame: #e2d6f5; /* moldura: trilho, barra de cima e de baixo */
+  --frame-muted: #5a4f6e;
+  --bg: #ffffff; /* folha em que se trabalha */
   --surface: #ffffff;
-  --surface-soft: #fbfafc;
-  --line: #e8e4ee;
-  --line-strong: #d5cce1;
-  --text: #2b2831;
-  --muted: #6a6475;
-  --primary: #7a63a0;
-  --primary-strong: #6c5590;
-  --primary-soft: #eee8f5;
+  --surface-soft: #f7f3fc;
+  --field: #573e83; /* campo violeta: o lugar do rosto em traço, e só dele */
+  --field-text: #ffffff;
+  --field-muted: #dccff2;
+  --field-line: #7b66a2;
+  --field-face: #cbb6f2;
+  --line: #e6e0ef;
+  --line-strong: #cfc4e0;
+
+  /* texto */
+  --text: #2a2236;
+  --muted: #645a77;
+
+  /* lavanda: ação principal e seleção */
+  --primary: #6c509c;
+  --primary-strong: #573e83;
+  --primary-soft: #ece4f7;
   --on-primary: #ffffff;
-  --ok: #44703d;
-  --ok-soft: #e4eedf;
-  --warn: #8a5f0f;
-  --warn-soft: #f8ebcf;
-  --danger: #a63f3a;
-  --danger-soft: #f6e0de;
-  --overlay: rgba(43, 40, 49, 0.4);
-  --toast-bg: #2b2831;
+
+  /* estados, sempre com ícone ou palavra junto */
+  --ok: #3a6b43;
+  --ok-soft: #e2efe1;
+  --warn: #80570c;
+  --warn-soft: #f9ecd0;
+  --danger: #a83742;
+  --danger-soft: #f8e1e3;
+
+  /* tratamentos: conferidos para daltonismo; --on-t é o número escrito sobre a cor */
+  --t-botox: #7a55b8;
+  --t-preenchimento: #c9446a;
+  --t-bioestimulador: #96670f;
+  --t-skinbooster: #00826a;
+  --t-outro: #77717f;
+  --on-t: #ffffff;
+
+  --overlay: rgba(42, 34, 54, 0.42);
+  --toast-bg: #2a2236;
   --toast-text: #ffffff;
-  --auth-glow: #e9e0f4;
-  --stage-bg: #e9e5ee;
-  --focus: #6c5590;
-  --focus-ring: 0 0 0 3px color-mix(in srgb, var(--primary) 28%, transparent);
+  --stage-bg: #efecf3;
+  --face-line: #6c509c;
+  --dot-ring: #ffffff;
+  --focus: #6c509c;
+  --shadow-sm: 0 1px 4px rgba(42, 34, 54, 0.14);
+  --shadow: 0 8px 28px rgba(66, 46, 104, 0.14);
+  --shadow-lg: 0 24px 64px rgba(42, 34, 54, 0.26);
+
+  --focus-ring: 0 0 0 3px color-mix(in srgb, var(--primary) 26%, transparent);
 
   /* espaçamento */
   --space-1: 4px;
@@ -40,106 +67,160 @@
   --space-6: 24px;
   --space-8: 32px;
   --space-10: 40px;
+  --space-12: 56px;
 
   /* raio */
-  --radius-xs: 10px;
+  --radius-xs: 8px;
   --radius-sm: 12px;
-  --radius: 18px;
+  --radius: 16px;
+  --radius-lg: 24px;
   --radius-pill: 999px;
 
-  /* sombra */
-  --shadow-sm: 0 1px 4px rgba(43, 40, 49, 0.12);
-  --shadow: 0 1px 2px rgba(43, 40, 49, 0.04), 0 10px 28px rgba(90, 70, 120, 0.07);
-  --shadow-lg: 0 24px 60px rgba(43, 40, 49, 0.25);
-
-  /* tipografia */
-  --font: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --logo-font: 'Jost', 'Inter', sans-serif;
-  --text-2xs: 10px;
-  --text-label: 11px;
+  /* tipografia: Figtree na interface, Jost fina nos títulos de tela e no nome do paciente (a letra do logotipo) */
+  --font: 'Figtree', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --display: 'Jost', 'Figtree', system-ui, sans-serif;
+  --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   --text-xs: 12px;
   --text-sm: 13px;
   --text-md: 14px;
   --text-base: 15px;
-  --text-lg: 16px;
-  --text-xl: 17px;
-  --text-2xl: 18px;
-  --text-3xl: 20px;
-  --text-4xl: 24px;
-  --text-5xl: 26px;
+  --text-lg: 17px;
+  --text-xl: 20px;
+  --text-2xl: 24px;
+  --text-3xl: 30px;
+  --text-4xl: 46px;
+  --weight-light: 300;
   --weight-regular: 400;
   --weight-medium: 500;
   --weight-semibold: 600;
-  --leading: 1.45;
+  --leading: 1.5;
 
-  /* movimento */
+  /* camadas */
+  --z-sticky: 10;
+  --z-nav: 20;
+  --z-overlay: 40;
+  --z-toast: 60;
+
+  /* movimento: só para mostrar mudança de estado */
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
   --dur-fast: 0.12s;
   --dur: 0.18s;
   --dur-slow: 0.25s;
 }
 
-/* Escuro: [data-theme='dark'] (escolha do usuário) e prefers-color-scheme (automático, se o usuário
-   não escolheu o claro). Os dois blocos precisam ter o mesmo conteúdo: sem pré-processador, o CSS
-   não compartilha declarações entre media query e atributo. */
+/* Escuro: [data-theme='dark'] (escolha da pessoa) e prefers-color-scheme (automático, se ela não escolheu o claro).
+   Os dois blocos precisam ter o mesmo conteúdo: sem pré-processador, o CSS não compartilha declarações entre
+   media query e atributo. tokens.check.mjs confere. */
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --bg: #17141c;
-  --surface: #1f1b27;
-  --surface-soft: #262131;
-  --line: #342e41;
-  --line-strong: #4a4259;
-  --text: #ece8f2;
-  --muted: #a9a2b6;
-  --primary: #b7a3e0;
-  --primary-strong: #cdbdf0;
-  --primary-soft: #2c2540;
-  --on-primary: #1a1424;
-  --ok: #8fc084;
-  --ok-soft: #233222;
-  --warn: #e0b45a;
-  --warn-soft: #3a2f17;
-  --danger: #f08d87;
-  --danger-soft: #3d2224;
-  --overlay: rgba(8, 6, 12, 0.6);
-  --toast-bg: #ece8f2;
-  --toast-text: #1a1424;
-  --auth-glow: #2c2540;
-  --stage-bg: #2a2535;
-  --focus: #cdbdf0;
+  --frame: #120e18;
+  --frame-muted: #aba1bd;
+  --bg: #1b1526;
+  --surface: #221b30;
+  --surface-soft: #2a2239;
+  --field: #3a2d5c;
+  --field-text: #eee9f6;
+  --field-muted: #c9bce4;
+  --field-line: #5a4b80;
+  --field-face: #b9a2e8;
+  --line: #352c47;
+  --line-strong: #4d4164;
+  --text: #eee9f6;
+  --muted: #aba1bd;
+  --primary: #b9a2e8;
+  --primary-strong: #d0c0f5;
+  --primary-soft: #31284a;
+  --on-primary: #1d1530;
+  --ok: #92c78c;
+  --ok-soft: #22331f;
+  --warn: #e3b65c;
+  --warn-soft: #3b2f16;
+  --danger: #f2939a;
+  --danger-soft: #42232a;
+  --t-botox: #9d7fdd;
+  --t-preenchimento: #d96a88;
+  --t-bioestimulador: #b98a2e;
+  --t-skinbooster: #16a097;
+  --t-outro: #8f889c;
+  --on-t: #1d1530;
+  --overlay: rgba(8, 6, 12, 0.64);
+  --toast-bg: #eee9f6;
+  --toast-text: #1d1530;
+  --stage-bg: #2b2438;
+  --face-line: #b9a2e8;
+  --dot-ring: #221b30;
+  --focus: #d0c0f5;
   --shadow-sm: 0 1px 4px rgba(0, 0, 0, 0.5);
-  --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 10px 28px rgba(0, 0, 0, 0.35);
-  --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.6);
+  --shadow: 0 8px 28px rgba(0, 0, 0, 0.42);
+  --shadow-lg: 0 24px 64px rgba(0, 0, 0, 0.62);
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
     color-scheme: dark;
-    --bg: #17141c;
-    --surface: #1f1b27;
-    --surface-soft: #262131;
-    --line: #342e41;
-    --line-strong: #4a4259;
-    --text: #ece8f2;
-    --muted: #a9a2b6;
-    --primary: #b7a3e0;
-    --primary-strong: #cdbdf0;
-    --primary-soft: #2c2540;
-    --on-primary: #1a1424;
-    --ok: #8fc084;
-    --ok-soft: #233222;
-    --warn: #e0b45a;
-    --warn-soft: #3a2f17;
-    --danger: #f08d87;
-    --danger-soft: #3d2224;
-    --overlay: rgba(8, 6, 12, 0.6);
-    --toast-bg: #ece8f2;
-    --toast-text: #1a1424;
-    --auth-glow: #2c2540;
-    --stage-bg: #2a2535;
-    --focus: #cdbdf0;
+    --frame: #120e18;
+    --frame-muted: #aba1bd;
+    --bg: #1b1526;
+    --surface: #221b30;
+    --surface-soft: #2a2239;
+    --field: #3a2d5c;
+    --field-text: #eee9f6;
+    --field-muted: #c9bce4;
+    --field-line: #5a4b80;
+    --field-face: #b9a2e8;
+    --line: #352c47;
+    --line-strong: #4d4164;
+    --text: #eee9f6;
+    --muted: #aba1bd;
+    --primary: #b9a2e8;
+    --primary-strong: #d0c0f5;
+    --primary-soft: #31284a;
+    --on-primary: #1d1530;
+    --ok: #92c78c;
+    --ok-soft: #22331f;
+    --warn: #e3b65c;
+    --warn-soft: #3b2f16;
+    --danger: #f2939a;
+    --danger-soft: #42232a;
+    --t-botox: #9d7fdd;
+    --t-preenchimento: #d96a88;
+    --t-bioestimulador: #b98a2e;
+    --t-skinbooster: #16a097;
+    --t-outro: #8f889c;
+    --on-t: #1d1530;
+    --overlay: rgba(8, 6, 12, 0.64);
+    --toast-bg: #eee9f6;
+    --toast-text: #1d1530;
+    --stage-bg: #2b2438;
+    --face-line: #b9a2e8;
+    --dot-ring: #221b30;
+    --focus: #d0c0f5;
     --shadow-sm: 0 1px 4px rgba(0, 0, 0, 0.5);
-    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 10px 28px rgba(0, 0, 0, 0.35);
-    --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.6);
+    --shadow: 0 8px 28px rgba(0, 0, 0, 0.42);
+    --shadow-lg: 0 24px 64px rgba(0, 0, 0, 0.62);
   }
+}
+
+/* Sobre a foto e sobre o campo violeta o ponto tem aro branco, então as cores dos tratamentos são sempre as do tema claro. */
+.stage,
+.violet {
+  --t-botox: #7a55b8;
+  --t-preenchimento: #c9446a;
+  --t-bioestimulador: #96670f;
+  --t-skinbooster: #00826a;
+  --t-outro: #77717f;
+  --on-t: #ffffff;
+  --dot-ring: #ffffff;
+}
+
+/* O campo violeta troca as cores de texto, linha e foco de tudo o que está dentro dele. */
+.violet {
+  --text: var(--field-text);
+  --muted: var(--field-muted);
+  --line: var(--field-line);
+  --line-strong: var(--field-line);
+  --face-line: var(--field-face);
+  --focus: var(--field-text);
+  background: var(--field);
+  color: var(--text);
 }

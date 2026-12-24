@@ -47,7 +47,7 @@
 /* modal do orçamento */
 .modal.fin-modal { width: min(820px, 100%); }
 .fin-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-4); }
-.fin-head strong { display: block; font-size: var(--text-xl); }
+.fin-head strong { display: block; font-size: var(--text-lg); }
 .fin-h3 { font-size: var(--text-md); font-weight: var(--weight-semibold); margin: 0 0 var(--space-2); }
 .fin-section { margin-top: var(--space-5); padding-top: var(--space-4); border-top: 1px solid var(--line); }
 .fin-notes { color: var(--muted); font-size: var(--text-md); white-space: pre-wrap; overflow-wrap: anywhere; margin-bottom: var(--space-3); }
@@ -78,7 +78,7 @@
 .fin-discount .input { width: 120px; padding: 6px 10px; text-align: right; }
 .fin-balance { flex: 0 1 240px; display: grid; gap: 2px; align-content: center; padding: var(--space-4) var(--space-5); border-radius: var(--radius); background: var(--primary-soft); }
 .fin-balance span { font-size: var(--text-sm); font-weight: var(--weight-medium); color: var(--muted); }
-.fin-balance strong { font-size: var(--text-4xl); line-height: 1.15; color: var(--primary-strong); }
+.fin-balance strong { font-size: var(--text-2xl); line-height: 1.15; color: var(--primary-strong); }
 .fin-balance.open { background: var(--warn-soft); }
 .fin-balance.open strong, .fin-balance.open span { color: var(--warn); }
 .fin-balance.paid { background: var(--ok-soft); }
@@ -113,7 +113,7 @@
 .fin-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--space-3); margin-bottom: var(--space-5); }
 .fin-stats > div { display: grid; gap: 2px; padding: var(--space-4) var(--space-5); border-radius: var(--radius); background: var(--primary-soft); }
 .fin-stats span { font-size: var(--text-sm); font-weight: var(--weight-medium); color: var(--muted); }
-.fin-stats strong { font-size: var(--text-5xl); line-height: 1.2; color: var(--primary-strong); }
+.fin-stats strong { font-size: var(--text-2xl); line-height: 1.2; color: var(--primary-strong); }
 .fin-stats small { font-size: var(--text-xs); color: var(--muted); }
 .fin-stats .open { background: var(--warn-soft); }
 .fin-stats .open strong { color: var(--warn); }

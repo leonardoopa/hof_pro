@@ -11,7 +11,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  font-size: var(--text-xl);
+  font-size: var(--text-lg);
 }
 .timeline .alert {
   margin-bottom: 0;
@@ -23,7 +23,7 @@
   align-items: baseline;
   gap: var(--space-2);
   margin-bottom: var(--space-3);
-  font-size: var(--text-lg);
+  font-size: var(--text-base);
 }
 .tl-month h3 span {
   color: var(--muted);
