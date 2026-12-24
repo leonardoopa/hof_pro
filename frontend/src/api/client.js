@@ -1,3 +1,4 @@
+import { withFonts } from './printable'
 import { explain } from './validation'
 
 const TOKEN_KEY = 'hofpro.token'
@@ -213,8 +214,8 @@ export const api = {
   async openPrintable(path) {
     const win = window.open('', '_blank') // abre antes do await para não ser bloqueado como popup
     try {
-      const res = await request(path)
-      const url = URL.createObjectURL(await res.blob())
+      const html = withFonts(await (await request(path)).text())
+      const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }))
       if (win) win.location.href = url
       else window.location.href = url
       setTimeout(() => URL.revokeObjectURL(url), 60_000)

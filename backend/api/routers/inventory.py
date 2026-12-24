@@ -1,5 +1,6 @@
 from datetime import timedelta
 from decimal import Decimal
+from itertools import groupby
 
 from django.db import transaction
 from django.db.models import F
@@ -268,9 +269,20 @@ def _label(choices, value: str) -> str:
         return value or "-"
 
 
-def _point_small(row: TraceRow) -> str:
-    label = point_label(row.region, row.point_key)
-    return f"<br><small>{esc(label)}</small>" if label else ""
+def _small(text: str) -> str:
+    return f"<small>{esc(text)}</small>" if text else ""
+
+
+def _print_row(r: TraceRow) -> str:
+    technique = ", ".join(_label(choices, value) for choices, value in ((Technique, r.technique), (Depth, r.depth)) if value)
+    anvisa = f"Registro Anvisa {r.anvisa_registration}" if r.anvisa_registration else "Sem registro Anvisa no cadastro"
+    return (
+        f"<tr><td>{esc(_label(Region, r.region))}{_small(point_label(r.region, r.point_key))}</td>"
+        f"<td>{esc(r.product)}{_small(anvisa)}</td>"
+        f"<td>{esc(r.lot_number)}{_small('Validade ' + r.lot_expires_on.strftime('%d/%m/%Y'))}</td>"
+        f"<td>{esc(technique or 'Não registrada')}</td>"
+        f"<td>{esc(f'{r.amount.normalize():f}'.replace('.', ','))} {esc(r.unit)}</td></tr>"
+    )
 
 
 def _trace(user: User, patient_id: int) -> TraceabilityOut:
@@ -298,23 +310,19 @@ def traceability(patient_id: int, user: User = Depends(current_user)):
 @orm
 def traceability_print(patient_id: int, user: User = Depends(current_user)):
     data = _trace(user, patient_id)
-    tz = timezone.get_current_timezone()
-    rows = "".join(
-        "<tr>"
-        f"<td>{esc(r.applied_at.astimezone(tz).strftime('%d/%m/%Y %H:%M'))}</td>"
-        f"<td>{esc(_label(Region, r.region))}{_point_small(r)}</td>"
-        f"<td>{esc(r.product)}<br><small>Anvisa: {esc(r.anvisa_registration or '-')}</small></td>"
-        f"<td>{esc(r.lot_number)}<br><small>val. {esc(r.lot_expires_on.strftime('%d/%m/%Y'))}</small></td>"
-        f"<td>{esc(_label(Technique, r.technique))} / {esc(_label(Depth, r.depth))}</td>"
-        f"<td>{esc(f'{r.amount.normalize():f}'.replace('.', ','))} {esc(r.unit)}</td>"
-        "</tr>"
-        for r in data.rows
-    ) or '<tr><td colspan="6">Nenhuma aplicação registrada.</td></tr>'
-    body = (
-        "<h1>Cartão de rastreabilidade</h1>"
-        f'<p class="meta">Paciente: {esc(data.patient_name)} · Profissional: {esc(data.professional)} · '
-        f"Emitido em {esc(timezone.localtime().strftime('%d/%m/%Y %H:%M'))}</p>"
-        "<table><tr><th>Data</th><th>Região</th><th>Produto</th><th>Lote</th><th>Técnica / plano</th><th>Quantidade</th></tr>"
-        f"{rows}</table>"
+    sessions = [list(rows) for _, rows in groupby(data.rows, key=lambda r: (r.plan_id, timezone.localdate(r.applied_at)))]
+    groups = "".join(
+        f'<tbody><tr class="day"><th scope="rowgroup" colspan="5">'
+        f'{esc(timezone.localtime(rows[0].applied_at).strftime("%d/%m/%Y, às %H:%M"))}</th></tr>'
+        + "".join(map(_print_row, rows))
+        + "</tbody>"
+        for rows in sessions
     )
-    return HTMLResponse(page(f"Rastreabilidade - {data.patient_name}", body), headers={"Cache-Control": "no-store"})
+    body = (
+        "<table><thead><tr><th>Região</th><th>Produto</th><th>Lote</th><th>Técnica</th><th>Quantidade</th></tr>"
+        f"</thead>{groups}</table>"
+        if groups else "<p>Nenhuma aplicação registrada.</p>"
+    )
+    title = "Cartão de rastreabilidade"
+    html = page(f"{title}, {data.patient_name}", user, title, [("Paciente", data.patient_name)], body)
+    return HTMLResponse(html, headers={"Cache-Control": "no-store"})

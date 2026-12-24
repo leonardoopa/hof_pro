@@ -179,23 +179,29 @@ def document(signature_id: int, request: Request, user: User = Depends(current_u
     )
     intact = expected == sig.document_hash
     img = base64.b64encode(bytes(sig.image)).decode()
-    local = timezone.localtime(sig.signed_at).strftime("%d/%m/%Y %H:%M")
+    local = timezone.localtime(sig.signed_at).strftime("%d/%m/%Y, às %H:%M")
     utc = sig.signed_at.astimezone(dt_timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
     revoked = (
-        f"<p><strong>Autorização revogada em {esc(timezone.localtime(sig.revoked_at).strftime('%d/%m/%Y %H:%M'))}.</strong></p>"
+        f"<p><strong>Autorização revogada em {esc(timezone.localtime(sig.revoked_at).strftime('%d/%m/%Y, às %H:%M'))}.</strong></p>"
         if sig.revoked_at else ""
     )
-    # O CPF só aparece no papel; o hash usa o id do paciente e não muda.
-    cpf = f" · CPF {esc(format_cpf(sig.patient.cpf))}" if sig.patient.cpf else ""
-    body = (
-        f"<h1>{esc(sig.term_title)}</h1>"
-        f'<p class="meta">Versão {sig.term.version} · Paciente: {esc(sig.patient.full_name)}{cpf}</p>'
-        f'<div class="term">{esc(sig.term_content)}</div>{revoked}'
-        f'<h2>Assinatura</h2><div class="sig"><img alt="Assinatura" src="data:image/png;base64,{img}"></div>'
-        f"<p>{esc(sig.signer_name)}<br>Assinado em {esc(local)} (horário de Brasília) · {esc(utc)}"
-        f"<br>IP: {esc(sig.ip_address or 'não registrado')}</p>"
-        f'<h2>Integridade (SHA-256)</h2><div class="hash">{esc(sig.document_hash)}</div>'
-        f'<p class="meta">{"Hash conferido: o conteúdo do registro confere com o hash gravado na assinatura." if intact else "ATENÇÃO: o conteúdo do registro NÃO confere com o hash gravado."}'
-        " O hash cobre o texto do termo, a versão, o nome do assinante, o paciente, a data/hora e a imagem da assinatura.</p>"
+    checked = (
+        "<p>Este documento é igual ao que foi assinado.</p>"
+        if intact else '<p class="wrong">Atenção: este documento não é igual ao que foi assinado.</p>'
     )
-    return HTMLResponse(page(f"{sig.term_title} - {sig.patient.full_name}", body), headers={"Cache-Control": "no-store"})
+    facts = [
+        ("Paciente", sig.patient.full_name),
+        ("CPF", format_cpf(sig.patient.cpf)),  # só aparece no papel: o código de verificação usa o id do paciente
+        ("Versão do termo", str(sig.term.version)),
+    ]
+    body = (
+        f'<div class="term">{esc(sig.term_content)}</div>{revoked}'
+        f'<div class="end"><h2>Assinatura</h2><div class="sig"><img alt="Assinatura" src="data:image/png;base64,{img}"></div>'
+        f"<p><strong>{esc(sig.signer_name)}</strong><br>Assinado em {esc(local)} (horário de Brasília), {esc(utc)}"
+        f"<br>Endereço IP: {esc(sig.ip_address or 'não registrado')}</p></div>"
+        f'<div class="end"><h2>Código de verificação</h2>{checked}<p class="hash">{esc(sig.document_hash)}</p>'
+        '<p class="muted">Código SHA-256 do texto do termo, da versão, do nome de quem assinou, do paciente, da data e da '
+        "hora e da imagem da assinatura. Se qualquer um deles mudar, o código deixa de conferir.</p></div>"
+    )
+    html = page(f"{sig.term_title}, {sig.patient.full_name}", user, sig.term_title, facts, body)
+    return HTMLResponse(html, headers={"Cache-Control": "no-store"})
