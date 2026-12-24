@@ -1,43 +1,58 @@
 // Funções puras do histórico do paciente. Verificação sem tela: node src/pages/timeline.check.mjs
-import { CLINIC_TIME_ZONE } from '../planning/technique.js'
+import { CLINIC_TIME_ZONE, clinicToday } from '../planning/technique.js'
+import { fromDay } from '../today/dates.js'
 
-const parts = (iso, options, tz) =>
-  Object.fromEntries(
-    new Intl.DateTimeFormat('en-US', { timeZone: tz, ...options }).formatToParts(new Date(iso)).map((p) => [p.type, p.value]),
-  )
-
-/** Mês (AAAA-MM) de um instante, no fuso da clínica: o que passou da meia-noite em UTC não vira o mês seguinte. */
-export function monthKey(iso, tz = CLINIC_TIME_ZONE) {
-  const { year, month } = parts(iso, { year: 'numeric', month: '2-digit' }, tz)
-  return `${year}-${month}`
-}
-
-/** "2026-11" vira "Novembro de 2026". */
-export function monthLabel(key) {
-  const [year, month] = key.split('-').map(Number)
-  const text = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(Date.UTC(year, month - 1, 1))
-  return text.charAt(0).toUpperCase() + text.slice(1)
-}
-
-/** Agrupa por mês na ordem recebida (do mais novo para o mais antigo): [{ key, label, items }]. */
-export function groupByMonth(items, tz = CLINIC_TIME_ZONE) {
-  const groups = new Map()
-  for (const item of items ?? []) {
-    const key = monthKey(item.at, tz)
-    if (!groups.has(key)) groups.set(key, { key, label: monthLabel(key), items: [] })
-    groups.get(key).items.push(item)
+/** Junta os vizinhos de mesma chave, na ordem recebida: [{ key, items }]. */
+function runs(list, keyOf) {
+  const out = []
+  for (const item of list) {
+    const key = keyOf(item)
+    if (out.at(-1)?.key !== key) out.push({ key, items: [] })
+    out.at(-1).items.push(item)
   }
-  return [...groups.values()]
+  return out
 }
 
-/** "20/11/2026 14:05" no fuso da clínica, sempre no mesmo formato. */
-export function formatWhen(iso, tz = CLINIC_TIME_ZONE) {
-  const p = parts(iso, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }, tz)
-  return `${p.day}/${p.month}/${p.year} ${p.hour}:${p.minute}`
+/** Dias (AAAA-MM-DD), no fuso da clínica: o que passou da meia-noite em UTC não vira o dia seguinte. */
+export const groupByDay = (items) => runs(items, (item) => clinicToday(new Date(item.at)))
+
+/** Meses (AAAA-MM) e, em cada um, os dias. */
+export const groupByMonth = (items) => runs(groupByDay(items), (day) => day.key.slice(0, 7)).map(({ key, items: days }) => ({ key, days }))
+
+/** "14:05", no fuso da clínica. */
+export const timeOf = (iso) => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: CLINIC_TIME_ZONE })
+
+// Nome de cada tipo no filtro, na ordem dos botões.
+const KIND_NAMES = [
+  ['aplicacao', 'Aplicações'],
+  ['foto', 'Fotos'],
+  ['termo', 'Termos'],
+  ['agendamento', 'Agendamentos'],
+  ['plano', 'Planos'],
+  ['intercorrencia', 'Intercorrências'],
+  ['anamnese', 'Anamnese'],
+  ['orcamento', 'Orçamentos'],
+  ['pagamento', 'Pagamentos'],
+]
+const AT_A_GLANCE = 8 // até aqui a lista se lê de uma vez, sem filtro
+
+/** Tipos que existem no histórico: [[chave, nome]]. Vazio quando filtrar não ajuda: poucos registros ou um tipo só. */
+export function kindFilters(items) {
+  const found = items.length > AT_A_GLANCE ? KIND_NAMES.filter(([key]) => items.some((item) => item.kind === key)) : []
+  return found.length > 1 ? found : []
 }
 
-/** Item que ainda vai acontecer (agendamento futuro). */
-export const isUpcoming = (item, now = new Date()) => new Date(item.at).getTime() > now.getTime()
+/** Tipo pedido no endereço (?tipo=foto), ou '' quando ele não tem botão: sem botão não haveria como voltar a ver tudo. */
+export const askedKind = (value, items) => (kindFilters(items).some(([key]) => key === value) ? value : '')
+
+/** O histórico em uma frase. cut: a lista parou no limite, então há registros mais antigos fora dela. */
+export function historySentence(items, cut = false) {
+  if (!items.length) return ''
+  const day = clinicToday(new Date(items.at(-1).at))
+  const first = fromDay(day).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' })
+  if (items.length === 1) return `1 registro, em ${first}.`
+  return cut ? `Os ${items.length} registros mais recentes, desde ${first}.` : `${items.length} registros, desde ${first}.`
+}
 
 // Aba do paciente (ou rota) de cada tipo de referência. A rastreabilidade das aplicações fica em "Prontuário / Termos".
 const TAB_BY_REF = {
@@ -53,6 +68,6 @@ const TAB_BY_REF = {
 export function itemPath(item, patientId) {
   const type = item.ref?.type
   if (type === 'appointment') return '/agenda'
-  if (type === 'budget') return '/financeiro'
+  if (type === 'budget') return `/financeiro?orcamento=${item.ref.id}`
   return TAB_BY_REF[type] ? `/pacientes/${patientId}/${TAB_BY_REF[type]}` : null
 }

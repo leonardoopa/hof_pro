@@ -1,78 +1,101 @@
 import {
-  Camera,
-  ChevronRight,
-  CalendarDays,
-  CircleDot,
-  ClipboardCheck,
-  ClipboardList,
-  FileSignature,
-  History,
-  Receipt,
-  ShieldAlert,
-  Syringe,
-  Wallet,
+  CalendarDays, Camera, CircleDot, ClipboardCheck, ClipboardList, FileSignature, History, Receipt, ShieldAlert, Syringe, Wallet,
 } from 'lucide-react'
-import { useEffect, useState } from 'react'
-import { Link, useOutletContext } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { Link, useOutletContext, useSearchParams } from 'react-router-dom'
 import { api } from '../api/client'
 import ErrorList from '../components/ErrorList'
-import { formatWhen, groupByMonth, isUpcoming, itemPath } from './timeline.js'
+import { monthTitle } from '../components/months'
+import Skeleton from '../components/Skeleton'
+import { ddmm, fromDay } from '../today/dates'
+import { askedKind, groupByDay, groupByMonth, historySentence, itemPath, kindFilters, timeOf } from './timeline'
 
 const FIRST_PAGE = 100
 const MAX_LIMIT = 300 // teto da rota
 
-// Rótulo e ícone de cada tipo de item. A cor vem da classe `kind-<tipo>` em timeline.css.
-const KINDS = {
-  plano: { label: 'Plano', Icon: ClipboardList },
-  aplicacao: { label: 'Aplicação', Icon: Syringe },
-  termo: { label: 'Termo', Icon: FileSignature },
-  intercorrencia: { label: 'Intercorrência', Icon: ShieldAlert },
-  agendamento: { label: 'Agendamento', Icon: CalendarDays },
-  foto: { label: 'Foto', Icon: Camera },
-  anamnese: { label: 'Anamnese', Icon: ClipboardCheck },
-  orcamento: { label: 'Orçamento', Icon: Receipt },
-  pagamento: { label: 'Pagamento', Icon: Wallet },
+const ICONS = {
+  plano: ClipboardList,
+  aplicacao: Syringe,
+  termo: FileSignature,
+  intercorrencia: ShieldAlert,
+  agendamento: CalendarDays,
+  foto: Camera,
+  anamnese: ClipboardCheck,
+  orcamento: Receipt,
+  pagamento: Wallet,
 }
 
-function Row({ item, patientId, now }) {
-  const { label, Icon } = KINDS[item.kind] ?? { label: item.kind, Icon: CircleDot }
+/** Um registro. A linha inteira abre a etapa de onde ele veio. */
+function Row({ item, patientId }) {
+  const Icon = ICONS[item.kind] ?? CircleDot
   const path = itemPath(item, patientId)
-  const content = (
-    <>
-      <span className="tl-text">
-        <strong>{item.title}</strong>
-        {item.detail && <span className="tl-detail">{item.detail}</span>}
-        <span className="tl-when">
-          {label} · {formatWhen(item.at)}
-        </span>
-      </span>
-      {path && <ChevronRight size={16} className="tl-go" aria-hidden="true" />}
-    </>
-  )
+  const Line = path ? Link : 'div'
   return (
-    <li className={`tl-item kind-${item.kind}${isUpcoming(item, now) ? ' upcoming' : ''}`}>
-      <span className="tl-icon" aria-hidden="true">
-        <Icon size={16} />
-      </span>
-      {path ? (
-        <Link className="tl-body" to={path}>
-          {content}
-        </Link>
-      ) : (
-        <div className="tl-body">{content}</div>
-      )}
+    <li>
+      <Line className={`tl-row ${item.kind}`} to={path ?? undefined}>
+        <Icon size={20} strokeWidth={1.75} aria-hidden="true" />
+        <span className="tl-text">
+          <strong>{item.title}</strong>
+          {item.detail && <span>{item.detail}</span>}
+        </span>
+        <time className={item.upcoming ? 'figure' : 'num'} dateTime={item.at}>
+          {timeOf(item.at)}
+        </time>
+      </Line>
     </li>
+  )
+}
+
+/** O dia à esquerda, uma vez, e à direita o que houve nele. dated: fora do título de um mês, o número leva o mês junto. */
+function Days({ days, patientId, dated = false }) {
+  return (
+    <ol className="tl-days">
+      {days.map(({ key, items }) => {
+        const day = fromDay(key)
+        return (
+          <li key={key} className="tl-day">
+            <h3 aria-label={day.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}>
+              <span className="figure">{dated ? ddmm(day) : day.getDate()}</span>
+              <span>{day.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '')}</span>
+            </h3>
+            <ul>
+              {items.map((item, i) => (
+                <Row key={`${item.ref.type}-${item.ref.id}-${i}`} item={item} patientId={patientId} />
+              ))}
+            </ul>
+          </li>
+        )
+      })}
+    </ol>
+  )
+}
+
+/** Tipos numa linha só. No celular a linha rola, e o escolhido (que pode vir do endereço) é trazido para a vista. */
+function KindFilter({ filters, value, onChange }) {
+  const box = useRef(null)
+  useEffect(() => {
+    const on = box.current.querySelector('[aria-pressed="true"]')
+    box.current.scrollLeft = on.offsetLeft - (box.current.clientWidth - on.offsetWidth) / 2
+  }, [value])
+  return (
+    <div ref={box} className="filters tl-filters" role="group" aria-label="Mostrar">
+      {[['', 'Tudo'], ...filters].map(([key, name]) => (
+        <button key={key} type="button" className="filter" aria-pressed={value === key} onClick={() => onChange(key)}>
+          {name}
+        </button>
+      ))}
+    </div>
   )
 }
 
 export default function TimelineStep() {
   const { patient } = useOutletContext()
+  const [params, setParams] = useSearchParams()
   const hidden = Boolean(patient.anonymized_at)
   const [limit, setLimit] = useState(FIRST_PAGE)
   const [attempt, setAttempt] = useState(0)
   const [items, setItems] = useState(null)
   const [error, setError] = useState(null)
-  const [now] = useState(() => new Date())
 
   // Ocultar ou mostrar os dados muda o que a rota devolve: sem isto o nome antigo ficaria na tela até a resposta chegar.
   useEffect(() => {
@@ -90,65 +113,59 @@ export default function TimelineStep() {
     }
   }, [patient.id, hidden, limit, attempt])
 
-  const groups = groupByMonth(items)
-  const maybeMore = items && items.length >= limit
+  const all = items ?? []
+  const filters = kindFilters(all)
+  const kind = askedKind(params.get('tipo'), all)
+  const shown = kind ? all.filter((item) => item.kind === kind) : all
+  const next = shown.filter((item) => item.upcoming).reverse() // do mais próximo ao mais distante
+  const past = shown.filter((item) => !item.upcoming)
+  const cut = all.length >= limit
 
   return (
     <div className="timeline">
-      <section className="card timeline-head">
-        <h2>
-          <History size={20} /> Histórico
-        </h2>
-        <p className="inv-meta">Tudo o que já aconteceu com este paciente, do mais recente ao mais antigo. Toque num item para abrir a etapa.</p>
-      </section>
-
-      {hidden && (
-        <p className="alert info">
-          Dados ocultos: o histórico mostra só o tipo e a data de cada registro. Nomes, textos livres e fotos ficam de fora.
-        </p>
-      )}
+      {hidden && <p className="alert info">Dados ocultos: nomes, textos livres e fotos ficam de fora deste histórico.</p>}
 
       <ErrorList error={error} />
       {error && (
-        <div>
-          <button className="btn small" onClick={() => setAttempt((n) => n + 1)}>
-            Tentar de novo
-          </button>
-        </div>
+        <button type="button" className="btn small" onClick={() => setAttempt((n) => n + 1)}>
+          Tentar de novo
+        </button>
       )}
-      {!items && !error && (
-        <p className="inv-meta" role="status">
-          Carregando histórico…
-        </p>
-      )}
+      {!items && !error && <Skeleton rows={5} label="Carregando o histórico…" />}
 
       {items && !items.length && (
         <div className="empty-state">
-          <History size={24} />
+          <History size={24} aria-hidden="true" />
           <h2>Nada registrado ainda</h2>
-          <p>Planos, aplicações, termos, intercorrências, agendamentos, fotos e anamnese deste paciente aparecem aqui.</p>
+          <p>Anamnese, planos, aplicações, termos, fotos, agendamentos e intercorrências deste paciente aparecem aqui, do mais recente ao mais antigo.</p>
+          <Link className="btn" to={`/pacientes/${patient.id}/anamnese`}>
+            Começar pela anamnese
+          </Link>
         </div>
       )}
 
-      {groups.map((group) => (
-        <section key={group.key} className="tl-month" aria-label={group.label}>
-          <h3>
-            {group.label} <span>{group.items.length === 1 ? '1 registro' : `${group.items.length} registros`}</span>
-          </h3>
-          <ol className="tl-list">
-            {group.items.map((item) => (
-              <Row key={`${item.kind}-${item.ref?.type}-${item.ref?.id}-${item.at}-${item.title}`} item={item} patientId={patient.id} now={now} />
-            ))}
-          </ol>
+      {all.length > 0 && <p className="tl-says">{historySentence(past, cut)} Toque numa linha para abrir a etapa.</p>}
+      {filters.length > 0 && <KindFilter filters={filters} value={kind} onChange={(key) => setParams(key ? { tipo: key } : {}, { replace: true })} />}
+
+      {next.length > 0 && (
+        <section className="tl-next" aria-labelledby="tl-next">
+          <h2 id="tl-next">Ainda vai acontecer</h2>
+          <Days days={groupByDay(next)} patientId={patient.id} dated />
+        </section>
+      )}
+      {groupByMonth(past).map(({ key, days }) => (
+        <section key={key} aria-labelledby={`tl-${key}`}>
+          <h2 id={`tl-${key}`}>{monthTitle(key)}</h2>
+          <Days days={days} patientId={patient.id} />
         </section>
       ))}
 
-      {maybeMore && limit < MAX_LIMIT && (
-        <button className="btn" onClick={() => setLimit(MAX_LIMIT)}>
+      {cut && limit < MAX_LIMIT && (
+        <button type="button" className="btn tl-more" onClick={() => setLimit(MAX_LIMIT)}>
           Mostrar registros mais antigos
         </button>
       )}
-      {maybeMore && limit >= MAX_LIMIT && <p className="inv-meta">Mostrando os {MAX_LIMIT} registros mais recentes.</p>}
+      {cut && limit >= MAX_LIMIT && <p className="tl-more muted">A lista para nos {MAX_LIMIT} registros mais recentes.</p>}
     </div>
   )
 }
