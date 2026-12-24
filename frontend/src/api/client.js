@@ -184,6 +184,7 @@ export const api = {
   },
 
   nav: { counts: () => data('/nav-counts') },
+  today: () => data('/today'),
   demo: { load: () => data('/demo', { method: 'POST' }) },
 
   safety: {

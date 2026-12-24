@@ -242,6 +242,13 @@ export function totalsOf(points) {
   return { ml: round2(ml), units: round2(units), areas: areas.size }
 }
 
+/** Soma por tratamento, na ordem de TREATMENTS: [{ key, label, color, unit, amount }]. É também a legenda das cores do mapa. */
+export const byTreatment = (points) =>
+  TREATMENTS.map(({ key, label, color, unit }) => ({
+    key, label, color, unit,
+    amount: round2(points.reduce((sum, p) => sum + (treatmentOf(p.treatment).key === key && p.amount > 0 ? p.amount : 0), 0)),
+  })).filter((t) => t.amount > 0)
+
 export function describeTotals({ ml, units }) {
   const parts = []
   if (units > 0) parts.push(`${formatAmount(units)} U`)

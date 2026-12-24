@@ -43,7 +43,7 @@ test.describe('celular', () => {
   test('barra de baixo mostra o nome de cada tela, e "Mais" abre o resto', async ({ page }) => {
     await signIn(page)
     await page.goto('/pacientes')
-    for (const name of ['Agenda', 'Pacientes', 'Retornos']) {
+    for (const name of ['Hoje', 'Agenda', 'Pacientes', 'Retornos']) {
       const link = mainNav(page).getByRole('link', { name })
       await expect(link.getByText(name)).toBeVisible()
       expect((await link.boundingBox()).height).toBeGreaterThanOrEqual(44)

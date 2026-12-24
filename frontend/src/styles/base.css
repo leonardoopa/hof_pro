@@ -513,6 +513,17 @@ textarea.input {
   box-shadow: var(--shadow);
   animation: rise var(--dur-slow) var(--ease);
 }
+.toast button {
+  margin: -6px -8px -6px 12px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: inherit;
+  font-weight: var(--weight-semibold);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
 
 /* ---------- vazio e carregando ---------- */
 .empty {

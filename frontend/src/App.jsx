@@ -5,6 +5,7 @@ import AppLayout from './components/AppLayout'
 import AuthPage from './pages/AuthPage'
 import PatientsPage from './pages/PatientsPage'
 import PatientWorkspace from './pages/PatientWorkspace'
+import TodayPage from './today/TodayPage'
 
 // Cada tela chega quando é aberta; as outras vêm em seguida, com a tela parada, para a próxima troca ser imediata.
 const screens = {
@@ -45,7 +46,7 @@ function Protected({ children }) {
 function PublicOnly({ children }) {
   const { user, loading } = useAuth()
   if (loading) return <div className="boot">Carregando…</div>
-  return user ? <Navigate to="/pacientes" replace /> : children
+  return user ? <Navigate to="/hoje" replace /> : children
 }
 
 export default function App() {
@@ -61,6 +62,7 @@ export default function App() {
       <Route path="/cadastro" element={<PublicOnly><AuthPage mode="register" /></PublicOnly>} />
 
       <Route element={<Protected><AppLayout /></Protected>}>
+        <Route path="/hoje" element={<TodayPage />} />
         <Route path="/pacientes" element={<PatientsPage />} />
         <Route path="/pacientes/:patientId" element={<PatientWorkspace />}>
           <Route index element={<Navigate to="anamnese" replace />} />
@@ -80,7 +82,7 @@ export default function App() {
         <Route path="/financeiro" element={<FinancePage />} />
       </Route>
 
-      <Route path="*" element={<Navigate to="/pacientes" replace />} />
+      <Route path="*" element={<Navigate to="/hoje" replace />} />
     </Routes>
   )
 }

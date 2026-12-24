@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { faceMapPoints } from './faceMap.js'
 import { MODEL_TEMPLATE } from './modelFace.js'
+import { byTreatment } from './regions.js'
 
 const point = (over) => ({ region: 'malar', treatment: 'preenchimento', x: 0.1, y: 0.2, amount: 0.5, point_key: 'lateral', ...over })
 const ref = (region, side, key) => MODEL_TEMPLATE.find((p) => p.region === region && p.side === side && p.point_key === key)
@@ -28,4 +29,12 @@ assert.ok(Math.hypot(twins[0].x - twins[1].x, twins[0].y - twins[1].y) > 0.01)
 assert.deepEqual(faceMapPoints({ photo_id: null, points: [point({ amount: 0 })] }), [])
 assert.deepEqual(faceMapPoints(null), [])
 assert.deepEqual(faceMapPoints({ photo_id: 7, points: [point({ region: 'antiga' })] }), [])
+// Legenda do mapa: soma por tratamento, na ordem de sempre, sem os zerados.
+const legend = byTreatment([
+  point({ amount: 0.1 }), point({ treatment: 'botox', amount: 4 }), point({ amount: 0.2 }), point({ treatment: 'botox', amount: 2.5 }),
+  point({ treatment: 'skinbooster', amount: 0 }),
+])
+assert.deepEqual(legend.map((t) => [t.label, t.amount, t.unit]), [['Botox', 6.5, 'U'], ['Preenchimento', 0.3, 'ml']])
+assert.deepEqual(byTreatment([]), [])
+
 console.log('faceMap: ok')
