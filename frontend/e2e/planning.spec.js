@@ -363,7 +363,7 @@ test.describe('quantidade', () => {
     await expect(amountInput(page, 1)).toHaveValue('2')
 
     await backToOverview(page).click()
-    await expect(regionSpot(page, 'Testa', '2 U · 1 ml')).toBeVisible()
+    await expect(regionSpot(page, 'Testa', '2 U e 1 ml')).toBeVisible()
     await openRegion(page, 'Nariz')
     await plus(page, 0).click()
     await expect(summary(page, 'Número de áreas')).toHaveText('2 áreas')
@@ -1216,7 +1216,7 @@ test.describe('lote novo pelo planejamento', () => {
     await dialog.getByLabel('Quantidade (U)').fill('50')
     await dialog.getByRole('button', { name: 'Salvar lote' }).click()
     await expect(dialog).toHaveCount(0)
-    await expect(chosenLot(page)).toHaveText('Marca E2E Toxina botulínica · lote BTX-01 · val. 30/06/2099 · 50 U')
+    await expect(chosenLot(page)).toHaveText('Marca E2E Toxina botulínica, lote BTX-01, validade 30/06/2099, saldo de 50 U')
     await expect(unsavedNote(page)).toBeVisible()
 
     await saveButton(page).click()
@@ -1264,9 +1264,9 @@ test.describe('lote novo pelo planejamento', () => {
     await dialog.getByLabel('Número do lote').fill('AH-02')
     await saveLot.click()
     await expect(dialog).toHaveCount(0)
-    await expect(chosenLot(page)).toHaveText('Marca ML Ácido hialurônico · lote AH-02 · val. 31/12/2099 · 2,5 ml')
+    await expect(chosenLot(page)).toHaveText('Marca ML Ácido hialurônico, lote AH-02, validade 31/12/2099, saldo de 2,5 ml')
     // O select fechado corta o texto em tela estreita; o lote escolhido aparece inteiro logo abaixo.
-    await expect(page.locator('.lot-picked')).toHaveText('Marca ML Ácido hialurônico · lote AH-02 · val. 31/12/2099 · 2,5 ml')
+    await expect(page.locator('.lot-picked')).toHaveText('Marca ML Ácido hialurônico, lote AH-02, validade 31/12/2099, saldo de 2,5 ml')
     await expect(unsavedNote(page)).toBeVisible()
 
     expect(await api.get('/inventory/products')).toHaveLength(2)

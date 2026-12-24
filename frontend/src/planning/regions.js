@@ -251,9 +251,9 @@ export const byTreatment = (points) =>
 
 export function describeTotals({ ml, units }) {
   const parts = []
-  if (units > 0) parts.push(`${formatAmount(units)} U`)
-  if (ml > 0) parts.push(`${formatAmount(ml)} ml`)
-  return parts.join(' · ') || '—'
+  if (units > 0) parts.push(`${formatAmount(units)}\u00a0U`)
+  if (ml > 0) parts.push(`${formatAmount(ml)}\u00a0ml`)
+  return parts.join(' e ') || '—'
 }
 
 // Regiões que existem dos dois lados do rosto. "Direito/Esquerdo" é do paciente (direito = esquerda da foto).

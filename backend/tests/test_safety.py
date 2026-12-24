@@ -37,7 +37,11 @@ def test_event_linked_to_application_copies_point_and_lot(client, auth, other_au
     assert client.patch(f"/api/adverse-events/{event['id']}", json={"outcome": "resolvido"}, headers=other_auth).status_code == 404
 
     text = client.get(f"/api/adverse-events/{event['id']}/notivisa", headers=auth).text
-    assert "Notivisa" in text and "Lote: AN1" in text and "palidez" in text and "Registro Anvisa: 123" in text
+    assert "Notivisa" in text and "palidez" in text and "Registro Anvisa: 123" in text
+    # Vai para o formulário da Anvisa: rótulo e valor em frase, sem sinal no meio.
+    due = "/".join(reversed(lot_data["expires_on"].split("-")))
+    assert f"\nLote: AN1, validade {due}\n" in text and ", 10 U\n" in text and "·" not in text
+    assert event["lot_label"] == f"{lot_data['product_label']}, lote AN1, validade {due}"
 
     actions = [(l["action"], l["resource"]) for l in client.get("/api/audit", headers=auth).json()]
     assert ("criar", "intercorrencia") in actions and ("visualizar", "intercorrencia") in actions
@@ -54,7 +58,11 @@ def test_event_rejects_application_from_another_patient(client, auth, patient):
 def test_hyaluronidase_writes_off_stock_and_never_goes_negative(client, auth, patient):
     hy = hyaluronidase_lot(client, auth, quantity=1500)
     body = event_body(hyaluronidase_lot_id=hy["id"], hyaluronidase_amount=1000)
-    assert client.post(f"/api/patients/{patient['id']}/adverse-events", json=body, headers=auth).status_code == 201
+    r = client.post(f"/api/patients/{patient['id']}/adverse-events", json=body, headers=auth)
+    assert r.status_code == 201
+    due = "/".join(reversed(hy["expires_on"].split("-")))
+    text = client.get(f"/api/adverse-events/{r.json()['id']}/notivisa", headers=auth).text
+    assert f"Hialuronidase: Genérico Hialuronidase 2000U, lote HY1, validade {due}, 1000 U" in text
     balance = [l for l in client.get("/api/inventory/lots", headers=auth).json() if l["id"] == hy["id"]][0]["balance"]
     assert balance == 500
     movements = client.get(f"/api/inventory/lots/{hy['id']}/movements", headers=auth).json()

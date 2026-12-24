@@ -198,11 +198,11 @@ function Events({ events }) {
         const place = e.region && [regionLabel(e.region), pointLabel(e.region, e.point_key)].filter(Boolean).join(', ')
         const facts = [
           ['Local', place],
-          ['Produto', e.lot_label.replaceAll(' · ', ', ')],
+          ['Produto', e.lot_label],
           ['Sinais', e.signs.map((s) => labelIn(SIGNS, s)).join(', ')],
           ['Descrição', e.description],
           ['Conduta', e.conduct],
-          ['Hialuronidase', e.hyaluronidase_amount && `${formatAmount(e.hyaluronidase_amount)} U, ${e.hyaluronidase_label.replaceAll(' · ', ', ')}`],
+          ['Hialuronidase', e.hyaluronidase_amount && `${formatAmount(e.hyaluronidase_amount)} U, ${e.hyaluronidase_label}`],
           ['Anvisa', e.anvisa_notified_on && `Notificada em ${fmtDate(e.anvisa_notified_on)}${e.anvisa_protocol ? `, protocolo ${e.anvisa_protocol}` : ''}`],
         ].filter(([, text]) => text)
         return (
