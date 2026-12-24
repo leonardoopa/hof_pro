@@ -298,10 +298,15 @@ input[type='radio'] {
   margin-bottom: 14px;
 }
 .field > span,
-.field-label {
+.field > label,
+.field-label,
+.field-hint {
   color: var(--muted);
   font-size: var(--text-sm);
   font-weight: var(--weight-medium);
+}
+.field-hint {
+  font-weight: var(--weight-regular);
 }
 .input {
   width: 100%;
