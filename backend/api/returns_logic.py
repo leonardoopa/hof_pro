@@ -6,16 +6,27 @@ O intervalo é um lembrete de atendimento, não recomendação clínica: o profi
 
 from datetime import date, datetime, time, timedelta
 
+from django.db.models import Exists, Max, OuterRef
 from django.utils import timezone
 
 from apps.accounts.models import User
-from apps.inventory.models import Application
+from apps.clinical.models import PlanPoint, Treatment
+from apps.inventory.models import Application, Product
 from apps.patients.models import Patient
 from apps.scheduling.models import Appointment
 
 # Dias entre uma aplicação e o retorno, por tipo de produto. Tipo fora daqui (ex.: "outro") só lembra
 # se o produto tiver intervalo próprio.
 DEFAULT_INTERVALS = {"toxina": 120, "bioestimulador": 180, "preenchedor": 365, "skinbooster": 90}
+
+# Tipo de produto de cada tratamento, para o ponto aplicado sem lote: sem lote não há produto que diga o tipo.
+KIND_BY_TREATMENT = {
+    Treatment.TOXIN: Product.Kind.TOXIN,
+    Treatment.FILLER: Product.Kind.FILLER,
+    Treatment.BIOSTIMULATOR: Product.Kind.BIOSTIMULATOR,
+    Treatment.SKINBOOSTER: Product.Kind.SKINBOOSTER,
+    Treatment.OTHER: Product.Kind.OTHER,
+}
 
 HIDDEN_NAME = "Dados ocultos"
 
@@ -43,26 +54,48 @@ def _starts_today(today: date) -> datetime:
     return timezone.make_aware(datetime.combine(today, time.min))
 
 
-def due_returns(user: User, today: date, within_days: int = 30) -> list[dict]:
-    """Retornos vencidos ou que vencem em até `within_days` dias, um item por paciente e tipo de produto.
+def _latest_applications(user: User) -> dict[tuple[int, str], tuple[datetime, int | None]]:
+    """(paciente, tipo) -> (última aplicação, intervalo próprio do produto usado). Duas consultas.
 
-    - Vale a última aplicação de cada tipo; o intervalo vem do produto dessa aplicação, senão do padrão do tipo.
-    - Fora: paciente arquivado, paciente com agendamento futuro não cancelado, tipo sem intervalo.
-    - Paciente com dados ocultos aparece como "Dados ocultos", sem telefone, qualquer que seja o cadastro.
-    - Ordem: vencidos (mais atrasado primeiro), depois próximos (vencimento mais perto primeiro).
-    Três consultas, qualquer que seja o número de pacientes.
+    Ponto sem lote não gera Application, só fica no plano aplicado, e quem não registra o lote atendeu do mesmo jeito:
+    entra também, sem intervalo de produto. Vale a mais recente das duas. Na mesma sessão é a que tem lote, porque a baixa
+    é gravada logo depois de o plano ser marcado como aplicado.
     """
-    rows = (
+    with_lot = (
         Application.objects.filter(patient__owner=user, patient__archived_at__isnull=True)
         .order_by("-applied_at", "-id")
         .values_list("patient_id", "lot__product__kind", "applied_at", "lot__product__return_interval_days")
     )
+    without_lot = (
+        PlanPoint.objects.filter(
+            plan__patient__owner=user, plan__patient__archived_at__isnull=True, plan__applied_at__isnull=False, amount__gt=0
+        )
+        .filter(~Exists(Application.objects.filter(point=OuterRef("pk"))))
+        .values("plan__patient_id", "treatment")
+        .annotate(last=Max("plan__applied_at"))
+        .values_list("plan__patient_id", "treatment", "last")
+    )
     latest: dict[tuple[int, str], tuple[datetime, int | None]] = {}
-    for patient_id, kind, applied_at, product_interval in rows:
+    for patient_id, kind, applied_at, product_interval in with_lot:
         latest.setdefault((patient_id, kind), (applied_at, product_interval))  # já vem do mais novo para o mais antigo
+    for patient_id, treatment, applied_at in without_lot:
+        key = (patient_id, KIND_BY_TREATMENT[treatment].value)
+        if key not in latest or latest[key][0] < applied_at:
+            latest[key] = (applied_at, None)
+    return latest
 
+
+def due_returns(user: User, today: date, within_days: int = 30) -> list[dict]:
+    """Retornos vencidos ou que vencem em até `within_days` dias, um item por paciente e tipo de produto.
+
+    - Vale a última aplicação de cada tipo, com ou sem lote; o intervalo vem do produto dessa aplicação, senão do padrão do tipo.
+    - Fora: paciente arquivado, paciente com agendamento futuro não cancelado, tipo sem intervalo.
+    - Paciente com dados ocultos aparece como "Dados ocultos", sem telefone, qualquer que seja o cadastro.
+    - Ordem: vencidos (mais atrasado primeiro), depois próximos (vencimento mais perto primeiro).
+    Quatro consultas, qualquer que seja o número de pacientes.
+    """
     candidates = []
-    for (patient_id, kind), (applied_at, product_interval) in latest.items():
+    for (patient_id, kind), (applied_at, product_interval) in _latest_applications(user).items():
         interval = product_interval if product_interval is not None else DEFAULT_INTERVALS.get(kind)
         if interval is None:
             continue

@@ -66,7 +66,7 @@ def test_nav_counts_count_only_what_needs_action_and_only_own(client, auth, user
     make_lot(user, days=31, number="FORA")
     make_lot(user, days=5, balance=0, number="SEM-SALDO")
     plan = FacialPlan.objects.create(patient=maria, created_by=user, applied_at=timezone.now())
-    PlanPoint.objects.create(plan=plan, region="testa", treatment="botox", x=0.5, y=0.3, amount=Decimal("4"), unit="U")
+    PlanPoint.objects.create(plan=plan, region="testa", treatment="preenchimento", x=0.5, y=0.3, amount=Decimal("4"), unit="ml")
     # aplicado sem anamnese e sem termo: duas pendências altas; sem lote: pendência média, que não entra na conta
 
     assert client.get("/api/nav-counts", headers=auth).json() == {"returns_overdue": 1, "pending_high": 2, "lots_alert": 2}
