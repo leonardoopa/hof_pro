@@ -14,9 +14,10 @@ const SIZES = {
 
 /**
  * Rosto em traço com os pontos do plano por cima (points: faceMapPoints). Com title é uma imagem com nome; sem, é
- * decoração e o leitor de tela pula. Trocar os pontos move cada um até a nova posição.
+ * decoração e o leitor de tela pula. Trocar os pontos move cada um até a nova posição. children: outras marcas em SVG,
+ * nas medidas do desenho (756 x 870).
  */
-export default function LineFace({ points = [], size = 'medium', title, className = '', draw = false }) {
+export default function LineFace({ points = [], size = 'medium', title, className = '', draw = false, children }) {
   const { line, dot, box, short } = SIZES[size]
   return (
     <svg
@@ -41,6 +42,7 @@ export default function LineFace({ points = [], size = 'medium', title, classNam
           style={{ transform: `translate(${p.x * W}px, ${p.y * H}px)`, fill: treatmentColor(p.treatment), '--i': i }}
         />
       ))}
+      {children}
     </svg>
   )
 }

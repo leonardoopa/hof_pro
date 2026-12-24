@@ -748,14 +748,19 @@ textarea.input {
   text-align: right;
   white-space: nowrap;
 }
-/* No celular cada linha vira um bloco: o título da coluna aparece ao lado do valor (data-label no td). */
+.table tbody th {
+  padding: 11px 10px 11px 0;
+  border-top: 1px solid var(--line);
+  color: var(--text);
+  font-size: inherit;
+  white-space: normal;
+}
+/* No celular cada linha vira um bloco: o nome e, à direita dele, o valor principal (.main-value); o resto corre embaixo,
+   com o nome da coluna quando o valor não se explica sozinho (data-label no td). */
 @media (max-width: 700px) {
   .table.stack,
-  .table.stack tbody,
-  .table.stack tr,
-  .table.stack td {
+  .table.stack tbody {
     display: block;
-    min-width: 0;
   }
   .table.stack thead {
     position: absolute;
@@ -765,34 +770,44 @@ textarea.input {
     clip-path: inset(50%);
   }
   .table.stack tr {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 14px;
     padding: 12px 0;
     border-top: 1px solid var(--line);
   }
-  .table.stack tbody tr:first-child {
+  .table.stack tbody:first-of-type tr:first-child {
     border-top: 0;
-    padding-top: 2px;
   }
-  .table.stack td {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: var(--space-4);
-    padding: 3px 0;
+  .table.stack tr > * {
+    order: 2;
+    padding: 0;
     border: 0;
+    text-align: left;
+  }
+  .table.stack tr > :first-child {
+    flex: 1 1 60%;
+    order: 0;
+    min-width: 0;
+    font-size: var(--text-base);
+  }
+  .table.stack .main-value {
+    order: 1;
+    font-size: var(--text-base);
     text-align: right;
-    overflow-wrap: anywhere;
   }
-  .table.stack td::before {
-    content: attr(data-label);
-    flex: none;
+  /* fecha a primeira linha: o que vem depois começa embaixo */
+  .table.stack tr::after {
+    content: '';
+    flex: 1 0 100%;
+    order: 1;
+    height: 2px;
+  }
+  .table.stack td[data-label]::before {
+    content: attr(data-label) ' ';
     color: var(--muted);
-    font-size: var(--text-sm);
-    text-align: left;
   }
-  .table.stack td:not([data-label]) {
-    text-align: left;
-  }
-  .table.stack td:not([data-label])::before,
+  .table.stack .main-value::before,
   .table.stack td:empty {
     display: none;
   }

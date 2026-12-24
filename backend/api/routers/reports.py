@@ -1,13 +1,18 @@
+import unicodedata
+from collections import Counter
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
+from typing import NamedTuple
 
-from django.db.models import Count, Max, Sum
+from django.db.models import Count, Exists, Max, OuterRef, Sum
+from django.db.models.functions import TruncMonth
 from django.utils import timezone
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel
 
 from apps.accounts.models import User
-from apps.clinical.models import Treatment
+from apps.clinical.models import PlanPoint, Treatment
+from apps.finance.models import Payment
 from apps.inventory.models import Application
 from apps.patients.models import Patient
 
@@ -146,42 +151,132 @@ class MonthlyOut(BaseModel):
     patients_count: int
     new_patients_count: int
     applications_count: int
+    without_lot: int  # aplicados sem lote: contam no mês, mas não aparecem em produtos e lotes
     patients: list[MonthPatientRow]
     by_product: list[UsageRow]
     by_lot: list[UsageRow]
 
 
+def _first_day(month: str | None) -> date:
+    """AAAA-MM -> dia 1 do mês. Sem mês, o atual."""
+    if month is None:
+        return timezone.localdate().replace(day=1)
+    try:
+        if len(month) != 7 or month[4] != "-" or not 2000 <= int(month[:4]) <= 2999:
+            raise ValueError
+        return date(int(month[:4]), int(month[5:]), 1)
+    except ValueError:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Mês inválido. Use o formato AAAA-MM.")
+
+
+def _add_months(first: date, n: int) -> date:
+    index = first.year * 12 + first.month - 1 + n
+    return date(index // 12, index % 12 + 1, 1)
+
+
+def _starts(day: date) -> datetime:
+    return timezone.make_aware(datetime.combine(day, time.min))
+
+
+def _alphabetical(name: str) -> str:
+    """Chave de ordem sem acento nem maiúscula: Álvaro vem antes de Bruna."""
+    return unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode().casefold()
+
+
+class AppliedPoint(NamedTuple):
+    patient_id: int
+    full_name: str
+    applied_at: datetime
+    region: str
+    treatment: str
+
+
+def _applied_points(user: User, start: datetime, end: datetime) -> tuple[list[AppliedPoint], list[AppliedPoint]]:
+    """(com lote, sem lote): os pontos aplicados no período. Ponto sem lote não gera Application, só fica no plano aplicado,
+    e quem não registra o lote atendeu do mesmo jeito. Paciente com dados ocultos fica de fora."""
+    with_lot = _not_anonymized(Application.objects.filter(patient__owner=user, applied_at__gte=start, applied_at__lt=end), "patient__")
+    without_lot = _not_anonymized(
+        PlanPoint.objects.filter(plan__patient__owner=user, plan__applied_at__gte=start, plan__applied_at__lt=end, amount__gt=0),
+        "plan__patient__",
+    ).filter(~Exists(Application.objects.filter(point=OuterRef("pk"))))
+    return (
+        [AppliedPoint(*r) for r in with_lot.values_list("patient_id", "patient__full_name", "applied_at", "region", "treatment")],
+        [
+            AppliedPoint(*r)
+            for r in without_lot.values_list("plan__patient_id", "plan__patient__full_name", "plan__applied_at", "region", "treatment")
+        ],
+    )
+
+
 @router.get("/reports/monthly", response_model=MonthlyOut)
 @orm
 def monthly(month: str | None = Query(None), user: User = Depends(current_user)):
-    """Pacientes atendidos e lotes/produtos usados em um mês (AAAA-MM; padrão: mês atual), só do dono."""
-    if month is None:
-        today = timezone.localdate()
-        year, mon = today.year, today.month
-    else:
-        try:
-            if len(month) != 7 or month[4] != "-":
-                raise ValueError
-            year, mon = int(month[:4]), int(month[5:])
-            first = date(year, mon, 1)
-        except ValueError:
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Mês inválido. Use o formato AAAA-MM.")
-    first = date(year, mon, 1)
-    last = (date(year + (mon == 12), mon % 12 + 1, 1)) - timedelta(days=1)
-    usage = _usage_out(user, first, last)
+    """Pacientes atendidos (com ou sem lote registrado) e lotes/produtos usados em um mês (AAAA-MM; padrão: o atual), só do dono."""
+    first = _first_day(month)
+    following = _add_months(first, 1)
+    usage = _usage_out(user, first, following - timedelta(days=1))
 
-    tz = timezone.get_current_timezone()
-    start = timezone.make_aware(datetime.combine(first, time.min), tz)
-    end = timezone.make_aware(datetime.combine(last + timedelta(days=1), time.min), tz)
-    apps = Application.objects.filter(patient__owner=user, applied_at__gte=start, applied_at__lt=end)
-    apps = _not_anonymized(apps, "patient__")
-    rows = [
-        MonthPatientRow(patient_id=r["patient_id"], full_name=r["patient__full_name"], last_applied_at=r["last"], applications=r["n"])
-        for r in apps.values("patient_id", "patient__full_name").annotate(last=Max("applied_at"), n=Count("id")).order_by("patient__full_name")
-    ]
+    start, end = _starts(first), _starts(following)
+    with_lot, without_lot = _applied_points(user, start, end)
+    rows: dict[int, MonthPatientRow] = {}
+    for p in with_lot + without_lot:
+        row = rows.setdefault(
+            p.patient_id, MonthPatientRow(patient_id=p.patient_id, full_name=p.full_name, last_applied_at=p.applied_at, applications=0)
+        )
+        row.last_applied_at = max(row.last_applied_at, p.applied_at)
+        row.applications += 1
     new_count = _not_anonymized(Patient.objects.filter(owner=user, created_at__gte=start, created_at__lt=end)).count()
     return MonthlyOut(
-        month=f"{year:04d}-{mon:02d}", patients_count=len(rows), new_patients_count=new_count,
-        applications_count=sum(r.applications for r in rows), patients=rows,
+        month=f"{first:%Y-%m}", patients_count=len(rows), new_patients_count=new_count,
+        applications_count=len(with_lot) + len(without_lot), without_lot=len(without_lot),
+        patients=sorted(rows.values(), key=lambda r: (_alphabetical(r.full_name), r.patient_id)),
         by_product=usage.by_product, by_lot=usage.by_lot,
+    )
+
+
+# ---- evolução e mapa do mês ----
+class MonthPoint(BaseModel):
+    month: str
+    patients: int
+    applications: int
+    received_cents: int
+
+
+class RegionRow(BaseModel):
+    region: str
+    treatment: str
+    applications: int
+
+
+class OverviewReportOut(BaseModel):
+    months: list[MonthPoint]
+    regions: list[RegionRow]
+
+
+@router.get("/reports/overview", response_model=OverviewReportOut)
+@orm
+def overview(month: str | None = Query(None), months: int = Query(6, ge=1, le=24), user: User = Depends(current_user)):
+    """Os últimos `months` meses até `month` (mês sem dado vem zerado) e as regiões aplicadas em `month`.
+    Mesma conta do relatório mensal e do Financeiro: paciente com dados ocultos fica de fora e o estorno desconta."""
+    first = _first_day(month)
+    since, until = _starts(_add_months(first, 1 - months)), _starts(_add_months(first, 1))
+    points = [p for part in _applied_points(user, since, until) for p in part]
+    received = {
+        r["m"].strftime("%Y-%m"): r["cents"]
+        for r in Payment.objects.filter(budget__owner=user, paid_at__gte=since, paid_at__lt=until)
+        .annotate(m=TruncMonth("paid_at")).order_by().values("m").annotate(cents=Sum("amount_cents"))
+    }
+    by_month: dict[str, list[AppliedPoint]] = {f"{_add_months(first, i):%Y-%m}": [] for i in range(1 - months, 1)}
+    for p in points:
+        by_month[f"{timezone.localtime(p.applied_at):%Y-%m}"].append(p)
+    regions = Counter((p.region, p.treatment) for p in by_month[f"{first:%Y-%m}"])
+    return OverviewReportOut(
+        months=[
+            MonthPoint(month=k, patients=len({p.patient_id for p in rows}), applications=len(rows), received_cents=received.get(k, 0))
+            for k, rows in by_month.items()
+        ],
+        regions=[
+            RegionRow(region=region, treatment=treatment, applications=n)
+            for (region, treatment), n in sorted(regions.items(), key=lambda r: (-r[1], r[0]))
+        ],
     )

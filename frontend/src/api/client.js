@@ -153,6 +153,7 @@ export const api = {
     usage: (from, to) => data(`/reports/usage?from=${from}&to=${to}`),
     returns: (days) => data(`/reports/returns?days=${days}`),
     monthly: (month) => data(`/reports/monthly?month=${month}`),
+    overview: (month) => data(`/reports/overview?month=${month}`),
   },
 
   appointments: {

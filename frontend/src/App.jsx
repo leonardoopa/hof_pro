@@ -20,7 +20,7 @@ const screens = {
   EvolutionPage: () => import('./evolution/EvolutionPage'),
   GuidancePage: () => import('./guidance/GuidancePage'),
   PlanningStep: () => import('./pages/PlanningStep'),
-  ReportsPage: () => import('./pages/ReportsPage'),
+  ReportsPage: () => import('./reports/ReportsPage'),
   SafetyStep: () => import('./pages/SafetyStep'),
 }
 const AgendaPage = lazy(screens.AgendaPage)
