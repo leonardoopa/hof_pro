@@ -2,9 +2,10 @@ import unicodedata
 from collections import Counter
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
+from itertools import chain
 from typing import NamedTuple
 
-from django.db.models import Count, Exists, Max, OuterRef, Sum
+from django.db.models import Count, Exists, Max, OuterRef, QuerySet, Sum
 from django.db.models.functions import TruncMonth
 from django.utils import timezone
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -66,6 +67,16 @@ def _not_anonymized(qs, prefix: str = ""):
     return qs
 
 
+def _applied(user: User) -> tuple[QuerySet[Application], QuerySet[PlanPoint]]:
+    """(com lote, sem lote): tudo o que foi aplicado. Ponto sem lote não gera Application, só fica no plano aplicado,
+    e quem não registra o lote atendeu do mesmo jeito. Paciente com dados ocultos fica de fora."""
+    without_lot = PlanPoint.objects.filter(plan__patient__owner=user, plan__applied_at__isnull=False, amount__gt=0)
+    return (
+        _not_anonymized(Application.objects.filter(patient__owner=user), "patient__"),
+        _not_anonymized(without_lot, "plan__patient__").filter(~Exists(Application.objects.filter(point=OuterRef("pk")))),
+    )
+
+
 @router.get("/reports/usage", response_model=UsageOut)
 @orm
 def usage(
@@ -118,24 +129,26 @@ def _usage_out(user: User, date_from: date, date_to: date) -> UsageOut:
 @orm
 def returns(days: int = Query(90, ge=1, le=3650), user: User = Depends(current_user)):
     """Pacientes cuja última aplicação foi há mais de `days` dias (sem arquivados e sem dados ocultos)."""
-    cutoff = timezone.now() - timedelta(days=days)
-    patients = (
-        _not_anonymized(Patient.objects.filter(owner=user, archived_at__isnull=True))
-        .annotate(last=Max("applications__applied_at"))
-        .filter(last__isnull=False, last__lt=cutoff)
-        .order_by("last")
-    )
+    now = timezone.now()
+    with_lot, without_lot = _applied(user)
+    last: dict[int, datetime] = {}
+    treatments: dict[int, set[str]] = {}
+    for patient_id, treatment, at in chain(
+        with_lot.order_by().values_list("patient_id", "treatment").annotate(Max("applied_at")),
+        without_lot.order_by().values_list("plan__patient_id", "treatment").annotate(Max("plan__applied_at")),
+    ):
+        last[patient_id] = max(at, last.get(patient_id, at))
+        treatments.setdefault(patient_id, set()).add(treatment)
+    due = [patient_id for patient_id, at in last.items() if at < now - timedelta(days=days)]
     labels = dict(Treatment.choices)
-    rows = []
-    for p in patients:
-        kinds = sorted(set(p.applications.values_list("treatment", flat=True)))
-        rows.append(
-            ReturnRow(
-                patient_id=p.id, full_name=p.full_name, phone=p.phone, last_applied_at=p.last,
-                days_since=(timezone.now() - p.last).days, treatments=[labels.get(k, k) for k in kinds],
-            )
+    rows = [
+        ReturnRow(
+            patient_id=p.id, full_name=p.full_name, phone=p.phone, last_applied_at=last[p.id], days_since=(now - last[p.id]).days,
+            treatments=[labels.get(k, k) for k in sorted(treatments[p.id])],
         )
-    return ReturnsOut(days=days, patients=rows)
+        for p in Patient.objects.filter(owner=user, archived_at__isnull=True, pk__in=due)
+    ]
+    return ReturnsOut(days=days, patients=sorted(rows, key=lambda r: r.last_applied_at))
 
 
 # ---- relatório mensal ----
@@ -192,18 +205,18 @@ class AppliedPoint(NamedTuple):
 
 
 def _applied_points(user: User, start: datetime, end: datetime) -> tuple[list[AppliedPoint], list[AppliedPoint]]:
-    """(com lote, sem lote): os pontos aplicados no período. Ponto sem lote não gera Application, só fica no plano aplicado,
-    e quem não registra o lote atendeu do mesmo jeito. Paciente com dados ocultos fica de fora."""
-    with_lot = _not_anonymized(Application.objects.filter(patient__owner=user, applied_at__gte=start, applied_at__lt=end), "patient__")
-    without_lot = _not_anonymized(
-        PlanPoint.objects.filter(plan__patient__owner=user, plan__applied_at__gte=start, plan__applied_at__lt=end, amount__gt=0),
-        "plan__patient__",
-    ).filter(~Exists(Application.objects.filter(point=OuterRef("pk"))))
+    """(com lote, sem lote): os pontos aplicados no período."""
+    with_lot, without_lot = _applied(user)
     return (
-        [AppliedPoint(*r) for r in with_lot.values_list("patient_id", "patient__full_name", "applied_at", "region", "treatment")],
         [
             AppliedPoint(*r)
-            for r in without_lot.values_list("plan__patient_id", "plan__patient__full_name", "plan__applied_at", "region", "treatment")
+            for r in with_lot.filter(applied_at__gte=start, applied_at__lt=end)
+            .values_list("patient_id", "patient__full_name", "applied_at", "region", "treatment")
+        ],
+        [
+            AppliedPoint(*r)
+            for r in without_lot.filter(plan__applied_at__gte=start, plan__applied_at__lt=end)
+            .values_list("plan__patient_id", "plan__patient__full_name", "plan__applied_at", "region", "treatment")
         ],
     )
 

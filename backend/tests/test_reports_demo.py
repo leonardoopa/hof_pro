@@ -6,6 +6,7 @@ from django.core.management import call_command
 from django.utils import timezone
 
 from apps.accounts.models import User
+from apps.clinical.models import FacialPlan, PlanPoint
 from apps.inventory.models import Application, Lot, Product
 from apps.patients.models import Patient
 from tests.conftest import register  # noqa: F401  (fixtures client/auth/other_auth vêm do conftest)
@@ -77,6 +78,42 @@ def test_returns_threshold_and_last_application(client, auth, setup):
     assert rows[0]["treatments"] == ["Botox", "Preenchimento"]
     assert never.full_name not in [r["full_name"] for r in rows]
     assert client.get("/api/reports/returns?days=150", headers=auth).json()["patients"] == []
+
+
+def test_returns_counts_points_applied_without_lot(client, auth, setup):
+    """Quem não registra o lote atendeu do mesmo jeito: a sessão conta como última aplicação e entra nos tratamentos."""
+    user, lot = setup
+
+    def session(patient, days_ago, treatment="botox", amount="4"):
+        plan = FacialPlan.objects.create(patient=patient, created_by=user, applied_at=days_ago and timezone.now() - timedelta(days=days_ago))
+        return PlanPoint.objects.create(plan=plan, region="testa", treatment=treatment, x=0.5, y=0.3, amount=Decimal(amount), unit="U")
+
+    only = Patient.objects.create(owner=user, full_name="Só sem lote")
+    session(only, 130)
+    session(only, None, "preenchimento")  # rascunho: ainda não foi aplicado
+    session(only, 5, "preenchimento", amount="0")  # ponto sem quantidade não é aplicação
+    back = Patient.objects.create(owner=user, full_name="Voltou sem lote")
+    make_app(user, back, lot, 200)
+    session(back, 5)  # voltou há 5 dias: não está para retorno
+    both = Patient.objects.create(owner=user, full_name="Com e sem lote")
+    make_app(user, both, lot, 200)
+    session(both, 100, "preenchimento")
+    rows = client.get("/api/reports/returns", headers=auth).json()["patients"]
+    assert [(r["full_name"], r["days_since"], r["treatments"]) for r in rows] == [
+        ("Só sem lote", 130, ["Botox"]), ("Com e sem lote", 100, ["Botox", "Preenchimento"]),
+    ]
+
+
+def test_returns_report_costs_the_same_for_one_or_many_patients(setup, django_assert_num_queries):
+    from api.routers.reports import returns
+
+    user, lot = setup
+    read = returns.__wrapped__
+    for count in (1, 6):
+        for i in range(count):
+            make_app(user, Patient.objects.create(owner=user, full_name=f"Paciente {i}"), lot, 120 + i)
+        with django_assert_num_queries(3):
+            assert read(days=90, user=user).patients
 
 
 def test_returns_excludes_anonymized(client, auth, setup):
