@@ -1,3 +1,5 @@
+import { explain } from './validation'
+
 const TOKEN_KEY = 'hofpro.token'
 
 let token = null
@@ -33,7 +35,7 @@ export class ApiError extends Error {
 function readDetail(detail) {
   if (typeof detail === 'string') return [detail]
   if (Array.isArray(detail)) {
-    return detail.map((d) => (typeof d === 'string' ? d : `${(d.loc ?? []).slice(1).join('.')}: ${d.msg}`))
+    return detail.map((d) => (typeof d === 'string' ? d : explain(d)))
   }
   return []
 }
@@ -76,6 +78,7 @@ export const api = {
   login: (body) => data('/auth/login', { method: 'POST', json: body, auth: false }),
   register: (body) => data('/auth/register', { method: 'POST', json: body, auth: false }),
   me: () => data('/auth/me'),
+  updateMe: (body) => data('/auth/me', { method: 'PATCH', json: body }),
 
   patients: {
     list: (q = '', archived = false) => data(`/patients?q=${encodeURIComponent(q)}&archived=${archived}`),

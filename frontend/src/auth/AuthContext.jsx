@@ -35,6 +35,7 @@ export function AuthProvider({ children }) {
       logout,
       login: (credentials) => authenticate(api.login(credentials)),
       register: (payload) => authenticate(api.register(payload)),
+      updateProfile: async (payload) => setUser(await api.updateMe(payload)),
     }),
     [user, loading, logout, authenticate],
   )

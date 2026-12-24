@@ -4,12 +4,13 @@ from django.core.exceptions import ValidationError
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 
 from apps.accounts.models import User
+from apps.audit.models import AccessLog
 
 from .. import ratelimit
-from ..audit import client_ip
+from ..audit import client_ip, log_access
 from ..deps import current_user
 from ..orm import orm
-from ..schemas import LoginIn, RegisterIn, TokenOut, UserOut
+from ..schemas import LoginIn, ProfileIn, RegisterIn, TokenOut, UserOut
 from ..security import create_access_token
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -61,4 +62,16 @@ def login(data: LoginIn, request: Request):
 
 @router.get("/me", response_model=UserOut)
 async def me(user: User = Depends(current_user)):
+    return user
+
+
+@router.patch("/me", response_model=UserOut)
+@orm
+def update_me(data: ProfileIn, request: Request, user: User = Depends(current_user)):
+    """Nome, título e CRO da profissional: saem nos documentos e na arte de antes e depois."""
+    fields = data.model_dump()
+    for field, value in fields.items():
+        setattr(user, field, value)
+    user.save(update_fields=list(fields))
+    log_access(user, AccessLog.Action.UPDATE, "perfil", user.id, request)
     return user

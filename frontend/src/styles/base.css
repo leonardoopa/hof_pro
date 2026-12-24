@@ -309,6 +309,10 @@ input[type='radio'] {
 }
 
 /* ---------- campos ---------- */
+.input[readonly] {
+  background: var(--surface-soft);
+  color: var(--muted);
+}
 .field {
   display: flex;
   flex-direction: column;
@@ -758,6 +762,9 @@ textarea.input {
 .modal > h2 {
   margin-bottom: var(--space-4);
   font-size: var(--text-xl);
+}
+.modal form > p {
+  margin-bottom: var(--space-5);
 }
 .modal-actions {
   display: flex;
