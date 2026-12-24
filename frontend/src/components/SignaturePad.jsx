@@ -1,24 +1,16 @@
 import { useEffect, useImperativeHandle, useRef, useState } from 'react'
 
-// Campo de assinatura em canvas (mouse, toque e caneta via Pointer Events).
+/**
+ * Campo de assinatura em canvas (mouse, toque e caneta via Pointer Events), com o botão que o limpa.
+ * A linha de base é só da tela: a imagem salva leva apenas o traço.
+ */
 export default function SignaturePad({ padRef, onChange }) {
   const canvas = useRef(null)
   const drawing = useRef(false)
   const [empty, setEmpty] = useState(true)
 
-  useImperativeHandle(padRef, () => ({
-    clear() {
-      const c = canvas.current
-      c.getContext('2d').clearRect(0, 0, c.width, c.height)
-      setEmpty(true)
-      onChange?.(true)
-    },
-    isEmpty: () => empty,
-    toDataURL: () => canvas.current.toDataURL('image/png'),
-  }))
-
-  // Resolução proporcional ao tamanho na tela (nítida em telas de alta densidade).
-  useEffect(() => {
+  // Resolução proporcional ao tamanho na tela (nítida em telas de alta densidade). Mudar width apaga o que havia.
+  function reset() {
     const c = canvas.current
     const ratio = Math.min(window.devicePixelRatio || 1, 2)
     c.width = c.clientWidth * ratio
@@ -29,7 +21,19 @@ export default function SignaturePad({ padRef, onChange }) {
     ctx.lineCap = 'round'
     ctx.lineJoin = 'round'
     ctx.strokeStyle = '#111'
-  }, [])
+  }
+  useEffect(reset, [])
+
+  function clear() {
+    reset()
+    setEmpty(true)
+    onChange?.(true)
+  }
+
+  useImperativeHandle(padRef, () => ({
+    isEmpty: () => empty,
+    toDataURL: () => canvas.current.toDataURL('image/png'),
+  }))
 
   const pos = (e) => {
     const r = canvas.current.getBoundingClientRect()
@@ -38,6 +42,7 @@ export default function SignaturePad({ padRef, onChange }) {
 
   function down(e) {
     e.preventDefault()
+    if (empty) reset() // o aparelho pode ter girado desde que o campo abriu: sem isto o traço sai longe do dedo
     canvas.current.setPointerCapture(e.pointerId)
     drawing.current = true
     const ctx = canvas.current.getContext('2d')
@@ -61,14 +66,24 @@ export default function SignaturePad({ padRef, onChange }) {
   }
 
   return (
-    <canvas
-      ref={canvas}
-      className="sig-canvas"
-      aria-label="Campo de assinatura"
-      onPointerDown={down}
-      onPointerMove={move}
-      onPointerUp={() => (drawing.current = false)}
-      onPointerCancel={() => (drawing.current = false)}
-    />
+    <div className="field sig-pad">
+      <div className="sig-head">
+        <span>Assine com o dedo, a caneta ou o mouse</span>
+        <button type="button" className="btn ghost small" onClick={clear} disabled={empty}>
+          Limpar
+        </button>
+      </div>
+      <div className="sig-paper">
+        <canvas
+          ref={canvas}
+          className="sig-canvas"
+          aria-label="Campo de assinatura"
+          onPointerDown={down}
+          onPointerMove={move}
+          onPointerUp={() => (drawing.current = false)}
+          onPointerCancel={() => (drawing.current = false)}
+        />
+      </div>
+    </div>
   )
 }

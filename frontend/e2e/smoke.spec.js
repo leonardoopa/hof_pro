@@ -174,14 +174,14 @@ test('termo de uso de imagem: assinado desenhando no canvas e depois revogado', 
 
   await dialog.getByRole('button', { name: 'Assinar' }).click()
   await expect(toast(page, 'Assinatura registrada')).toBeVisible()
-  await expect(termRow.locator('.chip')).toContainText('Assinado em')
-  await expect.soft(termRow.locator('.chip'), 'a data é a do dia local da assinatura').toHaveText(`Assinado em ${todayBR()}`)
+  await expect(termRow.locator('.term-state')).toContainText('Assinado em')
+  await expect.soft(termRow.locator('.term-state'), 'a data é a do dia local da assinatura').toContainText(`Assinado em ${todayBR()}, `)
 
   await termRow.getByRole('button', { name: 'Revogar' }).click()
   const confirm = page.getByRole('dialog', { name: 'Revogar autorização' })
   await confirm.getByRole('button', { name: 'Revogar' }).click()
   await expect(toast(page, 'Autorização revogada')).toBeVisible()
-  await expect(termRow.locator('.chip')).toHaveText('Revogado')
+  await expect(termRow.locator('.term-state')).toContainText(`Autorização revogada em ${todayBR()}, `)
   expect(errors).toEqual([])
 })
 
@@ -192,8 +192,7 @@ test('prontuário: rastreabilidade mostra a região e o nome do ponto', async ({
   await appliedPlan(api, patient, page)
   await page.goto(`/pacientes/${patient.id}/prontuario`)
   const row = page.locator('tr').filter({ hasText: 'L-SMOKE' })
-  await expect(row.locator('td').nth(1)).toHaveText('Malar Malar lateral')
-  await expect(row.locator('td').last()).toHaveText('0,5 ml')
+  await expect(row.locator('th, td')).toHaveText(['Malar', 'Malar lateral', 'Marca E2E Ácido hialurônico', 'L-SMOKE', '31/12/2099', '0,5 ml'])
   expect(errors).toEqual([])
 })
 

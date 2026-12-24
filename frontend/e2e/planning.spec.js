@@ -1233,7 +1233,7 @@ test.describe('lote novo pelo planejamento', () => {
     await expect(page.getByRole('button', { name: 'Novo lote' })).toHaveCount(0)
 
     await page.goto(`/pacientes/${patient.id}/prontuario`)
-    await expect(page.locator('tr').filter({ hasText: 'BTX-01' })).toContainText('val. 30/06/2099')
+    await expect(page.locator('tr').filter({ hasText: 'BTX-01' })).toContainText('30/06/2099')
     await page.goto('/estoque')
     await expect(page.locator('tr').filter({ hasText: 'BTX-01' })).toContainText('48 U') // 50 U menos a dose de 2 U do ponto
     expect(appErrors(errors)).toEqual([])

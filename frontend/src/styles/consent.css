@@ -1,56 +1,278 @@
-/* Prontuário / termos: assinatura em canvas e lista de termos. */
-.consent .card { margin-bottom: 14px; }
-.term-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
-.term-row:first-of-type { border-top: 0; }
-.term-text {
-  white-space: pre-wrap;
-  max-height: 220px;
-  overflow: auto;
-  padding: 12px 14px;
+/* Prontuário e termos: quatro seções na folha branca, cada uma com o título e um fio. */
+.consent {
+  display: grid;
+  gap: 40px;
+  max-width: 1120px;
+}
+.consent > .alert {
+  margin: 0;
+}
+.consent > section {
+  min-width: 0;
+}
+.consent > section + section {
+  padding-top: 26px;
+  border-top: 1px solid var(--line-strong);
+}
+.consent > section > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px 48px;
   margin-bottom: 14px;
-  background: var(--surface-soft);
-  border: 1px solid var(--line);
+}
+.consent > section > header > div:first-child {
+  flex: 1 1 340px;
+}
+.consent > section h2 {
+  font-family: var(--display);
+  font-size: 25px;
+  font-weight: var(--weight-regular);
+  line-height: 1.2;
+}
+.consent header p {
+  max-width: 66ch;
+  margin-top: 4px;
+  color: var(--muted);
+}
+.consent-record {
+  display: grid;
+  justify-items: start;
+  width: 316px;
+}
+.consent header .consent-record p {
+  margin-top: 8px;
+  font-size: var(--text-sm);
+}
+
+/* ---------- um termo por linha: nome, situação e a ação ---------- */
+.term-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.term-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 264px) 232px;
+  align-items: center;
+  gap: 6px 28px;
+  min-height: 72px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.term-name strong {
+  display: block;
+  font-weight: var(--weight-medium);
+}
+.term-name span {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.term-state {
+  display: flex;
+  gap: 6px;
+  color: var(--muted);
+  font-size: var(--text-md);
+}
+.term-state svg {
+  flex: none;
+  margin-top: 3px;
+  color: var(--ok);
+}
+.term-row:is(.falta, .anterior, .revogado) .term-state {
+  color: var(--warn);
+  font-weight: var(--weight-medium);
+}
+/* a autorização de imagem é opcional: ficar sem ela não é pendência */
+.term-row.falta.uso_imagem .term-state {
+  color: var(--text);
+}
+.term-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+}
+/* o texto do botão discreto termina na margem, como o contorno dos outros */
+.term-actions .ghost:last-child,
+.signatures-table .btn {
+  margin-right: -12px;
+}
+
+/* ---------- assinaturas registradas ---------- */
+.consent .table tbody th {
+  font-weight: var(--weight-medium);
+}
+.consent .table small {
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-regular);
+}
+.signatures-table th small {
+  display: block;
+}
+.consent .table .revoked {
+  color: var(--warn);
+}
+.signatures-table td:last-child {
+  text-align: right;
+}
+
+/* ---------- rastreabilidade: um bloco por dia ---------- */
+.trace-day {
+  margin-top: 26px;
+}
+.trace-day + .trace-day {
+  margin-top: 38px;
+}
+.trace-day header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 18px;
+  margin-bottom: 6px;
+}
+.trace-day h3 {
+  font-size: 28px;
+}
+.trace-day header p {
+  margin: 0;
+}
+/* colunas da mesma largura em todos os dias */
+.trace-table {
+  table-layout: fixed;
+}
+.trace-table th:nth-last-child(2),
+.trace-table th:nth-last-child(3) {
+  width: 13%;
+}
+.trace-table th:last-child {
+  width: 12%;
+}
+.trace-table th:nth-last-child(4) {
+  width: 27%;
+}
+
+/* ---------- campo de assinatura, também na anamnese ---------- */
+/* O papel é claro nos dois temas, porque a tinta salva na imagem é preta. */
+.sig-paper {
+  position: relative;
+  border: 1px solid var(--line-strong);
   border-radius: var(--radius-sm);
-  font-size: 14px;
+  background: var(--field-text);
+  color: var(--field);
+}
+.sig-pad .sig-paper::after {
+  content: '';
+  position: absolute;
+  right: 24px;
+  bottom: 27%;
+  left: 24px;
+  height: 1px;
+  background: color-mix(in srgb, currentColor 55%, transparent);
+  pointer-events: none;
 }
 .sig-canvas {
   display: block;
   width: 100%;
-  height: 160px;
-  background: #fff;
-  border: 1px dashed var(--muted);
-  border-radius: var(--radius-sm);
+  height: 168px;
   touch-action: none;
   cursor: crosshair;
-  margin-bottom: 6px;
 }
-.consent code { font-size: 12px; }
+.sig-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+.sig-head .btn {
+  flex: none;
+  margin: -4px -12px -4px 0;
+}
 
-/* Anamnese: assinatura do paciente sobre a versão salva */
-.anamnesis-signature {
-  max-width: 820px;
-  margin-top: var(--space-4);
-  animation: pop-in 0.3s var(--ease) both;
+/* ---------- janela de assinatura: só o texto do termo rola ---------- */
+/* A folga de baixo fica nos botões: se a tela for baixa demais e a janela toda rolar, ela continua lá. */
+.sign-modal {
+  display: flex;
+  flex-direction: column;
+  width: min(680px, 100%);
+  padding-bottom: 0;
 }
-.anamnesis-signature.signed {
-  border-left: 4px solid var(--ok);
+.sign-form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
 }
-.anamnesis-signature .declaration {
-  margin-bottom: var(--space-3);
-  padding: 12px 14px;
-  border-radius: var(--radius-sm);
-  background: var(--surface-soft);
-  line-height: 1.5;
+.sign-form > * {
+  flex: none;
 }
-.anamnesis-signature .hint {
-  overflow-wrap: anywhere;
+.sign-form .modal-actions {
+  padding-bottom: calc(var(--space-5) + env(safe-area-inset-bottom));
 }
-.signature-image {
-  display: block;
-  max-width: 320px;
-  max-height: 120px;
-  margin: var(--space-2) 0;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: #fff;
+/* svh não muda quando a barra do navegador some: o traço já feito não deforma */
+.sign-form .sig-canvas {
+  height: clamp(120px, 20svh, 168px);
+}
+.sign-form .term-text {
+  flex: 0 1 auto;
+  min-height: 116px;
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  overflow: auto;
+  border-bottom: 1px solid var(--line-strong);
+  font-size: 16px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+
+@media (max-width: 1100px) {
+  .term-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 214px) 222px;
+    column-gap: 20px;
+  }
+}
+@media (max-width: 700px) {
+  .consent {
+    gap: 30px;
+  }
+  .consent > section + section {
+    padding-top: 22px;
+  }
+  .consent-record {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+  }
+  .consent header .consent-record p {
+    margin: 0;
+  }
+  /* a ação ao lado do termo, para o que falta assinar aparecer sem rolar */
+  .term-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 16px;
+    padding: 14px 0;
+  }
+  .term-actions {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    flex-direction: column;
+    align-items: flex-end;
+  }
+  .term-actions .ghost {
+    margin-right: -12px;
+  }
+  .consent .btn {
+    min-height: 44px;
+  }
+  .signatures-table .btn {
+    margin-block: -10px;
+  }
+  .sign-form .check {
+    min-height: 44px;
+  }
 }
