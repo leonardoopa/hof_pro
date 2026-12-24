@@ -1,10 +1,35 @@
-/* ---------- anamnese ---------- */
-.anamnesis {
-  max-width: 820px;
+/* Anamnese: cada seção tem o título à esquerda, que acompanha a rolagem, e as perguntas à direita. */
+.anamnesis-section {
+  display: grid;
+  max-width: 1120px;
+  grid-template-columns: 236px minmax(0, 1fr);
+  gap: 10px 60px;
+  padding: 26px 0 38px;
+  border-top: 1px solid var(--line-strong);
+}
+.anamnesis > .anamnesis-section:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+.anamnesis-section > header {
+  position: sticky;
+  top: 28px;
+  align-self: start;
+}
+.anamnesis-section h2 {
+  font-family: var(--display);
+  font-size: 25px;
+  font-weight: var(--weight-regular);
+  line-height: 1.2;
+  text-wrap: balance;
+}
+.anamnesis-section > header p {
+  margin-top: 6px;
+  color: var(--muted);
 }
 .progress {
   height: 6px;
-  margin-bottom: 18px;
+  margin-top: 12px;
   border-radius: var(--radius-pill);
   background: var(--line);
   overflow: hidden;
@@ -12,41 +37,55 @@
 .progress > i {
   display: block;
   height: 100%;
+  border-radius: inherit;
   background: var(--primary);
-  transition: width var(--dur-slow);
+  transition: width var(--dur-slow) var(--ease);
 }
+
+/* ---------- pergunta à esquerda, resposta à direita, descrição embaixo ---------- */
 .question {
-  padding: var(--space-4) 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 28px;
+  padding: 11px 0;
   border-top: 1px solid var(--line);
 }
-.question:first-of-type {
+.question:first-child {
+  padding-top: 0;
   border-top: 0;
-}
-.question-main {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4);
-}
-.question-main p {
-  flex: 1;
 }
 .question .detail {
-  margin-top: 10px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 4px 14px;
+  margin: 10px 0 4px;
+  animation: fade var(--dur) ease-out;
 }
-.anamnesis-section h3 {
-  margin: var(--space-3) 0 0;
-  font-size: var(--text-base);
+.question .detail label {
+  color: var(--muted);
+  font-size: var(--text-md);
 }
-.anamnesis-section + .anamnesis-section {
-  margin-top: var(--space-6);
+.question .field-error {
+  grid-column: 2;
 }
-/* A primeira pergunta de cada seção vem logo abaixo do título, sem linha. */
-.anamnesis-section h3 + .question {
-  border-top: 0;
+.question .hint {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+/* o campo que recebe o foco não fica atrás da barra de salvar (o botão dela fica de fora: já está à vista) */
+.anamnesis .anamnesis-section :is(input, textarea, button) {
+  scroll-margin-block: 32px 150px;
+}
+.question.open,
+.question.choices {
+  grid-template-columns: minmax(0, 1fr);
 }
 .question .field {
-  margin: 0;
+  margin: 0 0 4px;
 }
 /* No campo de texto o rótulo é a própria pergunta: mesmo peso visual das outras. */
 .question .field > span {
@@ -54,11 +93,11 @@
   font-size: inherit;
   font-weight: inherit;
 }
-/* Três classes/tipo para ganhar de .question:first-of-type, que pegaria o primeiro fieldset. */
 fieldset.question.choices {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2) var(--space-4);
+  align-items: center;
+  gap: 2px 24px;
   margin: 0;
   border-width: 1px 0 0;
   border-style: solid;
@@ -75,68 +114,184 @@ fieldset.question.choices {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  min-height: 32px;
+  min-height: 38px;
 }
 .choices .hint {
   width: 100%;
 }
+
+/* ---------- barra de salvar: acompanha a rolagem até o fim do formulário ---------- */
 .save-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: var(--z-sticky);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3);
-  margin-top: 18px;
+  justify-content: space-between;
+  gap: 10px 24px;
+  margin: 0 calc(-1 * var(--main-x));
+  padding: 14px var(--main-x);
+  /* o fio vai de ponta a ponta, mas o botão fica alinhado com as perguntas em tela larga */
+  padding-right: max(var(--main-x), 100% + var(--main-x) - 1120px);
+  border-top: 1px solid var(--line-strong);
+  background: var(--bg);
 }
-.save-bar .hint {
+.save-bar .alert {
+  flex: 1 0 100%;
+  margin: 0;
+}
+.save-bar p {
+  flex: 1 1 0;
+  min-width: 0;
+  color: var(--muted);
+}
+.save-bar .missing {
+  color: var(--text);
+}
+
+/* ---------- assinatura do paciente sobre a versão salva ---------- */
+.anamnesis-signature form {
+  max-width: 640px;
+}
+.anamnesis-signature .declaration {
+  margin-bottom: 20px;
+  font-size: var(--text-lg);
+  line-height: 1.6;
+}
+.signature-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+}
+/* assinada, como no papel: o traço sobre a linha, o nome e a data embaixo */
+.signed-paper {
+  display: grid;
+  max-width: 420px;
+  margin-bottom: 22px;
+}
+.signed-paper .sig-paper {
+  display: grid;
+  align-items: end;
+  min-height: 142px;
+  padding: 0 10px 10px;
+  border: 0;
+}
+.signed-paper .sig-paper::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 9px;
+  height: 1px;
+  background: currentColor;
+}
+.signed-paper .sig-paper p {
+  padding: 12px 0;
+}
+.signed-paper img {
+  display: block;
+  max-width: 100%;
+  max-height: 132px;
+}
+.signed-paper figcaption {
+  display: grid;
+  gap: 1px;
+  padding-top: 6px;
+}
+.signed-paper strong {
+  font-weight: var(--weight-semibold);
+}
+.signed-paper small {
+  margin-top: 6px;
   color: var(--muted);
   font-size: var(--text-sm);
 }
-.version-history {
-  margin-top: var(--space-4);
+.signed-paper code {
+  font-size: inherit;
 }
+
+/* ---------- histórico ---------- */
 .version {
-  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
 }
 .version summary {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: 18px auto auto auto minmax(0, 1fr);
   align-items: center;
-  gap: var(--space-2) var(--space-3);
-  padding: var(--space-3) 0;
+  gap: 2px 12px;
+  padding: 12px 0;
   cursor: pointer;
   list-style: none;
+}
+.version:first-of-type summary {
+  padding-top: 2px;
 }
 .version summary::-webkit-details-marker {
   display: none;
 }
-.version[open] summary svg {
+.version summary > svg {
+  color: var(--muted);
+  transition: transform var(--dur);
+}
+.version[open] summary > svg {
   transform: rotate(90deg);
 }
-.version-meta {
+.version strong {
+  font-weight: var(--weight-semibold);
+}
+.version-signed {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   color: var(--muted);
-  font-size: var(--text-sm);
+  font-size: var(--text-md);
+}
+.version-signed svg {
+  color: var(--ok);
+}
+.version-signed.todo {
+  color: var(--warn);
+  font-weight: var(--weight-medium);
+}
+.version-by {
+  grid-column: 2 / -1;
+  grid-row: 2;
+  color: var(--muted);
+  font-size: var(--text-md);
 }
 .version-changes {
-  margin-left: auto;
+  grid-column: -2 / -1;
+  justify-self: end;
+  color: var(--muted);
+  font-size: var(--text-md);
 }
-.version-empty {
-  padding-bottom: var(--space-3);
+.version h3 {
+  margin: 6px 0 4px;
+  font-size: var(--text-md);
 }
 .version-rows {
-  margin: 0 0 var(--space-3);
+  margin: 0 0 16px;
   padding: 0;
   list-style: none;
 }
 .version-rows li {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-1) var(--space-4);
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-xs);
+  gap: 2px 24px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
   font-size: var(--text-md);
 }
-.version-rows li.changed {
+.version-rows.changed {
+  margin-inline: -12px;
+  border-radius: var(--radius-sm);
   background: var(--primary-soft);
+}
+.version-rows.changed li {
+  padding-inline: 12px;
+}
+.version-rows.changed li:first-child {
+  border-top: 0;
 }
 .version-value,
 .version-before {
@@ -147,21 +302,84 @@ fieldset.question.choices {
   font-weight: var(--weight-medium);
 }
 .version-before {
-  margin-top: var(--space-1);
+  margin-top: 2px;
   font-size: var(--text-sm);
 }
-@media (max-width: 560px) {
-  .version-rows li {
+
+/* sem lugar para duas colunas, o título fica em cima das perguntas */
+@media (max-width: 1100px) {
+  .anamnesis-section {
     grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+    padding: 24px 0 30px;
   }
-  .version-changes {
-    margin-left: 0;
+  .anamnesis-section > header {
+    position: static;
+  }
+  .progress {
+    max-width: 420px;
   }
 }
-
-@media (max-width: 560px) {
-  .question-main {
-    flex-direction: column;
-    align-items: flex-start;
+/* a barra de baixo do celular ocupa 64 px */
+@media (max-width: 900px) {
+  .save-bar {
+    bottom: calc(64px + env(safe-area-inset-bottom));
+  }
+}
+@media (max-width: 700px) {
+  .question {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    padding: 14px 0;
+  }
+  .question .yesno {
+    justify-self: start;
+  }
+  .question .yesno button {
+    min-width: 84px;
+    min-height: 44px;
+  }
+  .question .detail {
+    grid-template-columns: minmax(0, 1fr);
+    margin: 4px 0 0;
+  }
+  .question .field-error {
+    grid-column: 1;
+  }
+  .choices label {
+    width: 100%;
+    min-height: 44px;
+  }
+  .choices .btn {
+    min-height: 44px;
+    margin-left: -14px;
+  }
+  .save-bar {
+    gap: 10px 14px;
+    padding-block: 10px;
+  }
+  .save-bar p {
+    font-size: var(--text-sm);
+    line-height: 1.4;
+  }
+  .save-bar .since {
+    display: none;
+  }
+  .save-bar .btn {
+    min-height: 44px;
+  }
+  .anamnesis-signature .check {
+    min-height: 44px;
+  }
+  .version summary {
+    grid-template-columns: 18px auto auto minmax(0, 1fr);
+  }
+  .version-changes {
+    grid-row: 3;
+    grid-column: 2 / -1;
+    justify-self: start;
+  }
+  .version-rows li {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

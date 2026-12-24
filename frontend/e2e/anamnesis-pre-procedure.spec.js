@@ -56,3 +56,70 @@ test('anamnese: avaliação pré-procedimento salva, volta ao recarregar, entra 
   await expect(block).toContainText('Assinada pelo paciente')
   expect(errors).toEqual([])
 })
+
+/** Pergunta de saúde: o texto, o grupo Sim/Não e a descrição que abre com "Sim". */
+async function question(page, api, key) {
+  const { text, detail_prompt } = (await api.get('/anamnesis/questions')).find((q) => q.key === key)
+  return {
+    text: page.getByText(text, { exact: true }),
+    group: page.getByRole('group', { name: text }),
+    detail: page.getByLabel(`${text} — ${detail_prompt}`),
+  }
+}
+
+test('no computador, Sim e Não ficam na linha da pergunta e a descrição só abre com "Sim"', async ({ page }) => {
+  const api = await signIn(page)
+  const patient = await createPatient(api)
+  const { text, group, detail } = await question(page, api, 'alergias')
+  await page.goto(`/pacientes/${patient.id}/anamnese`)
+  await expect(page.getByRole('region', { name: 'Saúde' })).toContainText('15 perguntas a responder.')
+
+  await group.scrollIntoViewIfNeeded()
+  const middle = ({ y, height }) => y + height / 2
+  const [asked, answer] = [await text.boundingBox(), await group.boundingBox()]
+  expect(Math.abs(middle(asked) - middle(answer))).toBeLessThan(6)
+  expect(answer.x).toBeGreaterThan(asked.x + asked.width - 1)
+  await expect(detail).toHaveCount(0)
+  await group.getByRole('button', { name: 'Sim' }).click()
+  await expect(detail).toBeVisible()
+  const opened = await group.boundingBox()
+  expect((await detail.boundingBox()).y).toBeGreaterThan(opened.y + opened.height - 1)
+  await group.getByRole('button', { name: 'Não' }).click()
+  await expect(detail).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Saúde' })).toContainText('1 de 15 respondidas, faltam 14.')
+
+  // Em tela larga a barra de salvar vai de ponta a ponta e o botão continua na coluna das respostas.
+  await page.setViewportSize({ width: 1920, height: 1080 })
+  const right = async (locator) => {
+    const box = await locator.boundingBox()
+    return Math.round(box.x + box.width)
+  }
+  expect(await right(page.locator('.save-bar'))).toBe(await right(page.getByRole('main')))
+  expect(await right(page.getByRole('button', { name: 'Salvar anamnese' }))).toBe(await right(group))
+})
+
+test.describe('celular', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+
+  test('a anamnese empilha, com alvos de 44 px, e o botão de salvar acompanha a rolagem', async ({ page }) => {
+    const api = await signIn(page)
+    const patient = await createPatient(api)
+    const { text, group } = await question(page, api, 'fumante')
+    await page.goto(`/pacientes/${patient.id}/anamnese`)
+    await group.scrollIntoViewIfNeeded()
+    const [asked, answer] = [await text.boundingBox(), await group.boundingBox()]
+    expect(answer.y).toBeGreaterThan(asked.y + asked.height - 1)
+
+    const save = page.getByRole('button', { name: 'Salvar anamnese' })
+    await expect(save).toBeInViewport({ ratio: 1 })
+    const tabs = await page.locator('.tabbar').boundingBox()
+    const button = await save.boundingBox()
+    expect(button.y + button.height, 'o botão fica acima da barra de baixo').toBeLessThanOrEqual(tabs.y)
+
+    const small = await page.locator('.anamnesis').locator('button, label:has(input[type=checkbox], input[type=radio])').evaluateAll((all) =>
+      all.filter((el) => el.offsetHeight < 44).map((el) => el.textContent),
+    )
+    expect(small).toEqual([])
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+  })
+})

@@ -36,8 +36,10 @@ test('anamnese: "Sim" exige descrição e depois salva', async ({ page }) => {
   await page.getByRole('group', { name: question.text }).getByRole('button', { name: 'Sim' }).click()
   await page.getByRole('button', { name: 'Salvar anamnese' }).click()
   await expect(page.getByText('Descreva a resposta de todas as perguntas')).toBeInViewport()
+  const detail = page.getByLabel(`${question.text} — ${question.detail_prompt}`)
+  await expect(detail, 'o cursor já está no que falta').toBeFocused()
 
-  await page.getByLabel(`${question.text} — ${question.detail_prompt}`).fill('Alergia a lidocaína')
+  await detail.fill('Alergia a lidocaína')
   await page.getByRole('button', { name: 'Salvar anamnese' }).click()
   await expect(toast(page, 'Anamnese salva')).toBeVisible()
   const saved = await api.get(`/patients/${patient.id}/anamnesis`)
@@ -49,28 +51,26 @@ test('anamnese: "Sim" exige descrição e depois salva', async ({ page }) => {
   expect(errors).toEqual([])
 })
 
-test('erro ao salvar: a mensagem vem para a tela, e a página só rola se precisar', async ({ page }) => {
+test('erro ao salvar: a mensagem aparece junto do botão, sem tirar a pessoa do lugar nem perder a resposta', async ({ page }) => {
   const api = await signIn(page)
   const patient = await createPatient(api)
+  const [question] = await api.get('/anamnesis/questions')
   await page.route(`**/api/patients/${patient.id}/anamnesis`, (route) =>
     route.request().method() === 'PUT' ? route.fulfill({ status: 500, json: { detail: 'Falha simulada' } }) : route.continue(),
   )
   await page.goto(`/pacientes/${patient.id}/anamnese`)
+  const no = page.getByRole('group', { name: question.text }).getByRole('button', { name: 'Não' })
   const save = page.getByRole('button', { name: 'Salvar anamnese' })
-  const message = page.getByRole('alert').filter({ hasText: 'Falha simulada' })
+  await no.click()
 
-  // Clique pelo DOM, que não rola até o botão: a mensagem nasce na tela e nada se mexe.
-  await expect(save).toBeVisible()
-  await page.evaluate(() => window.scrollTo(0, 100))
-  await save.evaluate((button) => button.click())
-  await expect(message).toBeInViewport()
-  expect(await page.evaluate(() => window.scrollY)).toBe(100)
-
-  // Com o botão no fim da página, a mensagem fica fora da tela até o erro voltar.
-  await save.scrollIntoViewIfNeeded()
-  await expect(message).not.toBeInViewport()
+  // A barra de salvar acompanha a rolagem: no meio do formulário o botão e a mensagem estão à vista e a página não se mexe.
+  await page.evaluate(() => window.scrollTo(0, 500))
+  await expect(save).toBeInViewport({ ratio: 1 })
   await save.click()
-  await expect(message).toBeInViewport()
+  await expect(page.getByRole('alert').filter({ hasText: 'Falha simulada' })).toBeInViewport({ ratio: 1 })
+  expect(await page.evaluate(() => window.scrollY)).toBe(500)
+  await expect(no).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('.save-bar')).toContainText('1 alteração não salva')
 })
 
 test('anamnese: cada alteração salva vira uma versão e as anteriores continuam lá', async ({ page }) => {
@@ -83,10 +83,13 @@ test('anamnese: cada alteração salva vira uma versão e as anteriores continua
   const group = page.getByRole('group', { name: question.text })
   const detail = page.getByLabel(`${question.text} — ${question.detail_prompt}`)
   const versions = page.locator('details.version')
+  const bar = page.locator('.save-bar')
   await expect(save).toBeVisible()
   await expect(page.getByText('Histórico de versões')).toHaveCount(0)
+  await expect(bar).toContainText('Nada salvo ainda. Faltam 15 perguntas de saúde.')
 
   await group.getByRole('button', { name: 'Não' }).click()
+  await expect(bar).toContainText('1 alteração não salva. Faltam 14 perguntas de saúde.')
   await save.click()
   await expect(toast(page, 'Anamnese salva')).toBeVisible()
   await expect(versions).toHaveCount(1)
@@ -97,6 +100,12 @@ test('anamnese: cada alteração salva vira uma versão e as anteriores continua
   await expect(toast(page, 'Nada mudou: continua a versão 1')).toBeVisible()
   expect(await api.get(`/patients/${patient.id}/anamnesis/versions`)).toHaveLength(1)
 
+  // Mudar e voltar atrás não é alteração.
+  await group.getByRole('button', { name: 'Sim' }).click()
+  await expect(bar).toContainText(/1 alteração não salva desde a versão 1, de .+ Falta descrever 1 resposta “Sim”\./)
+  await group.getByRole('button', { name: 'Não' }).click()
+  await expect(bar).toContainText('Versão 1, salva em')
+
   await group.getByRole('button', { name: 'Sim' }).click()
   await detail.fill('Alergia a lidocaína')
   await save.click()
@@ -104,11 +113,10 @@ test('anamnese: cada alteração salva vira uma versão e as anteriores continua
   await expect(page.getByText(/^Versão 2, salva em/)).toBeVisible()
 
   const latest = versions.first()
-  for (const text of ['Versão 2', 'Atual', 'Profissional E2E', '1 alteração']) {
-    await expect(latest.locator('summary')).toContainText(text)
-  }
+  for (const text of ['Versão 2', 'Atual', '1 alteração']) await expect(latest.locator('summary')).toContainText(text)
+  await expect(latest.locator('summary')).toContainText(/Salva por Profissional E2E em \d{2}\/\d{2}\/\d{4}, \d{2}:\d{2}\./)
   await latest.locator('summary').click()
-  const changed = latest.locator('li.changed')
+  const changed = latest.locator('.changed li')
   await expect(changed).toHaveCount(1)
   for (const text of [question.text, 'Sim: Alergia a lidocaína', 'Antes: Não']) await expect(changed).toContainText(text)
 
@@ -121,7 +129,7 @@ test('anamnese: cada alteração salva vira uma versão e as anteriores continua
   const row = oldest.locator('li', { hasText: question.text })
   await expect(row).toContainText('Não')
   await expect(row).not.toContainText('lidocaína')
-  await expect(oldest.locator('li.changed')).toHaveCount(0)
+  await expect(oldest.locator('.changed')).toHaveCount(0)
   expect(errors).toEqual([])
 })
 
