@@ -18,6 +18,9 @@ const light = vars(block(':root {'))
 const chosen = vars(block(":root[data-theme='dark']"))
 const system = vars(block(":root:not([data-theme='light'])"))
 assert.deepEqual(chosen, system, 'os dois blocos escuros têm de ser iguais')
+// O papel é branco: na impressão valem as cores claras, com qualquer tema na tela.
+assert.match(tokens, /@media screen \{\s*:root\[data-theme='dark'\]/, 'o escuro escolhido só vale na tela')
+assert.match(tokens, /@media screen and \(prefers-color-scheme: dark\) \{\s*:root:not/, 'o escuro do sistema só vale na tela')
 
 // Contraste WCAG AA de cada texto sobre o fundo em que ele aparece, nos dois temas.
 const channel = (v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)

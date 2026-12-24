@@ -111,55 +111,58 @@
 }
 
 /* Escuro: [data-theme='dark'] (escolha da pessoa) e prefers-color-scheme (automático, se ela não escolheu o claro).
+   Só na tela: impresso, todo documento usa as cores claras.
    Os dois blocos precisam ter o mesmo conteúdo: sem pré-processador, o CSS não compartilha declarações entre
    media query e atributo. tokens.check.mjs confere. */
-:root[data-theme='dark'] {
-  color-scheme: dark;
-  --frame: #120e18;
-  --frame-muted: #aba1bd;
-  --bg: #1b1526;
-  --surface: #221b30;
-  --surface-soft: #2a2239;
-  --field: #3a2d5c;
-  --field-text: #eee9f6;
-  --field-muted: #c9bce4;
-  --field-line: #5a4b80;
-  --field-face: #b9a2e8;
-  --line: #352c47;
-  --line-strong: #4d4164;
-  --text: #eee9f6;
-  --muted: #aba1bd;
-  --primary: #b9a2e8;
-  --primary-strong: #d0c0f5;
-  --primary-soft: #31284a;
-  --on-primary: #1d1530;
-  --ok: #92c78c;
-  --ok-soft: #22331f;
-  --warn: #e3b65c;
-  --warn-soft: #3b2f16;
-  --danger: #f2939a;
-  --danger-soft: #42232a;
-  --t-botox: #9d7fdd;
-  --t-preenchimento: #d96a88;
-  --t-bioestimulador: #b98a2e;
-  --t-skinbooster: #16a097;
-  --t-outro: #8f889c;
-  --on-t: #1d1530;
-  --overlay: rgba(8, 6, 12, 0.64);
-  --toast-bg: #eee9f6;
-  --toast-text: #1d1530;
-  --stage-bg: #2b2438;
-  --studio: #2b2440;
-  --studio-low: #1f182c;
-  --face-line: #b9a2e8;
-  --dot-ring: #221b30;
-  --focus: #d0c0f5;
-  --shadow-sm: 0 1px 4px rgba(0, 0, 0, 0.5);
-  --shadow: 0 8px 28px rgba(0, 0, 0, 0.42);
-  --shadow-lg: 0 24px 64px rgba(0, 0, 0, 0.62);
+@media screen {
+  :root[data-theme='dark'] {
+    color-scheme: dark;
+    --frame: #120e18;
+    --frame-muted: #aba1bd;
+    --bg: #1b1526;
+    --surface: #221b30;
+    --surface-soft: #2a2239;
+    --field: #3a2d5c;
+    --field-text: #eee9f6;
+    --field-muted: #c9bce4;
+    --field-line: #5a4b80;
+    --field-face: #b9a2e8;
+    --line: #352c47;
+    --line-strong: #4d4164;
+    --text: #eee9f6;
+    --muted: #aba1bd;
+    --primary: #b9a2e8;
+    --primary-strong: #d0c0f5;
+    --primary-soft: #31284a;
+    --on-primary: #1d1530;
+    --ok: #92c78c;
+    --ok-soft: #22331f;
+    --warn: #e3b65c;
+    --warn-soft: #3b2f16;
+    --danger: #f2939a;
+    --danger-soft: #42232a;
+    --t-botox: #9d7fdd;
+    --t-preenchimento: #d96a88;
+    --t-bioestimulador: #b98a2e;
+    --t-skinbooster: #16a097;
+    --t-outro: #8f889c;
+    --on-t: #1d1530;
+    --overlay: rgba(8, 6, 12, 0.64);
+    --toast-bg: #eee9f6;
+    --toast-text: #1d1530;
+    --stage-bg: #2b2438;
+    --studio: #2b2440;
+    --studio-low: #1f182c;
+    --face-line: #b9a2e8;
+    --dot-ring: #221b30;
+    --focus: #d0c0f5;
+    --shadow-sm: 0 1px 4px rgba(0, 0, 0, 0.5);
+    --shadow: 0 8px 28px rgba(0, 0, 0, 0.42);
+    --shadow-lg: 0 24px 64px rgba(0, 0, 0, 0.62);
+  }
 }
 
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
     color-scheme: dark;
     --frame: #120e18;

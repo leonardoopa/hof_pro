@@ -756,8 +756,9 @@ textarea.input {
   white-space: normal;
 }
 /* No celular cada linha vira um bloco: o nome e, à direita dele, o valor principal (.main-value); o resto corre embaixo,
-   com o nome da coluna quando o valor não se explica sozinho (data-label no td). */
-@media (max-width: 700px) {
+   com o nome da coluna quando o valor não se explica sozinho (data-label no td). Só na tela: a folha A4 também tem menos
+   de 700 px e nela a tabela continua tabela. */
+@media screen and (max-width: 700px) {
   .table.stack,
   .table.stack tbody {
     display: block;
