@@ -15,6 +15,7 @@ from apps.clinical.models import (
     QuestionSection,
     anamnesis_hash,
 )
+from apps.patients.models import Patient
 
 from ..audit import client_ip, log_access
 from ..deps import current_user, get_patient_or_404
@@ -130,10 +131,8 @@ def save_anamnesis(patient_id: int, data: AnamnesisIn, user: User = Depends(curr
     return _out(anamnesis)
 
 
-@router.get("/patients/{patient_id}/anamnesis/versions", response_model=list[AnamnesisVersionOut])
-@orm
-def list_versions(patient_id: int, user: User = Depends(current_user)):
-    patient = get_patient_or_404(user, patient_id)
+def versions_out(patient: Patient, limit: int | None = None) -> list[AnamnesisVersionOut]:
+    """Versões da anamnese, da mais nova para a mais antiga."""
     versions = AnamnesisVersion.objects.filter(anamnesis__patient=patient).select_related("saved_by").prefetch_related("answers__question")
     return [
         AnamnesisVersionOut(
@@ -148,8 +147,14 @@ def list_versions(patient_id: int, user: User = Depends(current_user)):
             ],
             signature=_signature_out(v),
         )
-        for v in versions
+        for v in versions[:limit]
     ]
+
+
+@router.get("/patients/{patient_id}/anamnesis/versions", response_model=list[AnamnesisVersionOut])
+@orm
+def list_versions(patient_id: int, user: User = Depends(current_user)):
+    return versions_out(get_patient_or_404(user, patient_id))
 
 
 @router.post("/patients/{patient_id}/anamnesis/signature", response_model=AnamnesisOut, status_code=status.HTTP_201_CREATED)
