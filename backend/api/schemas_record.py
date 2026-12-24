@@ -4,16 +4,10 @@ from datetime import date, datetime
 
 from pydantic import BaseModel
 
-from .schemas import ORM, Amount, AnamnesisVersionOut, PatientOut, PhotoOut, PlanTotals
+from .schemas import Amount, AnamnesisVersionOut, PatientOut, PhotoOut, PlanTotals, ProfessionalOut
 from .schemas_consent import SignatureOut
 from .schemas_overview import AlertOut, FaceMapOut
 from .schemas_safety import AdverseEventOut
-
-
-class RecordProfessionalOut(ORM):
-    full_name: str
-    professional_title: str
-    license_number: str
 
 
 class RecordPointOut(BaseModel):
@@ -41,7 +35,7 @@ class RecordPlanOut(BaseModel):
 
 class RecordOut(BaseModel):
     issued_at: datetime
-    professional: RecordProfessionalOut
+    professional: ProfessionalOut
     patient: PatientOut
     alerts: list[AlertOut]
     anamnesis: AnamnesisVersionOut | None  # versão atual; None = não preenchida, que não é "sem alertas"

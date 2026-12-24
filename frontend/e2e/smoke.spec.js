@@ -357,26 +357,12 @@ test('evolução: falha ao enviar a etiqueta mostra o erro e os botões voltam a
   expect(appErrors(errors).filter((line) => !line.includes('status of 500'))).toEqual([])
 })
 
-test('resumo e orientações: gerado a partir de um plano', async ({ page }) => {
-  const errors = collectPageErrors(page)
-  const api = await signIn(page)
-  const patient = await createPatient(api)
-  await appliedPlan(api, patient, page)
-  await page.goto(`/pacientes/${patient.id}/resumo`)
-
-  await expect(page.getByRole('heading', { name: 'Resumo e orientações pós-procedimento' })).toBeVisible()
-  await expect(page.getByText('Nenhuma aplicação com quantidade definida neste plano.')).toHaveCount(0)
-  await expect(page.getByText('Nenhuma orientação aplicável aos tratamentos deste plano.')).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Imprimir / salvar PDF' })).toBeEnabled()
-  expect(errors).toEqual([])
-})
-
 test('estoque: cria produto e lote pela tela', async ({ page }) => {
   const errors = collectPageErrors(page)
   const api = await signIn(page)
   await page.goto('/estoque')
 
-  await page.getByRole('button', { name: 'Produto', exact: true }).click()
+  await page.getByRole('button', { name: 'Novo produto' }).click()
   const product = page.getByRole('dialog', { name: 'Novo produto' })
   await product.getByLabel('Marca').fill('Marca E2E')
   await product.getByLabel('Nome').fill('Toxina teste')

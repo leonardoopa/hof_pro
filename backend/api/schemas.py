@@ -43,6 +43,14 @@ class UserOut(ORM):
     license_number: str
 
 
+class ProfessionalOut(ORM):
+    """Quem assina os documentos do paciente."""
+
+    full_name: str
+    professional_title: str
+    license_number: str
+
+
 class ProfileIn(BaseModel):
     """O e-mail é o login e não muda por aqui: mandar outro campo é erro, não é ignorado."""
 

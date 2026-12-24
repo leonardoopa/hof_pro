@@ -17,12 +17,13 @@ def _totals(plan: FacialPlan) -> PlanTotals:
 
 
 def _plan_out(plan: FacialPlan) -> PlanOut:
+    hidden = plan.patient.anonymized_at is not None  # título e observações são texto livre: saem com os dados ocultos
     return PlanOut(
         id=plan.id,
         patient_id=plan.patient_id,
         photo_id=plan.photo_id,
-        title=plan.title,
-        notes=plan.notes,
+        title="" if hidden else plan.title,
+        notes="" if hidden else plan.notes,
         created_at=plan.created_at,
         updated_at=plan.updated_at,
         applied_at=plan.applied_at,
@@ -32,7 +33,7 @@ def _plan_out(plan: FacialPlan) -> PlanOut:
 
 
 def _own_plan(user: User, plan_id: int) -> FacialPlan:
-    plan = FacialPlan.objects.filter(pk=plan_id, patient__owner=user).prefetch_related("points").first()
+    plan = FacialPlan.objects.filter(pk=plan_id, patient__owner=user).select_related("patient").prefetch_related("points").first()
     if plan is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Plano não encontrado.")
     return plan
@@ -86,7 +87,7 @@ def list_plans(patient_id: int, user: User = Depends(current_user)):
     hidden = patient.anonymized_at is not None
     return [
         PlanSummaryOut(
-            id=plan.id, title=plan.title, photo_id=plan.photo_id, created_at=plan.created_at, applied_at=plan.applied_at,
+            id=plan.id, title="" if hidden else plan.title, photo_id=plan.photo_id, created_at=plan.created_at, applied_at=plan.applied_at,
             totals=_totals(plan),
             points=[] if hidden else [MapPointOut.model_validate(p) for p in plan.points.all() if p.amount > 0],
         )
