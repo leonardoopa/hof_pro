@@ -14,8 +14,9 @@ export const nameOf = (a) => a.patient_name || a.lead_name
 export const askLink = (a, now) =>
   stateOf(a, now).tone === 'wait' ? waLink(a.phone, confirmMessage({ name: nameOf(a), starts_at: a.starts_at }, now)) : ''
 
-/** Um agendamento na grade ou na lista. O que aparece dele depende do espaço: a semana mostra hora e nome; o dia, tudo. */
-export default function AppointmentBlock({ appointment: a, now, style, onOpen }) {
+/** Um agendamento na grade ou na lista. O que aparece dele depende do espaço: a semana mostra hora e nome; o dia, tudo.
+    children: o que se resolve ali mesmo, sem abrir a janela. */
+export default function AppointmentBlock({ appointment: a, now, style, onOpen, children }) {
   const state = stateOf(a, now)
   const Icon = STATE_ICONS[state.tone]
   const name = nameOf(a)
@@ -40,6 +41,7 @@ export default function AppointmentBlock({ appointment: a, now, style, onOpen })
           <MessageCircle size={17} aria-hidden="true" /> <span>Pedir confirmação</span>
         </a>
       )}
+      {children}
     </div>
   )
 }

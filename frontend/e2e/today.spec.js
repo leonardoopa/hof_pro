@@ -128,13 +128,14 @@ test('dia livre convida a marcar um horário, sem sair da tela', async ({ page }
   await createPatient(api, 'Clara Nunes')
   await page.goto('/hoje')
   await expect(page.getByText('Nenhum atendimento hoje.')).toBeVisible()
-  await page.getByRole('button', { name: 'Novo agendamento' }).click()
+  await page.getByRole('button', { name: 'Agendar', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Novo agendamento' })
-  await dialog.getByLabel('Paciente', { exact: true }).selectOption({ label: 'Clara Nunes' })
+  await dialog.getByRole('combobox', { name: 'Paciente' }).fill('clara')
+  await page.keyboard.press('Enter') // Enter escolhe quem está marcado
   await dialog.getByLabel('Dia').fill(at('12:00').toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }))
-  await dialog.getByLabel('Início').fill('16:00')
-  await dialog.getByLabel('Fim').fill('16:30')
-  await dialog.getByRole('button', { name: 'Salvar' }).click()
+  await dialog.getByRole('group', { name: 'Horários livres' }).getByRole('button', { name: '16:00' }).click()
+  await dialog.getByRole('button', { name: 'Agendar', exact: true }).click()
+  await expect(page.getByText(/^Agendado: Clara Nunes, .*, às 16:00$/)).toBeVisible()
   await expect(panel(page, 'Clara Nunes, 16:00')).toBeVisible()
 })
 
@@ -145,6 +146,18 @@ test('primeiro acesso: a tela inicial mostra por onde começar', async ({ page }
   await expect(page.getByRole('heading', { name: 'Primeiros passos' })).toBeVisible()
   await page.getByRole('button', { name: 'Novo paciente' }).click()
   await expect(page.getByRole('dialog')).toBeVisible()
+})
+
+test('valores em aberto levam ao orçamento, não à lista inteira', async ({ page }) => {
+  const api = await signIn(page)
+  const clara = await createPatient(api, 'Clara Nunes')
+  const budget = await api.post('/finance/budgets', { patient_id: clara.id, items: [{ description: 'Consulta', quantity: 1, unit: '', unit_price_cents: 80_000 }] })
+  await api.post(`/finance/budgets/${budget.id}/status`, { status: 'aprovado' })
+  await page.goto('/hoje?item=valores')
+  const open = panel(page, 'Valores em aberto')
+  await expect(open.getByRole('link', { name: 'Clara Nunes', exact: true })).toHaveAttribute('href', `/pacientes/${clara.id}`)
+  await open.getByRole('link', { name: `Abrir orçamento nº ${budget.id} de Clara Nunes` }).click()
+  await expect(page.getByRole('dialog', { name: `Orçamento nº ${budget.id}` })).toBeVisible()
 })
 
 test.describe('celular', () => {
@@ -169,6 +182,21 @@ test.describe('celular', () => {
     await expect(page.getByRole('region')).toHaveCount(0)
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
   })
+
+  test('a tarefa do fim da fila abre onde foi tocada, já no primeiro toque', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 664 })
+    const api = await signIn(page)
+    const at = await stopClock(page, api)
+    for (const time of ['11:00', '12:00', '13:00', '14:00', '15:00', '16:00']) await book(api, at(time), { lead_name: `Visita das ${time}` })
+    const clara = await createPatient(api, 'Clara Nunes')
+    const budget = await api.post('/finance/budgets', { patient_id: clara.id, items: [{ description: 'Consulta', quantity: 1, unit: '', unit_price_cents: 80_000 }] })
+    await api.post(`/finance/budgets/${budget.id}/status`, { status: 'aprovado' })
+    await page.goto('/hoje')
+    await expect(queue(page)).toBeVisible()
+    await tasks(page).getByRole('link', { name: /Valores em aberto/ }).click()
+    await expect(panel(page, 'Valores em aberto').getByRole('link', { name: 'Clara Nunes', exact: true })).toBeInViewport({ ratio: 1 })
+  })
+
   test('atendimentos encerrados ficam recolhidos, para o próximo aparecer sem rolar', async ({ page }) => {
     const api = await signIn(page)
     const at = await stopClock(page, api)

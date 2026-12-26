@@ -3,39 +3,14 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import ClinicalAlerts from '../components/ClinicalAlerts'
 import LineFace from '../components/LineFace'
+import { NARROW, useMedia } from '../components/useMedia'
 import { faceMapPoints } from '../planning/faceMap'
-import { treatmentLabels } from '../planning/regions'
 import { ageFrom } from './age'
 import { formatCpf } from './cpf'
+import PatientFacts from './PatientFacts'
 import { STEPS, stepStates } from './patientSteps'
 
-const fmtDay = (iso) => new Date(iso).toLocaleDateString('pt-BR')
-const fmtWhen = (iso) => {
-  const at = new Date(iso)
-  const day = at.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' })
-  return `${day.replace('.', '')}, ${at.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`
-}
-
-/** Próximo horário e última aplicação: o que a profissional pergunta antes de abrir qualquer etapa. */
-function Facts({ overview }) {
-  const { next_appointment: next, last_application: last } = overview
-  return (
-    <dl className="patient-facts">
-      <div>
-        <dt>Próximo horário</dt>
-        <dd>{next ? <span className="figure">{fmtWhen(next.starts_at)}</span> : 'Sem horário marcado'}</dd>
-        {next?.kind && <dd>{next.kind}</dd>}
-      </div>
-      <div>
-        <dt>Última aplicação</dt>
-        <dd>{last ? <span className="figure">{fmtDay(last.applied_at)}</span> : 'Nenhuma ainda'}</dd>
-        {last && <dd>{treatmentLabels(last.treatments)}</dd>}
-      </div>
-    </dl>
-  )
-}
-
-/** Etapas numa linha só. No celular a linha rola e a etapa aberta é trazida para a vista. */
+/** Etapas numa linha só. Em tela média a linha rola e a etapa aberta é trazida para a vista. */
 function Steps({ overview }) {
   const { pathname } = useLocation()
   const nav = useRef(null)
@@ -64,16 +39,21 @@ function Steps({ overview }) {
   )
 }
 
-/** Alto da ficha, no campo violeta. No planejamento ele encolhe: ali o rosto grande é o da própria tela. */
-export default function PatientHeader({ patient, overview, onEdit, onHide, onReveal, onArchive, onUnarchive }) {
+/** Alto da ficha, no campo violeta. No planejamento ele encolhe: ali o rosto grande é o da própria tela. No celular é sempre
+    curto: quem é, em que etapa se está e os alertas. As etapas ficam na entrada da ficha (PatientHome). */
+export default function PatientHeader({ patient, overview, onBook, onEdit, onHide, onReveal, onArchive, onUnarchive }) {
   const navigate = useNavigate()
   const { pathname } = useLocation()
-  const compact = pathname.endsWith('/planejamento')
+  const narrow = useMedia(NARROW)
+  const step = STEPS.find(({ to }) => pathname.endsWith(`/${to}`))
+  const inStep = narrow && step
+  const compact = narrow || step?.to === 'planejamento'
   const [menu, setMenu] = useState(false)
   const actions = useRef(null)
   const age = ageFrom(patient.birth_date)
   const contact = [age != null && `${age} anos`, patient.cpf && `CPF ${formatCpf(patient.cpf)}`, patient.phone, patient.email].filter(Boolean)
   const points = faceMapPoints(overview?.plan)
+  const face = points.length ? `Rosto com os pontos do plano mais recente: ${points.length}` : undefined
 
   useEffect(() => {
     if (!menu) return
@@ -89,14 +69,20 @@ export default function PatientHeader({ patient, overview, onEdit, onHide, onRev
   }, [menu])
 
   return (
-    <header className={`patient-band ${compact ? 'compact' : ''}`.trim()}>
+    <header className={`patient-band ${compact ? 'compact' : ''} ${narrow ? 'narrow' : ''}`.trim()}>
       <div className="patient-head violet">
-        <button className="icon-btn back" onClick={() => navigate('/pacientes')} aria-label="Voltar para pacientes">
+        <button
+          className="icon-btn back"
+          onClick={() => navigate(inStep ? `/pacientes/${patient.id}` : '/pacientes')}
+          aria-label={inStep ? 'Voltar para a ficha' : 'Voltar para pacientes'}
+        >
           <ChevronLeft size={20} />
         </button>
+        {narrow && !step && <LineFace className="patient-mini" size="small" points={points} title={face} />}
         <div className="patient-id">
           <h1>{patient.full_name}</h1>
-          {(contact.length > 0 || patient.archived_at) && (
+          {inStep && <p className="patient-step">{step.label}</p>}
+          {!inStep && (contact.length > 0 || patient.archived_at) && (
             <p className="meta">
               {contact.map((text) => (
                 <span key={text}>{text}</span>
@@ -139,16 +125,10 @@ export default function PatientHeader({ patient, overview, onEdit, onHide, onRev
           </div>
         </div>
         <ClinicalAlerts overview={overview} patientId={patient.id} />
-        {!compact && (overview ? <Facts overview={overview} /> : <div className="patient-facts" aria-hidden="true" />)}
-        {!compact && (
-          <LineFace
-            className="patient-face"
-            points={points}
-            title={points.length ? `Rosto com os pontos do plano mais recente: ${points.length}` : undefined}
-          />
-        )}
+        {!compact && <PatientFacts overview={overview} onBook={onBook} />}
+        {!compact && <LineFace className="patient-face" points={points} title={face} />}
       </div>
-      <Steps overview={overview} />
+      {!narrow && <Steps overview={overview} />}
     </header>
   )
 }

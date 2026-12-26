@@ -99,7 +99,7 @@ export default function BudgetList({ onOpen, refreshKey }) {
 
   return (
     <>
-      <div className="filters" role="group" aria-label="Filtrar por situação">
+      <div className="filters scroll" role="group" aria-label="Filtrar por situação">
         {STATUS_FILTERS.map((f) => (
           <button key={f.key} type="button" className="filter" aria-pressed={status === f.key} onClick={() => filter(f.key)}>
             {f.label}

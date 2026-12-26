@@ -1,6 +1,6 @@
 // node src/components/quickFind.check.mjs
 import assert from 'node:assert/strict'
-import { quickFind } from './quickFind.js'
+import { findPatients, namedPatient, quickFind } from './quickFind.js'
 
 const patients = [
   { id: 1, full_name: 'Álvaro Prado', phone: '(11) 98148-1364', cpf: '52998224725' },
@@ -45,5 +45,20 @@ const many = Array.from({ length: 40 }, (_, i) => ({ id: i + 10, full_name: `Ana
 const rows = quickFind('ana', { patients: many, screens })
 assert.equal(rows.length, 7)
 assert.equal(new Set(rows.map((r) => r.key)).size, 7)
+
+// Só pacientes (escolher para quem é o horário): a palavra digitada é nome, nunca etapa.
+const who = (query, max) => findPatients(query, patients, max).map((p) => p.id)
+assert.deepEqual(who('fern'), [2, 3])
+assert.deepEqual(who('98185'), [2])
+assert.deepEqual(who('fernanda evol'), [])
+assert.deepEqual(who('fern', 1), [2])
+assert.deepEqual(who('  '), [])
+assert.deepEqual(who('dados'), [], 'quem teve os dados ocultos não recebe horário nem orçamento novo')
+
+// O nome inteiro digitado já diz quem é, se for de uma pessoa só.
+assert.equal(namedPatient(' alvaro  prado ', patients)?.id, 1)
+assert.equal(namedPatient('Fernanda', patients), null)
+assert.equal(namedPatient('', patients), null)
+assert.equal(namedPatient('Ana Fernandes', [...patients, { id: 9, full_name: 'ana fernandes' }]), null)
 
 console.log('quickFind.check ok')

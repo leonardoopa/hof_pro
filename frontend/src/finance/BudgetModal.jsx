@@ -1,10 +1,13 @@
-import { Check, Layers, Plus, Search, Trash2, TriangleAlert, Undo2 } from 'lucide-react'
+import { Check, Layers, Plus, Trash2, TriangleAlert, Undo2 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../api/client'
 import ConfirmModal from '../components/ConfirmModal'
 import ErrorList from '../components/ErrorList'
 import Modal from '../components/Modal'
+import PatientField from '../components/PatientField'
+import { namedPatient } from '../components/quickFind'
 import Skeleton from '../components/Skeleton'
+import { useMedia } from '../components/useMedia'
 import { REGIONS, TREATMENTS } from '../planning/regions'
 import { ddmmyyyy } from '../today/dates'
 import { centsToInput, formatBRL, formatQty, lineTotalCents, parseBRL, parseQty } from './money'
@@ -240,59 +243,6 @@ function Totals({ budget, subtotal, total, children }) {
   )
 }
 
-// ---- paciente (orçamento manual) ----
-function PatientPicker({ value, onPick }) {
-  const [query, setQuery] = useState('')
-  const [rows, setRows] = useState(null)
-  const [error, setError] = useState(null)
-
-  useEffect(() => {
-    let stale = false
-    const timer = setTimeout(
-      () =>
-        api.patients
-          .list(query.trim())
-          .then((r) => {
-            if (!stale) {
-              setRows(r)
-              setError(null)
-            }
-          })
-          .catch((e) => !stale && setError(e)),
-      query ? 250 : 0,
-    )
-    return () => {
-      stale = true
-      clearTimeout(timer)
-    }
-  }, [query])
-
-  return (
-    <div className="field">
-      <span>Paciente</span>
-      <label className="search fin-search">
-        <Search size={17} aria-hidden="true" />
-        <input className="input" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar por nome, telefone, e-mail ou CPF" aria-label="Buscar paciente" autoFocus />
-      </label>
-      <ErrorList error={error} />
-      <div className="fin-patients" role="group" aria-label="Pacientes">
-        {rows === null && !error && <p className="muted">Carregando…</p>}
-        {rows?.length === 0 && <p className="muted">Nenhum paciente encontrado.</p>}
-        {rows?.map((p) => {
-          const hidden = Boolean(p.anonymized_at)
-          return (
-            <button key={p.id} type="button" className="fin-patient" aria-pressed={value?.id === p.id} disabled={hidden} onClick={() => onPick(p)}>
-              <strong className={hidden ? 'fin-hidden' : undefined}>{hidden ? 'Dados ocultos' : p.full_name}</strong>
-              {!hidden && p.phone && <span>{p.phone}</span>}
-              {value?.id === p.id && <Check size={17} aria-label="Selecionado" />}
-            </button>
-          )
-        })}
-      </div>
-    </div>
-  )
-}
-
 // ---- pagamentos ----
 function ReverseModal({ payment, onClose, onDone }) {
   const [reason, setReason] = useState('')
@@ -466,7 +416,8 @@ function PaymentsSection({ budget, reload, onReverse, notify }) {
 export default function BudgetModal({ budgetId = null, initialWarnings = [], onClose, onChanged, notify }) {
   const [id, setId] = useState(budgetId)
   const [budget, setBudget] = useState(null)
-  const [patient, setPatient] = useState(null)
+  const [who, setWho] = useState(null) // orçamento novo: de quem é
+  const [patients, setPatients] = useState(null)
   const [rows, setRows] = useState(() => (budgetId ? [] : [blankRow()]))
   const [discount, setDiscount] = useState('')
   const [notes, setNotes] = useState('')
@@ -503,6 +454,11 @@ export default function BudgetModal({ budgetId = null, initialWarnings = [], onC
       stale = true
     }
   }, [budgetId, apply])
+
+  const mouse = useMedia('(hover: hover)') // no toque, abrir já com o teclado esconderia o resto
+  useEffect(() => {
+    if (!budgetId) api.patients.list().then(setPatients).catch(setError)
+  }, [budgetId])
 
   const isNew = !id
   const draft = budget?.status === 'rascunho'
@@ -543,7 +499,7 @@ export default function BudgetModal({ budgetId = null, initialWarnings = [], onC
     setRows(undoThird(rows, last.previousRows).map((r) => (r.id && !live.has(r.id) ? { ...r, id: null } : r)))
     setSwaps((prev) => prev.slice(0, -1))
   }
-  const dirty = editable && (Boolean(patient) || snapshot(rows, discount, notes) !== baseline)
+  const dirty = editable && (Boolean(who?.id) || snapshot(rows, discount, notes) !== baseline)
   const { items, errors, bad } = buildItems(rows)
 
   // Prévia do total no rascunho; o servidor recalcula ao salvar.
@@ -582,7 +538,9 @@ export default function BudgetModal({ budgetId = null, initialWarnings = [], onC
   }
 
   async function create() {
-    if (!patient) return setError({ messages: ['Escolha o paciente do orçamento.'] })
+    const typed = who?.typed?.trim()
+    const patient = typed ? namedPatient(typed, patients ?? []) : who
+    if (!patient) return setError({ messages: [typed ? `Escolha na lista quem é “${typed}”.` : 'Escolha o paciente do orçamento.'] })
     if (!checkForm()) return
     const b = await run(() =>
       api.finance.createBudget({ patient_id: patient.id, plan_id: null, items, discount_cents: discountCents, notes: notes.trim() }),
@@ -666,7 +624,7 @@ export default function BudgetModal({ budgetId = null, initialWarnings = [], onC
               </div>
             )}
 
-            {isNew && <PatientPicker value={patient} onPick={setPatient} />}
+            {isNew && <PatientField value={who} onChange={setWho} patients={patients} autoFocus={mouse} />}
 
             {draft && <ThirdNotices suggestions={suggestions} done={swaps.at(-1)} onSwap={swapThird} onUndo={undoSwap} disabled={busy} />}
 

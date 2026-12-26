@@ -146,8 +146,25 @@ fieldset.question.choices {
   min-width: 0;
   color: var(--muted);
 }
+/* o que falta leva até lá: texto da frase com 44 px de altura; a margem devolve o que o espaço de toque ocupa a mais */
 .save-bar .missing {
+  min-height: 44px;
+  margin: -12px -8px;
+  padding: 0 8px;
+  border: 0;
+  background: none;
   color: var(--text);
+  font-size: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 4px;
+}
+.save-bar .missing:hover {
+  text-decoration-color: currentColor;
+}
+.anamnesis-signature:focus {
+  outline: none;
 }
 
 /* ---------- assinatura do paciente sobre a versão salva ---------- */

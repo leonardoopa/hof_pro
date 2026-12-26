@@ -151,7 +151,7 @@ for (const { name, viewport } of [
       expect(await page.evaluate(() => window.scrollY)).toBe(0)
       expect(stage.y + stage.height, 'fim do rosto').toBeLessThanOrEqual((tabbar?.y ?? viewport.height) + 1)
       expect(stage.height, 'altura do rosto').toBeGreaterThan(viewport.height * 0.45)
-      await expect(saveButton(page)).toBeInViewport({ ratio: 1 })
+      await expect(page.getByRole('button', { name: 'Marcar como aplicado' }), 'o próximo passo do plano salvo').toBeInViewport({ ratio: 1 })
     })
   })
 }

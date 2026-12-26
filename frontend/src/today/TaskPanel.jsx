@@ -2,7 +2,7 @@ import { Check, MessageCircle } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { formatBRL } from '../finance/money'
 import { formatAmount } from '../planning/regions'
-import { dueLabel, waLink } from '../returns/message'
+import { HIDDEN_NAME, dueLabel, waLink } from '../returns/message'
 import { confirmMessage, reviewMessage } from './confirm'
 import { ddmm, fromDay, hhmm } from './dates'
 
@@ -19,7 +19,7 @@ function Message({ phone, text, label }) {
   )
 }
 
-const patientPage = (id, step = 'anamnese') => `/pacientes/${id}/${step}`
+const patientPage = (id, step) => ['/pacientes', id, step].filter(Boolean).join('/')
 
 function Confirm({ data, now, busy, onStatus }) {
   return data.next_day.visits.map((v) => {
@@ -59,15 +59,15 @@ function Reviews({ data, onBook }) {
       </span>
       <span className="task-actions">
         {!r.hidden && <Message phone={r.phone} text={reviewMessage(r)} label={`WhatsApp: chamar ${r.name} para a revisão`} />}
-        <button type="button" className="btn small" onClick={() => onBook(r)} aria-label={`Marcar horário para ${r.name}`}>
-          Marcar horário
+        <button type="button" className="btn small" onClick={() => onBook({ ...r, kind: 'Revisão' })} aria-label={`Agendar revisão de ${r.name}`}>
+          Agendar
         </button>
       </span>
     </li>
   ))
 }
 
-function Returns({ data }) {
+function Returns({ data, onBook }) {
   return data.returns.items.map((r) => (
     <li key={`${r.patient_id}-${r.kind}`}>
       <span className="task-who">
@@ -76,6 +76,16 @@ function Returns({ data }) {
       </span>
       <span className="task-actions">
         <Message phone={r.phone} text={r.message} label={`WhatsApp: chamar ${r.patient_name} para o retorno`} />
+        {r.patient_name !== HIDDEN_NAME && (
+          <button
+            type="button"
+            className="btn small"
+            onClick={() => onBook({ patient_id: r.patient_id, name: r.patient_name, phone: r.phone, kind: 'Retorno' })}
+            aria-label={`Agendar retorno de ${r.patient_name}`}
+          >
+            Agendar
+          </button>
+        )}
       </span>
     </li>
   ))
@@ -118,7 +128,12 @@ function Balances({ data }) {
         <strong><Link to={patientPage(b.patient_id)}>{b.patient_name}</Link></strong>
         <span>Orçamento nº {b.budget_id}</span>
       </span>
-      <span className="figure">{formatBRL(b.balance_cents)}</span>
+      <span className="task-actions">
+        <span className="figure">{formatBRL(b.balance_cents)}</span>
+        <Link className="btn small" to={`/financeiro?orcamento=${b.budget_id}`} aria-label={`Abrir orçamento nº ${b.budget_id} de ${b.patient_name}`}>
+          Abrir orçamento
+        </Link>
+      </span>
     </li>
   ))
 }

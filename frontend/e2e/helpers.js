@@ -110,3 +110,16 @@ export async function signTerm(page, api, patient, kind) {
   const term_id = terms.find((t) => t.kind === kind).id
   return api.post(`/patients/${patient.id}/consents`, { term_id, signer_name: patient.full_name, signature })
 }
+
+/** A tela que sobra num iPhone com as barras do navegador à vista. */
+export const PHONE = { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true }
+
+/** A ação principal no polegar: inteira à vista, logo acima da barra de baixo e com altura de toque. */
+export async function expectAtThumb(page, button) {
+  await expect(button).toBeInViewport({ ratio: 1 })
+  const box = await button.boundingBox()
+  const bar = await page.getByRole('navigation', { name: 'Principal' }).boundingBox()
+  expect(box.y + box.height, 'acima da barra').toBeLessThanOrEqual(bar.y)
+  expect(box.y, 'perto da barra').toBeGreaterThan(bar.y - 100)
+  expect(box.height, 'altura de toque').toBeGreaterThanOrEqual(44)
+}

@@ -2,9 +2,11 @@ import { CheckCheck, History, NotebookPen, Receipt, Save } from 'lucide-react'
 import ActionMenu from '../components/ActionMenu'
 import { GROUPS, REGIONS } from './regions'
 
-/** Uma linha só: o que se faz com o plano. Onde não cabe (`compact`), só salvar fica à vista e o resto vai para o menu. */
+/** Uma linha só: o que se faz com o plano. O botão em destaque é o próximo passo dele: salvar o que mudou, marcar como aplicado
+    ou começar outro. Onde não cabe (`compact`), só ele fica à vista e o resto vai para o menu. */
 export default function PlannerBar({ compact, lead, plan, dirty, busy, hasNotes, sessions, sessionsOpen, sessionsRef, onRegion, onSessions, onNotes, onBudget, onApply, onNew, onSave }) {
   const applied = Boolean(plan?.applied_at)
+  const ready = Boolean(plan) && !applied && !dirty // guardado e sem mudança: o que falta é aplicar
   const quiet = compact ? 'btn ghost' : 'btn ghost small'
   const waitSave = dirty ? 'Salve o plano antes' : undefined
   const actions = (
@@ -35,9 +37,9 @@ export default function PlannerBar({ compact, lead, plan, dirty, busy, hasNotes,
           <Receipt size={16} /> Gerar orçamento
         </button>
       )}
-      {plan && !applied && (
-        <button type="button" className={compact ? 'btn ghost' : 'btn small'} onClick={onApply} disabled={busy || dirty} title={waitSave}>
-          <CheckCheck size={16} /> Marcar como aplicado
+      {plan && !applied && !(compact && ready) && (
+        <button type="button" className={compact ? 'btn ghost' : `btn small ${ready ? 'primary' : ''}`.trim()} onClick={onApply} disabled={busy || dirty} title={waitSave}>
+          <CheckCheck size={16} aria-hidden="true" /> Marcar como aplicado
         </button>
       )}
     </>
@@ -51,9 +53,13 @@ export default function PlannerBar({ compact, lead, plan, dirty, busy, hasNotes,
         <button type="button" className="btn primary" onClick={onNew} disabled={busy} aria-label="Novo plano a partir deste">
           {compact ? 'Novo plano' : 'Novo plano a partir deste'}
         </button>
+      ) : compact && ready ? (
+        <button type="button" className="btn primary" onClick={onApply} disabled={busy}>
+          Marcar como aplicado
+        </button>
       ) : (
-        <button type="button" className="btn primary" onClick={onSave} disabled={busy}>
-          <Save size={16} /> {busy ? 'Salvando…' : 'Salvar plano'}
+        <button type="button" className={`btn ${ready ? '' : 'primary'}`.trim()} onClick={onSave} disabled={busy}>
+          <Save size={16} aria-hidden="true" /> {busy ? 'Salvando…' : 'Salvar plano'}
         </button>
       )}
     </header>

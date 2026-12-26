@@ -261,8 +261,21 @@
   .zoomed .studio {
     padding: 0 var(--space-3) var(--space-3);
   }
+  /* O rosto divide a tela com o painel do ponto: o que sobra entre a barra do plano e a de baixo, menos a linha da região e o
+     painel com os cinco tratamentos. A faixa deles usa a largura toda, mesmo com o rosto mais estreito. */
   .zoomed .planner-stage {
-    --stage-h: clamp(320px, calc(100vh - 450px), 1100px);
+    --stage-h: clamp(300px, calc(100vh - 354px), 1100px);
+    width: 100%;
+    scroll-margin-top: 61px; /* encosta na barra do plano */
+  }
+  .zoomed .stage-frame {
+    width: min(100%, calc(var(--stage-h) * var(--aspect)));
+    margin-inline: auto;
+  }
+  @supports (height: 100svh) {
+    .zoomed .planner-stage {
+      --stage-h: clamp(300px, calc(100svh - 354px), 1100px); /* com as barras do navegador à vista, e sem pular ao rolar */
+    }
   }
 }
 
@@ -813,7 +826,7 @@
   /* no celular a barra da região fica acima da imagem, para sobrar rosto; voltar é só a seta */
   .stage-toolbar {
     position: static;
-    margin-block: var(--space-2);
+    margin-block: 4px;
   }
   .back-to-face {
     width: 44px;
@@ -1188,12 +1201,45 @@
     width: 100%;
     animation-name: hud-fade;
   }
+  .hud-card {
+    gap: 6px;
+    padding: 6px;
+  }
+  /* cinco tratamentos em duas linhas, do mesmo tamanho: o nome e, embaixo, a cor e a unidade */
   .hud-bottom .treatments {
-    justify-content: flex-start;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(98px, 1fr));
   }
   .hud-bottom .treatment {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-content: center;
+    gap: 0 5px;
     min-height: 44px;
-    padding: 6px 13px;
+    padding: 3px 7px;
+    border-radius: var(--radius-sm);
+    font-size: 13px;
+    line-height: 1.25;
+    text-align: left;
+  }
+  .hud-bottom .treatment span {
+    grid-row: 1;
+    grid-column: 1 / -1;
+  }
+  /* o tratamento marcado já diz do que se trata: o título fica só para o leitor de tela */
+  .hud-point:not(.pending) .picker {
+    padding-top: 6px;
+  }
+  .hud-point:not(.pending) .picker-title {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+  }
+  .hud-point-name,
+  .hud-point-name small {
+    white-space: normal;
   }
   .hud-card .icon-btn {
     width: 44px;

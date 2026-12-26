@@ -1,6 +1,6 @@
 // Estoque: a frase do alto, o que pede ação primeiro, e cada produto com os lotes em linhas.
 import { expect, test } from '@playwright/test'
-import { collectPageErrors, createPatient, signIn } from './helpers.js'
+import { PHONE, collectPageErrors, createPatient, expectAtThumb, signIn } from './helpers.js'
 
 // O servidor conta os dias no fuso da clínica.
 const isoIn = (days) => new Date(Date.now() + days * 86_400_000).toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' })
@@ -294,5 +294,20 @@ test.describe('celular', () => {
     await expect(page.getByRole('dialog', { name: 'Pacientes do lote SK-5' })).toContainText('Nenhum paciente recebeu este lote')
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
     expect(errors).toEqual([])
+  })
+})
+
+test.describe('celular, com as barras do navegador à vista', () => {
+  test.use(PHONE)
+
+  test('entrada de lote no polegar, produto novo ao lado do título', async ({ page }) => {
+    const api = await signIn(page)
+    await stock(api, { brand: 'Marca A', name: 'Toxina 100U', kind: 'toxina', unit: 'U' }, ['TX-1', 260, 100])
+    await page.goto('/estoque')
+    await expectAtThumb(page, button(page, 'Entrada de lote'))
+    const [title, product] = [await page.getByRole('heading', { name: 'Estoque' }).boundingBox(), await button(page, 'Novo produto').boundingBox()]
+    expect(Math.abs(title.y + title.height / 2 - (product.y + product.height / 2)), 'na linha do título').toBeLessThan(12)
+    await button(page, 'Entrada de lote').click()
+    await expect(page.getByRole('dialog', { name: 'Entrada de lote' })).toBeVisible()
   })
 })

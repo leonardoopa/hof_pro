@@ -138,6 +138,30 @@ test('fechar a janela do protocolo não para o cronômetro nem perde os sinais, 
   expect(errors).toEqual([])
 })
 
+test('recarregar a página no meio da emergência não para o cronômetro nem perde o que foi marcado; sair apaga', async ({ page }) => {
+  await page.clock.install()
+  const { patient } = await patientWithApplication(page)
+  await page.goto(`/pacientes/${patient.id}/intercorrencias`)
+  const dialog = page.getByRole('dialog', { name: 'Protocolo de oclusão vascular' })
+  await page.getByRole('button', { name: 'Suspeita de oclusão vascular' }).click()
+  await dialog.getByLabel('Livedo reticular').check()
+  await dialog.getByLabel('Conduta').fill('Hialuronidase no dorso.')
+  await page.clock.runFor('01:10')
+
+  // o celular descarta a aba durante uma ligação e a recarrega na volta
+  await page.reload()
+  const running = page.getByRole('button', { name: 'Protocolo em andamento' })
+  await expect(running.locator('.figure')).toHaveText(/^01:1\d$/)
+  await running.click()
+  await expect(dialog.getByLabel('Livedo reticular')).toBeChecked()
+  await expect(dialog.getByLabel('Conduta')).toHaveValue('Hialuronidase no dorso.')
+  await dialog.getByRole('button', { name: 'Fechar' }).click()
+
+  await page.getByRole('button', { name: 'Sair' }).click()
+  await expect(page).toHaveURL(/\/entrar$/)
+  expect(await page.evaluate(() => JSON.stringify(sessionStorage))).not.toContain('Hialuronidase')
+})
+
 /** Intercorrência pela API, começada há `days` dias. */
 const addEvent = (api, patient, days, body) =>
   api.post(`/patients/${patient.id}/adverse-events`, { onset_at: new Date(Date.now() - days * 86_400_000).toISOString(), ...body })

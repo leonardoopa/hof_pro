@@ -1,6 +1,6 @@
 // Financeiro: o mês em uma frase, as abas no endereço, a lista que abre pela linha toda e o orçamento no celular.
 import { expect, test } from '@playwright/test'
-import { blockFaceDetection, collectPageErrors, createPatient, createPlan, signIn } from './helpers.js'
+import { PHONE, blockFaceDetection, collectPageErrors, createPatient, createPlan, expectAtThumb, signIn } from './helpers.js'
 
 test.use({ timezoneId: 'America/Sao_Paulo' })
 
@@ -35,7 +35,7 @@ test('o mês em uma frase no alto, e ela acompanha um pagamento novo', async ({ 
   await open(page, vera).click()
   const dialog = page.getByRole('dialog', { name: `Orçamento nº ${vera.id}` })
   await dialog.getByRole('button', { name: 'Registrar pagamento' }).click() // o valor sugerido é o que falta
-  await expect(page.getByText('Pagamento registrado.')).toBeVisible()
+  await expect(page.getByText('Pagamento registrado.', { exact: true })).toBeVisible()
   await dialog.getByRole('button', { name: 'Fechar', exact: true }).click()
   await expect(row(page, 'Vera Dias')).toContainText('Quitado')
   await expect(page.getByText(`R$ 1.400,00 recebidos em ${thisMonth}, até hoje. Faltam R$ 600,00 em 1 orçamento aprovado.`)).toBeVisible()
@@ -137,6 +137,35 @@ test('o endereço abre um orçamento direto, e fechar limpa só essa parte', asy
   await page.goto('/financeiro?orcamento=abc')
   await expect(row(page, 'Clara Nunes')).toBeVisible()
   await expect(page.getByRole('dialog')).toHaveCount(0)
+})
+
+test('orçamento novo: o paciente é buscado como na agenda', async ({ page }) => {
+  const errors = collectPageErrors(page)
+  const api = await signIn(page)
+  for (const name of ['Clara Nunes', 'Vera Dias']) await createPatient(api, name)
+  await page.goto('/financeiro')
+  await page.getByRole('button', { name: 'Novo orçamento' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Novo orçamento' })
+  await dialog.getByLabel('Descrição do item 1').fill('Avaliação')
+  await dialog.getByLabel('Preço unitário do item 1 em reais').fill('250,00')
+  const create = dialog.getByRole('button', { name: 'Criar orçamento' })
+  await create.click()
+  await expect(dialog.getByRole('alert')).toContainText('Escolha o paciente do orçamento.')
+
+  const who = dialog.getByRole('combobox', { name: 'Paciente' })
+  await who.fill('zz')
+  await expect(dialog.getByText('Nenhum paciente ativo com esse nome.')).toBeVisible()
+  await who.fill('cla')
+  await expect(dialog.getByRole('option'), 'orçamento é só de quem tem ficha').toHaveCount(1)
+  await create.click()
+  await expect(dialog.getByRole('alert')).toContainText('Escolha na lista quem é “cla”.')
+  await dialog.getByRole('option', { name: 'Clara Nunes' }).click()
+  await expect(dialog.getByRole('button', { name: 'Trocar' })).toBeVisible()
+  await create.click()
+  await expect(page.getByText('Orçamento criado como rascunho.')).toBeVisible()
+  await page.getByRole('dialog').getByRole('button', { name: 'Fechar', exact: true }).click()
+  await expect(row(page, 'Clara Nunes')).toContainText('R$ 250,00')
+  expect(errors).toEqual([])
 })
 
 test.describe('voltar no navegador fecha o orçamento', () => {
@@ -303,5 +332,41 @@ test.describe('celular', () => {
     await expect(dialog.getByRole('button', { name: 'Fechar', exact: true })).toBeInViewport({ ratio: 1 })
     expect(await fits(dialog)).toBeLessThanOrEqual(0)
     expect(await tooSmall(dialog)).toEqual([])
+  })
+})
+
+test.describe('celular, com as barras do navegador à vista', () => {
+  test.use(PHONE)
+
+  test('orçamento e preço novos no polegar, e os filtros numa linha que rola', async ({ page }) => {
+    const api = await signIn(page)
+    await makeBudget(api, 'Clara Nunes')
+    await page.goto('/financeiro')
+    await expectAtThumb(page, page.getByRole('button', { name: 'Novo orçamento' }))
+    const filters = page.getByRole('group', { name: 'Filtrar por situação' })
+    const tops = await filters.getByRole('button').evaluateAll((all) => all.map((el) => Math.round(el.getBoundingClientRect().top)))
+    expect(tops).toHaveLength(5)
+    expect(new Set(tops).size, 'linhas de filtro').toBe(1)
+    await filters.getByRole('button', { name: 'Cancelados' }).click()
+    await expect(filters.getByRole('button', { name: 'Cancelados' })).toBeInViewport({ ratio: 1 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
+
+    await page.getByRole('tab', { name: 'Preços' }).click()
+    await expectAtThumb(page, page.getByRole('button', { name: 'Novo preço' }).first())
+  })
+
+  test('o menu do último preço abre para cima, inteiro à vista', async ({ page }) => {
+    const api = await signIn(page)
+    for (let i = 1; i <= 7; i++) await api.post('/finance/price-items', { name: `Preço ${i}`, treatment: 'botox', region: ['testa', 'glabela', 'malar', 'nariz', 'mento', 'boca', 'temporas'][i - 1], unit_price_cents: 1000 })
+    await page.goto('/financeiro?aba=precos')
+    await expect(page.getByRole('row', { name: /Preço 7/ })).toBeVisible()
+    const more = page.getByRole('button', { name: /^Mais opções de/ }).last()
+    // a linha encostada na barra de baixo, onde o menu não cabe embaixo
+    await more.evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().bottom - (innerHeight - 90)))
+    await more.click()
+    const menu = await page.locator('.action-list').boundingBox()
+    const bar = await page.getByRole('navigation', { name: 'Principal' }).boundingBox()
+    expect(menu.y).toBeGreaterThanOrEqual(0)
+    expect(menu.y + menu.height).toBeLessThanOrEqual(bar.y)
   })
 })

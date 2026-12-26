@@ -14,6 +14,7 @@ import { parseAmount } from '../planning/regions'
 import { lotLabel } from '../planning/technique'
 import { hhmm } from '../today/dates'
 import { KINDS, OUTCOMES, SEVERITIES, SIGNS, labelIn } from './adverseEvents'
+import { keepProtocol, protocolOf } from './protocols'
 import { anvisaText, applicationOption, elapsed, eventsSentence, factsOf, hyaluronidaseLots, onsetText, openFirst, placeOf, regionMarks } from './safety'
 
 // Passos sem dose: a regra do projeto é não mostrar dose até a validação por profissional.
@@ -38,14 +39,11 @@ const newEvent = () => ({ ...BLANK, kind: 'nodulo', severity: 'leve', onset_at: 
 const newProtocol = () => ({ ...BLANK, kind: 'oclusao_vascular', severity: 'grave', onset_at: nowLocal(), startedAt: new Date() })
 const untouched = (draft) => Object.keys(BLANK).every((field) => !draft[field].length)
 
-/** Protocolo em andamento de cada paciente. Vive fora da tela: fechar a janela ou trocar de etapa não para o cronômetro nem perde os sinais. */
-const running = new Map()
-
+/** O protocolo em andamento do paciente, guardado fora da tela. */
 function useProtocol(patientId) {
-  const [protocol, setProtocol] = useState(() => running.get(patientId) ?? null)
+  const [protocol, setProtocol] = useState(() => protocolOf(patientId))
   const change = (next) => {
-    if (next) running.set(patientId, next)
-    else running.delete(patientId)
+    keepProtocol(patientId, next)
     setProtocol(next)
   }
   return [protocol, change]

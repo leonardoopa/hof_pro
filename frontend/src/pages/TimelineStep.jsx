@@ -78,7 +78,7 @@ function KindFilter({ filters, value, onChange }) {
     box.current.scrollLeft = on.offsetLeft - (box.current.clientWidth - on.offsetWidth) / 2
   }, [value])
   return (
-    <div ref={box} className="filters tl-filters" role="group" aria-label="Mostrar">
+    <div ref={box} className="filters scroll tl-filters" role="group" aria-label="Mostrar">
       {[['', 'Tudo'], ...filters].map(([key, name]) => (
         <button key={key} type="button" className="filter" aria-pressed={value === key} onClick={() => onChange(key)}>
           {name}

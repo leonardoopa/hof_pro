@@ -61,23 +61,87 @@ test('próximo horário e última aplicação aparecem no alto da ficha', async 
   await expect(page.locator('.patient-head').getByRole('img', { name: /Rosto com os pontos/ })).toBeVisible()
 })
 
-test.describe('celular', () => {
-  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
+test('da ficha se marca o próximo horário, já com o paciente escolhido', async ({ page }) => {
+  const api = await signIn(page)
+  const patient = await createPatient(api, 'Vera Dias')
+  await page.goto(`/pacientes/${patient.id}/historico`)
+  const facts = page.locator('.patient-facts')
+  await expect(facts).toContainText('Sem horário marcado')
+  await facts.getByRole('button', { name: 'Agendar' }).click()
+  const form = page.getByRole('dialog', { name: 'Novo agendamento' })
+  await expect(form.getByText('Vera Dias')).toBeVisible()
+  await expect(form.getByRole('combobox', { name: 'Paciente' })).toHaveCount(0)
+  await form.getByLabel('Dia').fill('2027-03-10')
+  await form.getByLabel('Início').fill('09:30')
+  await form.getByRole('button', { name: 'Agendar', exact: true }).click()
+  await expect(facts).toContainText('10/03, 09:30')
+  await expect(page).toHaveURL(/\/historico$/)
+  // o horário leva ao dia dele na agenda
+  await facts.getByRole('link', { name: /10\/03, 09:30/ }).click()
+  await expect(page).toHaveURL(/\/agenda\?ver=dia&dia=2027-03-10$/)
+})
 
-  test('as etapas ficam numa linha só, com a atual à vista, e a página não rola de lado', async ({ page }) => {
+test.describe('celular', () => {
+  test.use({ viewport: { width: 390, height: 664 }, hasTouch: true })
+
+  const steps = (page) => page.getByRole('navigation', { name: 'Etapas do atendimento' })
+  const noSideScroll = async (page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+
+  test('a ficha abre com as sete etapas e o que falta em cada uma; voltar da etapa devolve a ela', async ({ page }) => {
+    const errors = collectPageErrors(page)
     const api = await signIn(page)
     const patient = await createPatient(api, 'Maria Aparecida de Albuquerque Vasconcelos')
-    await page.goto(`/pacientes/${patient.id}/historico`)
-    await expect(tab(page, 'Histórico')).toBeInViewport({ ratio: 1 })
-    const tops = await page.locator('.steps a').evaluateAll((links) => [...new Set(links.map((a) => Math.round(a.getBoundingClientRect().top)))])
-    expect(tops).toHaveLength(1)
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+    await saveAnamnesis(api, patient, { alergias: 'Dipirona' })
+    await createPlan(api, patient, ['testa', 'botox'])
+    await page.goto('/pacientes')
+    await page.getByRole('link', { name: /Maria Aparecida/ }).click()
+    await expect(page).toHaveURL(new RegExp(`/pacientes/${patient.id}$`))
+    await expect(page.getByRole('list', { name: 'Alertas clínicos' })).toContainText('Dipirona')
+    await expect(steps(page).getByRole('link')).toHaveText([
+      /Anamnese.*Próximo passo: falta assinar/,
+      /Prontuário.*1 termo a assinar/,
+      /Planejamento.*por aplicar/,
+      /Evolução.*nenhuma foto ainda/,
+      /Resumo e Orientações/,
+      /Intercorrências.*nenhuma em acompanhamento/,
+      /Histórico/,
+    ])
+    await expect(steps(page).getByRole('link', { name: /Planejamento/ })).toBeInViewport({ ratio: 1 })
+    await noSideScroll(page)
+
+    await steps(page).getByRole('link', { name: /Prontuário/ }).click()
+    await expect(page).toHaveURL(/\/prontuario$/)
+    await expect(steps(page)).toHaveCount(0)
+    await page.getByRole('button', { name: 'Voltar para a ficha' }).click()
+    await expect(steps(page)).toBeVisible()
+    await page.getByRole('button', { name: 'Voltar para pacientes' }).click()
+    await expect(page).toHaveURL(/\/pacientes$/)
+    expect(errors).toEqual([])
+  })
+
+  test('dentro da etapa: nome, etapa e alergia no alto, e o conteúdo já na primeira tela', async ({ page }) => {
+    const api = await signIn(page)
+    const patient = await createPatient(api, 'Maria Aparecida de Albuquerque Vasconcelos')
+    await saveAnamnesis(api, patient, { alergias: 'Dipirona', 'gestante-lactante': 'Amamentando' })
+    await page.goto(`/pacientes/${patient.id}/intercorrencias`)
+    const head = page.locator('.patient-head')
+    await expect(head.getByRole('heading', { name: /Maria Aparecida/ })).toBeVisible()
+    await expect(head).toContainText('Intercorrências')
+    await expect(head.getByRole('list', { name: 'Alertas clínicos' })).toContainText('Dipirona')
+    await expect(page.getByRole('button', { name: /oclusão/i })).toBeInViewport({ ratio: 1 }) // a emergência não pode nascer cortada
+    const band = await page.locator('.patient-band').boundingBox()
+    expect(band.y + band.height).toBeLessThan(664 * 0.4)
+    await noSideScroll(page)
+
+    // no fim da etapa, a seguinte
+    await page.getByRole('link', { name: 'Próxima etapa: Histórico' }).click()
+    await expect(page).toHaveURL(/\/historico$/)
   })
 
   test('as ações do paciente ficam no menu "Mais opções"', async ({ page }) => {
     const api = await signIn(page)
     const patient = await createPatient(api)
-    await page.goto(`/pacientes/${patient.id}/anamnese`)
+    await page.goto(`/pacientes/${patient.id}`)
     await expect(page.getByRole('button', { name: 'Editar dados' })).toBeHidden()
     await page.getByRole('button', { name: 'Mais opções' }).click()
     await page.getByRole('button', { name: 'Editar dados' }).click()

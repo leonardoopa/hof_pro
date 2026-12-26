@@ -1,15 +1,16 @@
-import { Archive, Plus, Search } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { Archive, Plus, Search, Users } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../api/client'
 import ErrorList from '../components/ErrorList'
 import LineFace from '../components/LineFace'
 import Onboarding from '../components/Onboarding'
 import Skeleton from '../components/Skeleton'
+import { NARROW, useMedia } from '../components/useMedia'
 import { faceMapPoints } from '../planning/faceMap'
 import { ageFrom } from './age'
 import PatientDataModal from './PatientDataModal'
-import { byLetter } from './patientIndex'
+import { byLetter, patientsSentence } from './patientIndex'
 
 /** O rosto pequeno leva os pontos do plano mais recente: a lista se reconhece pelo que cada paciente fez. */
 function PatientRow({ patient }) {
@@ -38,51 +39,75 @@ function PatientRow({ patient }) {
   )
 }
 
+/** O que a pessoa digitou na busca, já no campo certo do cadastro: com letra é nome, só número é telefone. */
+const typedPatient = (text) => (text.includes('@') ? { email: text } : /\p{L}/u.test(text) ? { full_name: text } : { phone: text })
+
 export default function PatientsPage() {
   const navigate = useNavigate()
+  const narrow = useMedia(NARROW)
   const [query, setQuery] = useState('')
   const [archived, setArchived] = useState(false)
   const [patients, setPatients] = useState(null)
+  const [answered, setAnswered] = useState('') // a busca que a lista em tela responde: a digitada chega antes da resposta
+  const [version, setVersion] = useState(0) // muda para reler a lista
   const [error, setError] = useState(null)
-  const [creating, setCreating] = useState(false)
+  const [creating, setCreating] = useState(null) // o que o cadastro já traz preenchido
   const [hasProducts, setHasProducts] = useState(false)
-
-  const load = useCallback(
-    (q, showArchived) =>
-      api.patients
-        .list(q, showArchived)
-        .then((rows) => {
-          setPatients(rows)
-          setError(null)
-        })
-        .catch(setError),
-    [],
-  )
 
   useEffect(() => {
     api.inventory.products().then((rows) => setHasProducts(rows.length > 0)).catch(() => {})
   }, [])
 
   useEffect(() => {
-    const timer = setTimeout(() => load(query, archived), query ? 250 : 0) // espera só enquanto a pessoa digita
-    return () => clearTimeout(timer)
-  }, [query, archived, load])
+    let stale = false
+    const load = () =>
+      api.patients.list(query, archived).then(
+        (rows) => {
+          if (stale) return
+          setPatients(rows)
+          setAnswered(query.trim())
+          setError(null)
+        },
+        (e) => !stale && setError(e),
+      )
+    const timer = setTimeout(load, query ? 250 : 0) // espera só enquanto a pessoa digita
+    return () => {
+      stale = true
+      clearTimeout(timer)
+    }
+  }, [query, archived, version])
+
+  const typed = query.trim()
+  const starting = patients?.length === 0 && !typed && !answered && !archived // conta ainda sem paciente nenhum
+  const show = (next) => {
+    setPatients(null) // a lista anterior não pode aparecer como resultado da nova
+    setArchived(next)
+  }
+  const toArchived = (
+    <button type="button" className="btn ghost patient-archived" onClick={() => show(true)}>
+      <Archive size={16} aria-hidden="true" /> Ver arquivados
+    </button>
+  )
 
   return (
     <>
       <div className="page-head">
         <div>
           <h1>Pacientes</h1>
-          <p>Prontuários, anamnese e planejamentos de cada paciente.</p>
+          <p className="page-says" role="status">
+            {patients ? patientsSentence(patients, { query: answered, archived }) : !error && 'Carregando…'}
+          </p>
         </div>
-        <button className="btn primary" onClick={() => setCreating(true)}>
-          <Plus size={17} /> Novo paciente
-        </button>
+        {!starting && (
+          <button type="button" className="btn primary thumb" onClick={() => setCreating({})}>
+            <Plus size={17} aria-hidden="true" /> Novo paciente
+          </button>
+        )}
       </div>
 
       <div className="toolbar">
         <label className="search">
-          <Search size={17} />
+          <Search size={17} aria-hidden="true" />
           <input
             className="input"
             placeholder="Buscar por nome, telefone, e-mail ou CPF"
@@ -91,27 +116,38 @@ export default function PatientsPage() {
             aria-label="Buscar paciente"
           />
         </label>
-        <button
-          className="btn ghost"
-          onClick={() => {
-            setPatients(null) // a lista anterior não pode aparecer como resultado da nova
-            setArchived(!archived)
-          }}
-        >
-          <Archive size={16} /> {archived ? 'Ver pacientes ativos' : 'Ver arquivados'}
-        </button>
+        {archived ? (
+          <button type="button" className="btn ghost" onClick={() => show(false)}>
+            <Users size={16} aria-hidden="true" /> Ver pacientes ativos
+          </button>
+        ) : (
+          !narrow && toArchived
+        )}
       </div>
 
       <ErrorList error={error} />
       {!patients && !error && <Skeleton rows={6} />}
 
-      {patients && patients.length === 0 && !query && !archived && (
-        <Onboarding hasProducts={hasProducts} onNewPatient={() => setCreating(true)} onDemoLoaded={() => load('', false)} />
-      )}
+      {starting && <Onboarding hasProducts={hasProducts} onNewPatient={() => setCreating({})} onDemoLoaded={() => setVersion((n) => n + 1)} />}
 
-      {patients && patients.length === 0 && (query || archived) && (
+      {patients?.length === 0 && typed && answered && (
+        <div className="empty patient-none">
+          <p>
+            Nenhum paciente {archived && 'arquivado '}com “{answered}”.
+          </p>
+          <button type="button" className="btn primary" onClick={() => setCreating(typedPatient(typed))}>
+            <Plus size={17} aria-hidden="true" /> Cadastrar {typed}
+          </button>
+          {!archived && (
+            <button type="button" className="btn" onClick={() => show(true)}>
+              Procurar nos arquivados
+            </button>
+          )}
+        </div>
+      )}
+      {patients?.length === 0 && !typed && !answered && archived && (
         <div className="empty">
-          <p>{query ? 'Nenhum paciente encontrado.' : 'Nenhum paciente arquivado.'}</p>
+          <p>Nenhum paciente arquivado.</p>
         </div>
       )}
 
@@ -135,10 +171,12 @@ export default function PatientsPage() {
           ))}
         </div>
       )}
+      {narrow && !archived && !typed && patients && toArchived}
 
       {creating && (
         <PatientDataModal
-          onClose={() => setCreating(false)}
+          initial={creating}
+          onClose={() => setCreating(null)}
           onSaved={(patient) => navigate(`/pacientes/${patient.id}/anamnese`)}
         />
       )}

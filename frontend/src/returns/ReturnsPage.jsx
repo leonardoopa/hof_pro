@@ -1,13 +1,15 @@
-import { ChevronDown, Copy, MessageCircle, RefreshCw } from 'lucide-react'
+import { CalendarPlus, ChevronDown, Copy, MessageCircle, RefreshCw } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import AppointmentForm from '../agenda/AppointmentForm'
+import { nextSlot } from '../agenda/schedule'
 import { api } from '../api/client'
 import ErrorList from '../components/ErrorList'
 import Skeleton from '../components/Skeleton'
 import { useToast } from '../components/Toast'
 import { ddmmyyyy } from '../today/dates'
 import { defaultsText, dueParts, returnsSentence } from './due'
-import { waLink } from './message'
+import { HIDDEN_NAME, waLink } from './message'
 
 const WITHIN_DAYS = 30
 const KIND_LABEL = { toxina: 'Toxina', bioestimulador: 'Bioestimulador', preenchedor: 'Preenchedor', skinbooster: 'Skinbooster', outro: 'Outro produto' }
@@ -24,12 +26,13 @@ async function copyText(text) {
   }
 }
 
-function ReturnRow({ item, onCopy }) {
+function ReturnRow({ item, onCopy, onBook }) {
   const link = waLink(item.phone, item.message)
+  const hidden = item.patient_name === HIDDEN_NAME
   const [word, amount] = dueParts(item.days_overdue)
   return (
     <li className="ret-row">
-      <strong className={`ret-name ${item.patient_name === 'Dados ocultos' ? 'hidden-data' : ''}`.trim()}>
+      <strong className={`ret-name ${hidden ? 'hidden-data' : ''}`.trim()}>
         <Link to={`/pacientes/${item.patient_id}`}>{item.patient_name}</Link>
       </strong>
       <p className={`ret-due ${item.status}`}>
@@ -45,6 +48,11 @@ function ReturnRow({ item, onCopy }) {
           </a>
         ) : (
           <span>{item.phone ? 'Telefone incompleto' : 'Sem telefone'}</span>
+        )}
+        {!hidden && (
+          <button type="button" className="btn small" onClick={() => onBook(item)} aria-label={`Agendar retorno de ${item.patient_name}`}>
+            <CalendarPlus size={16} aria-hidden="true" /> Agendar
+          </button>
         )}
         <button type="button" className="icon-btn plain" onClick={() => onCopy(item, link)} title="Copiar mensagem" aria-label={`Copiar mensagem para ${item.patient_name}`}>
           <Copy size={17} aria-hidden="true" />
@@ -121,6 +129,7 @@ export default function ReturnsPage() {
   const [error, setError] = useState(null)
   const [loading, setLoading] = useState(true)
   const [filter, setFilter] = useState('todos')
+  const [booking, setBooking] = useState(null) // { now, initial }: marcar o retorno de quem está na linha
   const [toast, toastNode] = useToast()
 
   const load = useCallback(() => {
@@ -136,6 +145,11 @@ export default function ReturnsPage() {
   const copy = async (item, link) => {
     const failed = `Não foi possível copiar. ${link ? 'Use o botão WhatsApp.' : 'Tente de novo.'}`
     toast((await copyText(item.message)) ? 'Mensagem copiada' : failed)
+  }
+
+  const book = (item) => {
+    const now = new Date()
+    setBooking({ now, initial: { ...nextSlot(now, item.patient_id), patient_name: item.patient_name, phone: item.phone, kind: 'Retorno' } })
   }
 
   const items = data?.items ?? []
@@ -157,7 +171,7 @@ export default function ReturnsPage() {
       {!data && !error && <Skeleton rows={4} />}
 
       {mixed && (
-        <div className="filters" role="group" aria-label="Filtrar retornos">
+        <div className="filters scroll" role="group" aria-label="Filtrar retornos">
           {FILTERS.map(([key, label]) => (
             <button key={key} type="button" className="filter" aria-pressed={filter === key} onClick={() => setFilter(key)}>
               {label}
@@ -167,7 +181,7 @@ export default function ReturnsPage() {
       )}
       {shown.length > 0 && (
         <ul className="ret-list" aria-label="Pacientes para retorno">
-          {shown.map((item) => <ReturnRow key={`${item.patient_id}-${item.kind}`} item={item} onCopy={copy} />)}
+          {shown.map((item) => <ReturnRow key={`${item.patient_id}-${item.kind}`} item={item} onCopy={copy} onBook={book} />)}
         </ul>
       )}
       {data && !items.length && (
@@ -180,6 +194,17 @@ export default function ReturnsPage() {
         </div>
       )}
       {data && <Intervals defaults={data.defaults} />}
+      {booking && (
+        <AppointmentForm
+          {...booking}
+          onClose={() => setBooking(null)}
+          onSaved={({ text }) => {
+            setBooking(null)
+            load() // com horário marcado, o paciente sai da lista
+            toast(text)
+          }}
+        />
+      )}
       {toastNode}
     </div>
   )

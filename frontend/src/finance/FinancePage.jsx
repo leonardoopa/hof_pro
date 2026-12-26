@@ -56,27 +56,19 @@ export default function FinancePage() {
   const summary = useSummary(month, version)
 
   // O orçamento aberto é o do endereço, ?orcamento=ID: um link de outra tela abre direto, e o voltar do navegador fecha.
-  // No estado da navegação vêm os avisos de itens sem preço (do planejamento) ou a altura em que a lista estava.
+  // No estado da navegação vêm os avisos de itens sem preço (do planejamento) ou que ele foi aberto pela lista.
   const asked = Number(params.get('orcamento'))
   const budgetId = Number.isInteger(asked) && asked > 0 ? asked : null
-  const listAt = state?.listAt
 
-  const openBudget = (id) => setParams({ orcamento: id }, { state: { listAt: window.scrollY } })
+  const openBudget = (id) => setParams({ orcamento: id }, { state: { fromList: true } })
   const closeBudget = () => {
     setNewBudget(false)
     if (!new URLSearchParams(window.location.search).has('orcamento')) return // já saiu do endereço: segundo toque em Fechar
-    if (listAt !== undefined) return navigate(-1) // a lista é a página de trás; ficar com as duas daria um voltar que não faz nada
+    if (state?.fromList) return navigate(-1) // a lista é a página de trás; ficar com as duas daria um voltar que não faz nada
     const rest = new URLSearchParams(params)
     rest.delete('orcamento')
     setParams(rest, { replace: true, state: null })
   }
-
-  // Abrir da lista é navegar, e o AppLayout pode levar a página ao topo; a tela é a mesma, então ela fica onde estava.
-  useEffect(() => {
-    if (listAt === undefined) return
-    const frame = requestAnimationFrame(() => window.scrollTo(0, listAt))
-    return () => cancelAnimationFrame(frame)
-  }, [listAt])
 
   const show = (key) => {
     if (key !== tab) setParams(key === TABS[0].key ? {} : { aba: key })
@@ -103,12 +95,12 @@ export default function FinancePage() {
           <p className={tab === 'resumo' ? undefined : 'page-says'}>{lead}</p>
         </div>
         {tab === 'orcamentos' && (
-          <button type="button" className="btn primary" onClick={() => setNewBudget(true)}>
+          <button type="button" className="btn primary thumb" onClick={() => setNewBudget(true)}>
             <Plus size={17} aria-hidden="true" /> Novo orçamento
           </button>
         )}
         {tab === 'precos' && (
-          <button type="button" className="btn primary" onClick={() => setNewPrice(true)}>
+          <button type="button" className="btn primary thumb" onClick={() => setNewPrice(true)}>
             <Plus size={17} aria-hidden="true" /> Novo preço
           </button>
         )}

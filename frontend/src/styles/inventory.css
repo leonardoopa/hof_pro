@@ -261,10 +261,6 @@
 .stock-menu .action-list {
   min-width: 180px;
 }
-.stock-menu.up .action-list {
-  top: auto;
-  bottom: calc(100% + 8px);
-}
 
 /* ---------- janelas ---------- */
 .modal.stock-window {
@@ -358,19 +354,8 @@
 /* No celular cada lote ocupa duas linhas: número e saldo em cima, validade e situação embaixo, menu ao lado. */
 @media (max-width: 700px) {
   .stock-head {
-    grid-template:
-      'title'
-      'says'
-      'new' / minmax(0, 1fr);
-    gap: 8px;
+    gap: 8px 12px;
     margin-bottom: 28px;
-  }
-  .stock-new {
-    margin-top: 8px;
-  }
-  .stock-new .btn {
-    flex: 1 1 0;
-    padding-inline: 10px;
   }
   .stock-attention {
     margin-bottom: 26px;

@@ -137,17 +137,6 @@ a.tl-row:hover {
   .timeline {
     --day: 52px;
   }
-  /* os tipos correm numa linha só, de borda a borda */
-  .tl-filters {
-    flex-wrap: nowrap;
-    margin-inline: calc(-1 * var(--main-x));
-    padding: 2px var(--main-x);
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-  .tl-filters .filter {
-    flex: none;
-  }
   .timeline section {
     margin-top: 30px;
   }

@@ -124,7 +124,7 @@ export default function TodayPage() {
     })
 
   const edit = (v) => setForm({ ...v, patient_name: v.patient_id ? v.name : null, lead_name: v.patient_id ? '' : v.name, lead_phone: v.patient_id ? '' : v.phone })
-  const book = ({ patient_id }) => setForm({ ...nextSlot(now, patient_id), kind: 'Revisão' })
+  const book = ({ patient_id, name, phone, kind }) => setForm({ ...nextSlot(now, patient_id), patient_name: name, phone, kind })
 
   const detail = visit ? (
     <VisitPanel key={wide ? 'visit' : visit.id} visit={visit} now={now} busy={busy} onStatus={setStatus} onConvert={convert} onEdit={edit} />
@@ -143,7 +143,7 @@ export default function TodayPage() {
           </h1>
           {data && <p>{daySentence(visits, now)}</p>}
           <button type="button" className="btn primary" onClick={() => setForm(nextSlot(now))}>
-            <Plus size={17} aria-hidden="true" /> <span>Novo agendamento</span>
+            <Plus size={17} aria-hidden="true" /> Agendar
           </button>
         </header>
         <ErrorList error={error} />
@@ -174,7 +174,7 @@ export default function TodayPage() {
           onSaved={(note) => {
             setForm(null)
             load()
-            if (note) toast(note.text, { label: 'Desfazer', run: () => run(() => note.undo().then(load)) })
+            toast(note.text)
           }}
         />
       )}

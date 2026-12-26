@@ -243,13 +243,7 @@
     padding-top: 22px;
   }
   .consent-record {
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: center;
-    gap: 14px;
     width: 100%;
-  }
-  .consent header .consent-record p {
-    margin: 0;
   }
   /* a ação ao lado do termo, para o que falta assinar aparecer sem rolar */
   .term-row {
