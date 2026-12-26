@@ -1,6 +1,6 @@
 // Confere o roteiro da história: node src/landing/stage/stage.check.mjs
 import assert from 'node:assert/strict'
-import { SCENES, TOTAL, frameAt } from './storyline.js'
+import { SCENES, TOTAL, frameAt, opening, scanAt } from './storyline.js'
 import { clamp01, ease, mix, span } from './timeline.js'
 
 assert.deepEqual([clamp01(-1), clamp01(2), span(5, 0, 10), span(-1, 0, 1), mix(2, 4, 0.5)], [0, 1, 0.5, 0, 3])
@@ -44,6 +44,18 @@ assert.equal(start.alpha, 0.7)
 assert.ok(start.to <= 0.309 && end.from >= 0.876)
 assert.equal(frameAt(at('plano', 0.9), {}).mesh.alpha, 0)
 for (const { id } of SCENES) if (id !== 'plano') assert.equal(frameAt(at(id, 0.5), {}).mesh.alpha, 0)
+
+// Cada ponto acende com a malha em cima dele, de cima para baixo.
+for (const y of [0.36, 0.5, 0.68, 0.84]) {
+  const { mesh } = frameAt(at('plano', scanAt({ x: 0.5, y })), {})
+  assert.ok(mesh.from < y && y < mesh.to, `malha em ${y}`)
+}
+
+// A abertura termina na própria cena e cabe no vão que o texto deixa.
+const first = frameAt(0, { narrow: true, top: 0.5, bottom: 0.85, ratio: 0.6 })
+assert.deepEqual([opening(first, 1).light, opening(first, 1).lit], [first.light, first.lit])
+assert.ok(opening(first, 1).mesh.alpha < 1e-9 && opening(first, 0.5).mesh.alpha > 0.5)
+assert.ok(Math.abs(first.pose.size * (0.877 - 0.08) - 0.35) < 1e-9)
 
 // Movimento reduzido: rosto de frente, cena inteira pronta, sem malha.
 const still = frameAt(at('estoque', 0.1), { still: true })

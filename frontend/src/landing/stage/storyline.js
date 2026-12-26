@@ -15,10 +15,19 @@ export const TOTAL = SCENES.reduce((sum, s) => sum + s.length, 0)
 // O lugar (fx, fy) da foto cai em (x, y) do palco.
 const pose = (fx, fy, x, y, size, yaw = 0) => ({ fx, fy, x, y, size, yaw, pitch: 0 })
 
+// Lugares da cabeça na foto, em fração: o alto do cabelo, o queixo e quanto da altura a largura dela ocupa.
+const CROWN = 0.08
+const CHIN = 0.877
+const HEAD = 0.57
+
+/** Na abertura o rosto é tão grande quanto a tela deixa: do cabelo ao queixo entre `top` e `bottom`, com ar dos lados. */
+const portrait = (top, bottom, ratio, breadth) =>
+  pose(0.496, CHIN, 0.5, bottom, Math.min((bottom - top) / (CHIN - CROWN), (breadth * ratio) / HEAD))
+
 // wide: tela larga. narrow: até 900 px, com o mesmo yaw.
 const SHOTS = {
-  inicio: { wide: () => pose(0.496, 1, 0.5, 1, 0.93), narrow: () => pose(0.496, 1, 0.5, 0.93, 0.6), light: [-0.4, -0.5, 1], field: 1 },
-  plano: { wide: () => pose(0.496, 0.5, 0.7, 0.5, 1.4, -0.24), narrow: () => pose(0.496, 0.46, 0.5, 0.29, 0.72), light: [-0.7, -0.3, 0.8], field: 0 },
+  inicio: { wide: (f, { bottom, ratio }) => portrait(0.04, bottom, ratio, 0.37), narrow: (f, { top, bottom, ratio }) => portrait(top, bottom, ratio, 0.74), light: [-0.4, -0.5, 1], field: 1 },
+  plano: { wide: () => pose(0.496, 0.5, 0.7, 0.5, 1.4, -0.24), narrow: () => pose(0.496, 0.54, 0.5, 0.25, 0.55), light: [-0.7, -0.3, 0.8], field: 0 },
   estoque: { wide: (f) => pose(f.x, f.y, 0.29, 0.46, 1.45, 0.24), narrow: (f) => pose(f.x, f.y, 0.5, 0.28, 0.8), light: [0.8, -0.3, 0.7], field: 0 },
   termo: { wide: () => pose(0.496, 0.45, 0.71, 0.45, 1.05, -0.16), narrow: () => pose(0.496, 0.42, 0.5, 0.27, 0.6), light: [-0.2, -0.6, 1], field: 0 },
   orcamento: { wide: () => pose(0.496, 0.5, 0.28, 0.52, 1.12), narrow: () => pose(0.496, 0.5, 0.5, 0.3, 0.58), light: [0, -0.3, 1], field: 0 },
@@ -26,20 +35,21 @@ const SHOTS = {
   ficha: { wide: () => pose(0.496, 1, 0.5, 1.02, 0.84), narrow: () => pose(0.496, 0.5, 0.5, 0.3, 0.52), light: [-0.2, -0.5, 1], field: 1 },
 }
 
-// Altura do rosto de referência, em fração da foto, e a faixa da malha que o percorre.
+// Onde começa a malha, em fração da foto, e a altura da faixa que percorre o rosto.
 const FACE_TOP = 0.308
-const CHIN = 0.877
 const BAND = 0.35 * (CHIN - FACE_TOP)
 
 const blend = (a, b, t) => Object.fromEntries(Object.keys(a).map((k) => [k, mix(a[k], b[k], t)]))
 const mixList = (a, b, t) => a.map((v, i) => mix(v, b[i], t))
 
 /** Câmera e luz de uma cena no instante `t`, sem contar a entrada vinda da anterior. */
-function shot(id, t, narrow, focus) {
+function shot(id, t, narrow, focus, room) {
   const s = SHOTS[id]
-  const at = s.wide(focus)
+  const at = s.wide(focus, room)
   // No celular muda o enquadramento, o giro é o mesmo.
-  const view = narrow ? { ...s.narrow(focus), yaw: at.yaw } : at
+  const view = narrow ? { ...s.narrow(focus, room), yaw: at.yaw } : at
+  // Em tela mais quadrada o rosto encolhe, para não invadir a coluna do texto.
+  if (!narrow && id !== 'inicio') view.size *= Math.min(1, room.ratio / 1.6)
   view.yaw += 0.05 * Math.sign(view.yaw) * span(t, 0.32, 1)
   return { pose: view, light: s.sweep ? mixList(s.light, s.sweep, span(t, 0.32, 0.8)) : s.light, field: s.field }
 }
@@ -50,14 +60,35 @@ function visibility(i, t) {
   return rise * (1 - (i === 0 ? span(t, 0.55, 0.9) : span(t, 0.9, 1)))
 }
 
-function mesh(id, t) {
-  const from = mix(FACE_TOP - BAND, CHIN, span(t, 0.3, 0.75))
-  return { alpha: id === 'plano' ? 0.7 * (1 - span(t, 0.75, 0.85)) : 0, from, to: from + BAND }
+/** A faixa da malha depois de andar `k` (0 a 1) do rosto. */
+function band(alpha, k) {
+  const from = mix(FACE_TOP - BAND, CHIN, k)
+  return { alpha, from, to: from + BAND }
+}
+const mesh = (id, t) => band(id === 'plano' ? 0.7 * (1 - span(t, 0.75, 0.85)) : 0, span(t, 0.3, 0.75))
+
+/** O instante do plano em que o meio da faixa passa pelo lugar: aí o ponto e a linha dele acendem, um lado antes do outro. */
+export const scanAt = ({ x, y }) => mix(0.3, 0.7, span(y + BAND / 2, FACE_TOP, CHIN + BAND)) + 0.04 * (x - 0.3)
+
+/** A chegada, de `k` 0 a 1: a luz vem de lado e sobe até a da cena, e a malha passa uma vez. */
+export function opening(frame, k) {
+  const rise = ease(span(k, 0, 0.75))
+  const pass = span(k, 0.12, 0.85)
+  return {
+    ...frame,
+    light: mixList([-1, 0.15, -0.1], frame.light, rise),
+    lit: mix(0.9, frame.lit, rise),
+    mesh: frame.mesh.alpha ? frame.mesh : band(0.6 * Math.sin(Math.PI * pass), pass),
+  }
 }
 
-/** Tudo o que o palco mostra no progresso `p` (0 a 1) da história. */
-export function frameAt(p, { narrow = false, still = false, focus = { x: 0.496, y: 0.45 } } = {}) {
+/**
+ * Tudo o que o palco mostra no progresso `p` (0 a 1) da história. `top` e `bottom` são o vão que a
+ * abertura deixa para o rosto, em fração da altura, e `ratio` é a largura do palco sobre a altura.
+ */
+export function frameAt(p, { narrow = false, still = false, focus = { x: 0.496, y: 0.45 }, top = 0.43, bottom = 0.86, ratio = narrow ? 0.6 : 1.6 } = {}) {
   const run = clamp01(p) * TOTAL
+  const room = { top, bottom, ratio }
   const scenes = {}
   let index = 0
   let start = 0
@@ -71,11 +102,11 @@ export function frameAt(p, { narrow = false, still = false, focus = { x: 0.496, 
   const t = still ? 1 : scenes[id].t
   scenes[id] = { t, on: still ? 1 : visibility(index, t) }
 
-  let { pose: view, light, field } = shot(id, t, narrow, focus)
+  let { pose: view, light, field } = shot(id, t, narrow, focus, room)
   if (still) view = { ...view, yaw: 0, pitch: 0 }
   else if (index > 0) {
     // A câmera parte de onde a cena anterior parou.
-    const before = shot(SCENES[index - 1].id, 1, narrow, focus)
+    const before = shot(SCENES[index - 1].id, 1, narrow, focus, room)
     const k = ease(span(t, 0, 0.32))
     view = blend(before.pose, view, k)
     light = mixList(before.light, light, k)
