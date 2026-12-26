@@ -379,7 +379,9 @@ test.describe('celular', () => {
     // o que passou se registra na própria linha
     await list(page).getByRole('button', { name: 'Clara Nunes de Albuquerque Sampaio compareceu' }).click()
     await expect(block(page, 'Clara Nunes')).toContainText('Realizado')
-    await page.getByRole('button', { name: 'Desfazer' }).click()
+    const undo = page.getByRole('button', { name: 'Desfazer' })
+    expect((await undo.boundingBox()).height).toBeGreaterThanOrEqual(44)
+    await undo.click()
     await expect(block(page, 'Clara Nunes')).toContainText('Falta registrar')
     expect(errors).toEqual([])
   })
