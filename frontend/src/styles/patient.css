@@ -543,7 +543,27 @@
   color: var(--muted);
   font-size: var(--text-md);
 }
+.patient-none {
+  justify-items: start;
+  padding: var(--space-2) 0;
+  text-align: left;
+}
+.patient-none p {
+  margin-bottom: 4px;
+  overflow-wrap: anywhere;
+}
+.patient-none .btn {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.patient-archived {
+  color: var(--text);
+}
 @media (max-width: 700px) {
+  .patient-index + .patient-archived {
+    width: 100%;
+    margin-top: var(--space-4);
+  }
   .patient-letter {
     grid-template-columns: 34px minmax(0, 1fr);
   }

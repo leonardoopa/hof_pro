@@ -1016,6 +1016,12 @@ textarea.input {
     border-radius: var(--radius-pill);
     box-shadow: 0 0 0 3px var(--bg), var(--shadow); /* o fio da folha o separa do campo violeta que passa por baixo */
   }
+/* o que o formulário pede, dito antes do primeiro campo */
+.form-lead {
+  margin: -4px 0 var(--space-4);
+  color: var(--muted);
+}
+
   .main:has(.thumb) {
     --main-bottom: calc(152px + env(safe-area-inset-bottom)); /* a última linha não fica atrás dele */
   }

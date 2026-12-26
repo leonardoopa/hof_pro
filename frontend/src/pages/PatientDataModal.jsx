@@ -8,15 +8,17 @@ import { formatCpf, isValidCpf, maskCpf, onlyDigits } from './cpf'
 const CPF_INVALID = 'CPF inválido.'
 const CPF_TAKEN = 'Já existe um paciente com este CPF.'
 
-/** Cadastro (sem `patient`) e edição dos dados pessoais do paciente. Observações ficam fora: não são editadas aqui. */
-export default function PatientDataModal({ patient, onClose, onSaved }) {
+/** Cadastro (sem `patient`; `initial` traz o que já se sabe) e edição dos dados pessoais do paciente. Observações ficam
+    fora: não são editadas aqui. */
+export default function PatientDataModal({ patient, initial, onClose, onSaved }) {
   const editing = Boolean(patient)
+  const known = patient ?? initial
   const [form, setForm] = useState(() => ({
-    full_name: patient?.full_name ?? '',
-    birth_date: patient?.birth_date ?? '',
-    phone: patient?.phone ?? '',
-    email: patient?.email ?? '',
-    cpf: formatCpf(patient?.cpf),
+    full_name: known?.full_name ?? '',
+    birth_date: known?.birth_date ?? '',
+    phone: known?.phone ?? '',
+    email: known?.email ?? '',
+    cpf: formatCpf(known?.cpf),
   }))
   const [cpfError, setCpfError] = useState(null)
   const [error, setError] = useState(null)
@@ -65,6 +67,7 @@ export default function PatientDataModal({ patient, onClose, onSaved }) {
     <Modal title={editing ? 'Editar dados' : 'Novo paciente'} onClose={onClose}>
       <form onSubmit={submit}>
         <ErrorList error={error} />
+        {!editing && <p className="form-lead">Só o nome é obrigatório.</p>}
         <label className="field">
           <span>Nome completo</span>
           <input className="input" value={form.full_name} onChange={set('full_name')} required minLength={2} maxLength={150} autoFocus />
