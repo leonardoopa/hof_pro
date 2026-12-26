@@ -67,6 +67,14 @@ Roda na VPS da comunidade, em https://hof.comunidadedodesconto.com.br, atrás do
 
 ## O que existe
 
+### A página pública
+
+- **Página pública** (`/`, `frontend/src/landing/`): o que é o produto, para quem ainda não tem conta. Quem já tem sessão vai direto para `/hoje`.
+  - A visitante marca pontos no rosto, e a folha ao lado mostra o que esses pontos viram: estoque, termo, orçamento e retorno. Lotes, saldos e preços da demonstração são de exemplo (`journey.js`).
+  - Os preços (R$ 39,90 por mês, R$ 399,99 por ano) estão em `LandingPage.jsx`. Ainda não há cobrança de assinatura no sistema.
+  - Os depoimentos de `testimonials.js` são fictícios e só aparecem em desenvolvimento. Para publicar, preencha `REAL` com frases autorizadas por quem usa; sem elas, a seção não aparece em produção.
+  - As telas mostradas (`frontend/public/landing/`) são capturas do sistema com pacientes "(Demo)", nos dois temas. Mudou a tela? Capture de novo.
+
 ### O dia
 
 - **Hoje** (`/hoje`, tela inicial, `GET /api/today`): a fila do dia numa lista só.
