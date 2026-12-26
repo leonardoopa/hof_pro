@@ -203,6 +203,12 @@
   text-align: left;
   pointer-events: none;
 }
+.agenda-free span.tapped {
+  padding: 4px 10px;
+  background: var(--primary);
+  color: var(--on-primary);
+  font-size: var(--text-md);
+}
 /* passa por trás de quem está em atendimento, que já tem cor cheia */
 .agenda-now {
   position: absolute;
@@ -750,10 +756,5 @@
   }
   .agenda-row.when > :first-child {
     grid-column: 1 / -1;
-  }
-}
-@media (hover: none) {
-  .agenda-free span {
-    display: none;
   }
 }

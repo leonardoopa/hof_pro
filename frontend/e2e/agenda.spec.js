@@ -214,6 +214,26 @@ test('paciente arquivado ou com dados ocultos continua no agendamento ao mudar o
   expect(rows.map((a) => a.notes)).toEqual(['', 'Ligar para a filha']) // salvar com o dado oculto não apaga a observação
 })
 
+test.describe('tela de toque larga', () => {
+  test.use({ viewport: { width: 1024, height: 768 }, hasTouch: true })
+
+  test('na grade, o primeiro toque só marca o horário; o segundo abre o formulário', async ({ page }) => {
+    const api = await signIn(page)
+    await stopClock(page, api)
+    await page.goto('/agenda?ver=dia')
+    const box = await columns(page).boundingBox()
+    const tap = (hour) => page.touchscreen.tap(box.x + box.width / 2, box.y + ((hour - 7 + 0.1) / 14) * box.height)
+    await tap(9)
+    await expect(columns(page).getByText('Agendar 09:00')).toBeVisible()
+    await expect(newForm(page)).toHaveCount(0)
+    await tap(10.5) // outro ponto: só muda a marca
+    await expect(columns(page).getByText('Agendar 10:30')).toBeVisible()
+    await expect(newForm(page)).toHaveCount(0)
+    await tap(10.5)
+    await expect(newForm(page).getByLabel('Início')).toHaveValue('10:30')
+  })
+})
+
 test('no celular abre no dia, com o agora à vista; a semana vira lista', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   const errors = collectPageErrors(page)
