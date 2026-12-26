@@ -24,7 +24,6 @@ const CENTER = { x: 0.496, y: 0.45 }
 
 const limit = (v, most) => Math.min(most, Math.max(-most, v))
 const px = (v) => `${v.toFixed(1)}px`
-const average = (list, key) => list.reduce((sum, item) => sum + item[key], 0) / list.length
 
 /** Escreve no estilo só o que mudou: quase todo quadro repete quase todo valor. */
 const written = new WeakMap()
@@ -185,7 +184,7 @@ export default function Story({ points, journey, treatment, onTreatment, onMark 
       section.toggleAttribute('data-seen', scenes[id].on >= 0.5)
     }
     const { tied = [], flying = [] } = parts.current.scenes.find((s) => s.id === scene)
-    fly(flying, marked.length ? { x: average(marked, 'x'), y: average(marked, 'y') } : places[4])
+    fly(flying, marked.length ? marked : [places[4]])
     tie(tied, marked, t, scenes[scene].on)
 
     const info = { ...frame, pose, width, height, narrow, still, flat }
@@ -196,12 +195,14 @@ export default function Story({ points, journey, treatment, onTreatment, onMark 
     shown.current = { scene, open: open > 0, places }
   }
 
-  /** `data-fly`: a distância do repouso de cada peça até o meio dos pontos marcados. */
+  /** `data-fly`: a distância do repouso de cada peça até o ponto marcado mais perto dela. */
   function fly(pieces, from) {
     for (const el of pieces) {
       const box = rest(el)
-      put(el, '--ox', px(from.x - box.left - box.width / 2))
-      put(el, '--oy', px(from.y - box.top - box.height / 2))
+      const ways = from.map(({ x, y }) => ({ x: x - box.left - box.width / 2, y: y - box.top - box.height / 2 }))
+      const way = ways.reduce((a, b) => (Math.hypot(b.x, b.y) < Math.hypot(a.x, a.y) ? b : a))
+      put(el, '--ox', px(way.x))
+      put(el, '--oy', px(way.y))
     }
   }
 
