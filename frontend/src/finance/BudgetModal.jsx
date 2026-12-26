@@ -499,7 +499,7 @@ export default function BudgetModal({ budgetId = null, initialWarnings = [], onC
     setRows(undoThird(rows, last.previousRows).map((r) => (r.id && !live.has(r.id) ? { ...r, id: null } : r)))
     setSwaps((prev) => prev.slice(0, -1))
   }
-  const dirty = editable && (Boolean(who?.id) || snapshot(rows, discount, notes) !== baseline)
+  const dirty = editable && ((isNew && Boolean(who?.id)) || snapshot(rows, discount, notes) !== baseline)
   const { items, errors, bad } = buildItems(rows)
 
   // Prévia do total no rascunho; o servidor recalcula ao salvar.

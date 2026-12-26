@@ -163,7 +163,10 @@ test('orçamento novo: o paciente é buscado como na agenda', async ({ page }) =
   await expect(dialog.getByRole('button', { name: 'Trocar' })).toBeVisible()
   await create.click()
   await expect(page.getByText('Orçamento criado como rascunho.')).toBeVisible()
+  // criado, não falta salvar nada: já dá para aprovar, e fechar não pergunta por alterações
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'Aprovar' })).toBeEnabled()
   await page.getByRole('dialog').getByRole('button', { name: 'Fechar', exact: true }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(row(page, 'Clara Nunes')).toContainText('R$ 250,00')
   expect(errors).toEqual([])
 })
