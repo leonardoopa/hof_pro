@@ -736,6 +736,68 @@ textarea.input {
   color: var(--primary-strong);
 }
 
+/* atalhos de um campo: tocar preenche o que está logo acima */
+.shortcuts {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.shortcuts .filter {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 700px) {
+  .shortcuts {
+    flex-wrap: nowrap;
+    margin-inline: calc(-1 * var(--modal-x, 0px));
+    padding-inline: var(--modal-x, 0px);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+}
+
+/* o que dá para fazer, uma linha para cada coisa */
+.choice-rows {
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
+}
+.choice-rows li {
+  border-bottom: 1px solid var(--line);
+}
+.choice-rows :is(a, button) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 50px;
+  padding: 8px 4px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font-weight: var(--weight-medium);
+  text-align: left;
+  text-decoration: none;
+  transition: background-color var(--dur);
+}
+.choice-rows :is(a, button):hover:not(:disabled) {
+  background: var(--surface-soft);
+}
+.choice-rows svg {
+  flex: none;
+  color: var(--primary);
+}
+.choice-rows svg:last-child:not(:first-child) {
+  margin-left: auto;
+  color: var(--muted);
+}
+.choice-rows .danger,
+.choice-rows .danger svg {
+  color: var(--danger);
+}
+
 /* ---------- tabelas ---------- */
 .table {
   width: 100%;
@@ -846,11 +908,14 @@ textarea.input {
   animation: fade var(--dur) ease-out;
 }
 .modal {
+  --modal-x: var(--space-6);
+  --modal-y: var(--space-6);
   width: min(520px, 100%);
   max-height: 92vh;
   max-height: 92dvh;
   overflow: auto;
-  padding: var(--space-6);
+  overscroll-behavior: contain;
+  padding: var(--modal-y) var(--modal-x);
   border-radius: 20px;
   background: var(--surface);
   box-shadow: var(--shadow-lg);
@@ -872,6 +937,27 @@ textarea.input {
   gap: 10px;
   margin-top: var(--space-3);
 }
+/* janela mais alta que a tela: o botão que conclui continua à vista enquanto o resto rola */
+.modal-actions.stay {
+  position: sticky;
+  bottom: calc(-1 * var(--modal-y)); /* a conta do sticky não inclui a margem de dentro da janela */
+  z-index: 1;
+  margin: 0 calc(-1 * var(--modal-x)) calc(-1 * var(--modal-y));
+  padding: 12px var(--modal-x) var(--modal-y);
+  background: var(--surface);
+}
+.modal:has(> .modal-close) {
+  position: relative;
+}
+.modal:has(> .modal-close) > h2 {
+  padding-right: 40px;
+  overflow-wrap: anywhere;
+}
+.modal-close {
+  position: absolute;
+  top: calc(var(--modal-y) - 6px);
+  right: calc(var(--modal-x) - 8px);
+}
 
 @keyframes rise {
   from {
@@ -892,9 +978,16 @@ textarea.input {
     padding: 0;
   }
   .modal {
+    --modal-x: var(--space-4);
+    --modal-y: var(--space-5);
     width: 100%;
-    padding: var(--space-5) var(--space-4) calc(var(--space-5) + env(safe-area-inset-bottom));
+    padding-bottom: calc(var(--modal-y) + env(safe-area-inset-bottom));
     border-radius: 20px 20px 0 0;
+  }
+  .modal-actions.stay {
+    bottom: calc(-1 * var(--modal-y) - env(safe-area-inset-bottom));
+    margin-bottom: calc(-1 * var(--modal-y) - env(safe-area-inset-bottom));
+    padding-bottom: calc(var(--space-4) + env(safe-area-inset-bottom));
   }
   .modal-actions {
     flex-wrap: wrap;

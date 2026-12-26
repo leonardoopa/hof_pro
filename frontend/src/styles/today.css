@@ -353,13 +353,18 @@
   .today-head {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
-    align-items: start;
-    gap: 0 var(--space-3);
-    margin-bottom: var(--space-5);
+    align-items: center;
+    gap: 10px var(--space-3);
+    margin-bottom: var(--space-4);
+  }
+  .today-head h1 {
+    grid-column: 1 / -1;
   }
   .today-head p {
-    grid-row: 2;
-    margin: 10px 0 0;
+    margin: 0;
+  }
+  .today-head .btn {
+    grid-column: 2;
   }
   .queue-item {
     container-type: inline-size;
@@ -388,21 +393,6 @@
   .queue-item .visit-kind,
   .queue-item .visit h2,
   .queue-item .task-panel h2 {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-}
-
-@media (max-width: 560px) {
-  .today-head .btn {
-    width: 48px;
-    min-height: 48px;
-    padding: 0;
-  }
-  .today-head .btn span {
     position: absolute;
     width: 1px;
     height: 1px;

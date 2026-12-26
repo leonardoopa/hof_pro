@@ -1,195 +1,148 @@
-import { MessageCircle } from 'lucide-react'
-import { useEffect, useId, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { CircleAlert, Plus } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { api } from '../api/client'
 import ErrorList from '../components/ErrorList'
 import Modal from '../components/Modal'
-import { daysBetween } from '../today/dates'
-import { askLink, nameOf, STATE_ICONS } from './AppointmentBlock'
-import { stateOf } from './grid'
-import { hhmm, iso, STATUS } from './schedule'
+import { useMedia } from '../components/useMedia'
+import { fromDay } from '../today/dates'
+import { nameOf } from './AppointmentBlock'
+import { addDays, dayTitle, durationText, startsOf } from './grid'
+import PatientField from './PatientField'
+import { hhmm, iso } from './schedule'
+import Shortcuts from './Shortcuts'
 
-// O que se pode registrar a partir de cada situação. Comparecer e faltar só valem no dia ou depois dele.
-const MOVES = {
-  agendado: ['confirmado', 'realizado', 'faltou'],
-  confirmado: ['realizado', 'faltou'],
-  realizado: ['faltou', 'agendado'],
-  faltou: ['realizado', 'agendado'],
-  cancelado: ['agendado'],
-}
-const MOVE_LABEL = { agendado: 'Reabrir', confirmado: 'Já confirmou', realizado: 'Compareceu', faltou: 'Faltou' }
+const DURATIONS = [15, 20, 30, 40, 45, 60, 75, 90, 105, 120, 150, 180, 240]
+const KINDS = ['Avaliação', 'Toxina', 'Preenchimento', 'Revisão'].map((kind) => [kind, kind])
+const DAYS = { min: '2000-01-01', max: '2099-12-31' }
 
-const at = (day, time) => new Date(`${day}T${time}:00`)
-
-/** Situação do agendamento aberto e o que fazer com ele, antes dos campos. */
-function Situation({ appointment: a, now, busy, onMove, onConvert }) {
-  const state = stateOf(a, now)
-  const Icon = STATE_ICONS[state.tone]
-  const ask = askLink(a, now)
-  const due = daysBetween(now, new Date(a.starts_at)) <= 0
-  const moves = MOVES[a.status].filter((next) => due || (next !== 'realizado' && next !== 'faltou'))
-  return (
-    <div className="agenda-situation">
-      <p className={`agenda-appt ${state.tone}`}>
-        {Icon && <Icon size={16} strokeWidth={2.2} aria-hidden="true" />} {state.text}
-      </p>
-      <div>
-        {ask && (
-          <a className="btn small" href={ask} target="_blank" rel="noopener noreferrer">
-            <MessageCircle size={16} aria-hidden="true" /> Pedir confirmação
-          </a>
-        )}
-        {moves.map((next) => (
-          <button key={next} type="button" className="btn small" disabled={busy} onClick={() => onMove(next)}>
-            {MOVE_LABEL[next]}
-          </button>
-        ))}
-        {a.patient_id ? (
-          <Link className="btn small" to={`/pacientes/${a.patient_id}/anamnese`}>
-            Abrir ficha
-          </Link>
-        ) : (
-          <button type="button" className="btn small" disabled={busy} onClick={onConvert}>
-            Cadastrar como paciente
-          </button>
-        )}
-      </div>
-    </div>
-  )
+const whoOf = (a) => {
+  if (a.patient_id) return { id: a.patient_id, full_name: a.patient_name, phone: a.phone, map: a.map }
+  return a.id ? { full_name: a.lead_name, phone: a.lead_phone } : null
 }
 
-/** Criar ou mudar um agendamento. Com `initial.id` é edição; sem, um horário novo (`patient_id` já escolhido ou não).
-    `onSaved` recebe { text, undo } quando mudou a situação, para a tela oferecer "Desfazer". */
+/** Quem já está na agenda do dia escolhido, sem o próprio agendamento. Nulo enquanto não chega. */
+function useBooked(day, ownId) {
+  const [found, setFound] = useState({})
+  useEffect(() => {
+    if (!(day >= DAYS.min && day <= DAYS.max)) return
+    let live = true
+    api.appointments.list(day, day).then(
+      (items) => live && setFound({ day, items: items.filter((a) => a.id !== ownId && a.status !== 'cancelado') }),
+      () => {}, // sem ela o formulário funciona: quem confere o conflito é o servidor
+    )
+    return () => {
+      live = false
+    }
+  }, [day, ownId])
+  return found.day === day ? found.items : null
+}
+
+/** Criar ou mudar um agendamento. Com `initial.id` é mudança; sem, um horário novo (`patient_id` já escolhido ou não).
+    `onSaved` recebe { text, at }: o que dizer na tela e para quando ficou. */
 export default function AppointmentForm({ initial, now, onClose, onSaved }) {
-  const navigate = useNavigate()
-  const patientField = useId()
   const editing = Boolean(initial.id)
   const start = new Date(initial.starts_at)
-  const [mode, setMode] = useState(initial.patient_id || !editing ? 'patient' : 'lead')
-  const [patientId, setPatientId] = useState(initial.patient_id ?? '')
-  const [leadName, setLeadName] = useState(initial.lead_name ?? '')
-  const [leadPhone, setLeadPhone] = useState(initial.lead_phone ?? '')
+  const [who, setWho] = useState(() => whoOf(initial))
   const [day, setDay] = useState(iso(start))
   const [from, setFrom] = useState(hhmm(start))
-  const [to, setTo] = useState(hhmm(new Date(initial.ends_at)))
+  const [minutes, setMinutes] = useState(Math.round((new Date(initial.ends_at) - start) / 60_000))
   const [kind, setKind] = useState(initial.kind ?? '')
   const [notes, setNotes] = useState(initial.notes ?? '')
-  const [patients, setPatients] = useState([])
+  const [withNotes, setWithNotes] = useState(Boolean(initial.notes))
+  const [patients, setPatients] = useState(null)
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
+  const mouse = useMedia('(hover: hover)') // no toque, abrir já com o teclado esconderia o resto
+  const booked = useBooked(day, initial.id)
 
   useEffect(() => {
     api.patients.list().then(setPatients).catch(setError)
   }, [])
 
-  // A lista só traz quem está ativo: o paciente arquivado deste agendamento continua como opção.
-  const missing = initial.patient_id && initial.patient_name && !patients.some((p) => p.id === initial.patient_id)
-  const options = missing ? [{ id: initial.patient_id, full_name: initial.patient_name }, ...patients] : patients
+  const begins = day && from ? new Date(`${day}T${from}:00`) : null
+  const ends = begins && new Date(+begins + minutes * 60_000)
+  const clash = begins && booked?.find((a) => new Date(a.starts_at) < ends && new Date(a.ends_at) > begins)
+  const free = day && booked ? startsOf(fromDay(day), booked, now, minutes) : []
+  const gone = day && addDays(fromDay(day), 1) <= now
+  const durations = [...new Set([...DURATIONS, minutes])].sort((a, b) => a - b)
 
-  const run = async (work) => {
-    setBusy(true)
-    try {
-      onSaved(await work())
-    } catch (e) {
-      setError(e)
-      setBusy(false)
-    }
-  }
-
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault()
-    const body = { starts_at: at(day, from).toISOString(), ends_at: at(day, to).toISOString(), kind }
+    if (!who) return setError({ messages: ['Escolha o paciente, ou digite o nome de quem ainda não tem ficha.'] })
+    if (!who.id && !who.full_name.trim()) return setError({ messages: ['Escreva o nome do paciente novo.'] })
+    const body = { starts_at: begins.toISOString(), ends_at: ends.toISOString(), kind }
     if (!initial.hidden) body.notes = notes // com os dados ocultos ela não veio: mandar vazio apagaria a que está guardada
-    if (mode === 'patient') {
-      if (!patientId) return setError({ messages: ['Escolha um paciente.'] })
-      body.patient_id = Number(patientId)
-    } else {
-      body.patient_id = null
-      body.lead_name = leadName
-      body.lead_phone = leadPhone
-    }
-    run(async () => {
-      await (editing ? api.appointments.update(initial.id, body) : api.appointments.create(body))
-    })
-  }
-
-  const move = (status) =>
-    run(async () => {
-      await api.appointments.setStatus(initial.id, status)
-      return { text: `${nameOf(initial)}: ${STATUS[status].toLowerCase()}`, undo: () => api.appointments.setStatus(initial.id, initial.status) }
-    })
-
-  const convert = async () => {
+    Object.assign(body, who.id ? { patient_id: who.id } : { patient_id: null, lead_name: who.full_name, lead_phone: who.phone })
     setBusy(true)
+    setError(null)
     try {
-      const { patient_id: id } = await api.appointments.convert(initial.id)
-      navigate(`/pacientes/${id}/anamnese`)
-    } catch (e) {
-      setError(e)
+      const saved = await (editing ? api.appointments.update(initial.id, body) : api.appointments.create(body))
+      onSaved({ text: `${editing ? 'Salvo' : 'Agendado'}: ${nameOf(saved)}, ${dayTitle(begins, now)}, às ${from}`, at: begins })
+    } catch (err) {
+      setError(err)
       setBusy(false)
     }
   }
 
   return (
-    <Modal title={editing ? 'Agendamento' : 'Novo agendamento'} onClose={onClose}>
+    <Modal title={editing ? 'Mudar agendamento' : 'Novo agendamento'} className="agenda-window" closable onClose={onClose}>
       <form className="agenda-form" onSubmit={submit}>
         <ErrorList error={error} />
-        {editing && <Situation appointment={initial} now={now} busy={busy} onMove={move} onConvert={convert} />}
-        {!initial.patient_id && (
-          <div className="yesno" role="group" aria-label="Para quem">
-            <button type="button" aria-pressed={mode === 'patient'} onClick={() => setMode('patient')}>
-              Paciente cadastrado
-            </button>
-            <button type="button" aria-pressed={mode === 'lead'} onClick={() => setMode('lead')}>
-              Paciente novo
-            </button>
-          </div>
-        )}
-        {mode === 'patient' ? (
-          <div className="field">
-            <label htmlFor={patientField}>Paciente</label>
-            <select id={patientField} className="input" value={patientId} onChange={(e) => setPatientId(e.target.value)}>
-              <option value="">Selecione…</option>
-              {options.map((p) => (
-                <option key={p.id} value={p.id}>{p.full_name}</option>
+        <PatientField value={who} onChange={setWho} patients={patients} canBeNew={!initial.patient_id} autoFocus={mouse && !editing} />
+
+        <div className="agenda-row when">
+          <label className="field">
+            <span>Dia</span>
+            <input className="input" type="date" value={day} {...DAYS} onChange={(e) => setDay(e.target.value)} required />
+          </label>
+          <label className="field">
+            <span>Início</span>
+            <input className="input" type="time" value={from} onChange={(e) => setFrom(e.target.value)} required />
+          </label>
+          <label className="field">
+            <span>Duração</span>
+            <select className="input" value={minutes} onChange={(e) => setMinutes(Number(e.target.value))}>
+              {durations.map((m) => (
+                <option key={m} value={m}>
+                  {durationText(m)}
+                </option>
               ))}
             </select>
-          </div>
-        ) : (
-          <div className="agenda-row">
-            <label className="field">
-              <span>Nome</span>
-              <input className="input" value={leadName} onChange={(e) => setLeadName(e.target.value)} maxLength={150} autoComplete="off" />
-            </label>
-            <label className="field">
-              <span>Telefone</span>
-              <input className="input" type="tel" value={leadPhone} onChange={(e) => setLeadPhone(e.target.value)} maxLength={30} autoComplete="off" />
-            </label>
-          </div>
-        )}
-        <div className="agenda-row when">
-          <label className="field"><span>Dia</span><input className="input" type="date" value={day} onChange={(e) => setDay(e.target.value)} required /></label>
-          <label className="field"><span>Início</span><input className="input" type="time" value={from} onChange={(e) => setFrom(e.target.value)} required /></label>
-          <label className="field"><span>Fim</span><input className="input" type="time" value={to} onChange={(e) => setTo(e.target.value)} required /></label>
+          </label>
         </div>
+        <div className="agenda-free-times">
+          {free.length > 0 && <Shortcuts label="Horários livres" options={free.map((time) => [time, time])} value={from} onPick={setFrom} />}
+          {booked && !free.length && <p className="field-hint">{gone ? 'Esse dia já passou.' : `Sem horário livre de ${durationText(minutes)} neste dia, entre 8h e 20h.`}</p>}
+        </div>
+        {begins && (
+          <p className={`agenda-when ${clash ? 'clash' : ''}`.trim()} role="status">
+            {clash && <CircleAlert size={16} strokeWidth={2.2} aria-hidden="true" />}
+            <span>{clash ? `Das ${from} às ${hhmm(ends)} já tem ${nameOf(clash)}.` : `${dayTitle(begins, now)}, das ${from} às ${hhmm(ends)}`}</span>
+          </p>
+        )}
+
         <label className="field">
           <span>Procedimento</span>
-          <input className="input" value={kind} onChange={(e) => setKind(e.target.value)} maxLength={80} placeholder="Ex.: avaliação, retorno" />
+          <input className="input" value={kind} onChange={(e) => setKind(e.target.value)} maxLength={80} autoComplete="off" />
         </label>
-        {!initial.hidden && (
-          <label className="field">
-            <span>Observações</span>
-            <textarea className="input" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
-          </label>
-        )}
-        <div className="modal-actions">
-          {editing && (initial.status === 'agendado' || initial.status === 'confirmado') && (
-            <button type="button" className="btn ghost danger agenda-cancel" disabled={busy} onClick={() => move('cancelado')}>
-              Cancelar horário
+        <Shortcuts label="Sugestões" options={KINDS} value={kind} onPick={(next) => setKind(next === kind ? '' : next)} />
+
+        {!initial.hidden &&
+          (withNotes ? (
+            <label className="field">
+              <span>Observações</span>
+              <textarea className="input" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} autoFocus={!initial.notes} />
+            </label>
+          ) : (
+            <button type="button" className="btn ghost small agenda-more" onClick={() => setWithNotes(true)}>
+              <Plus size={16} aria-hidden="true" /> Observações
             </button>
-          )}
-          <button type="button" className="btn ghost" onClick={onClose}>Fechar</button>
-          <button type="submit" className="btn primary" disabled={busy}>Salvar</button>
+          ))}
+
+        <div className="modal-actions stay">
+          <button type="submit" className="btn primary" disabled={busy}>
+            {editing ? 'Salvar' : 'Agendar'}
+          </button>
         </div>
       </form>
     </Modal>

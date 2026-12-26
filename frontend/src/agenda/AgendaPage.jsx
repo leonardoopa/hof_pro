@@ -9,11 +9,12 @@ import { useMedia } from '../components/useMedia'
 import { useNow } from '../components/useNow'
 import { useRefresh } from '../components/useRefresh'
 import { fromDay, hhmm, isSameDay } from '../today/dates'
-import AppointmentBlock, { STATE_ICONS } from './AppointmentBlock'
+import AppointmentBlock, { nameOf, STATE_ICONS } from './AppointmentBlock'
 import AppointmentForm from './AppointmentForm'
+import AppointmentWindow from './AppointmentWindow'
 import DayColumn from './DayColumn'
 import { addDays, agendaSentence, dayTitle, firstFree, hoursOf, lanesOf, nowOffset, weekOf, weekTitle } from './grid'
-import { iso, nextSlot } from './schedule'
+import { iso, nextSlot, STATUS } from './schedule'
 
 const KEY = [
   ['wait', 'A confirmar'],
@@ -86,6 +87,7 @@ export default function AgendaPage() {
   const now = useNow()
   const [params, setParams] = useSearchParams()
   const wide = useMedia('(min-width: 720px)') // lugar para sete colunas
+  const [seen, setSeen] = useState(null) // agendamento aberto na janela
   const [form, setForm] = useState(null)
   const [withCanceled, setWithCanceled] = useState(false)
   const [toast, toastNode] = useToast()
@@ -126,10 +128,17 @@ export default function AgendaPage() {
     const past = target < addDays(now, 0) || (isSameDay(target, now) && now.getHours() >= 20)
     setForm(past ? nextSlot(now) : firstFree(target, active, now))
   }
-  const saved = (note) => {
+  /** Fecha as janelas e relê. Se o agendamento foi para outro dia, a agenda vai até ele. */
+  const saved = ({ text, at, undo }) => {
     setForm(null)
+    setSeen(null)
+    if (at && !days.some((d) => isSameDay(at, d))) setParams(go({ dia: iso(at) }), { replace: true })
     load()
-    if (note) toast(note.text, { label: 'Desfazer', run: () => note.undo().then(load, setError) })
+    toast(text, undo && { label: 'Desfazer', run: () => undo().then(load, setError) })
+  }
+  const setStatus = async (a, status) => {
+    await api.appointments.setStatus(a.id, status)
+    saved({ text: `${nameOf(a)}: ${STATUS[status].toLowerCase()}`, undo: () => api.appointments.setStatus(a.id, a.status) })
   }
 
   const dayLink = (d, current) => <DayLink key={iso(d)} day={d} now={now} to={link({ ver: 'dia', dia: iso(d) })} current={current} count={on(active, d).length} />
@@ -138,7 +147,7 @@ export default function AgendaPage() {
       <header className="agenda-top">
         <h1>Agenda</h1>
         <button type="button" className="btn primary agenda-new" onClick={openNew}>
-          <Plus size={17} aria-hidden="true" /> <span>Novo agendamento</span>
+          <Plus size={17} aria-hidden="true" /> <span>Agendar</span>
         </button>
         <div className="agenda-nav">
           <Link className="icon-btn" replace to={link({ dia: iso(addDays(day, -step)) })} aria-label={view === 'dia' ? 'Dia anterior' : 'Semana anterior'}>
@@ -190,7 +199,7 @@ export default function AgendaPage() {
                   {!ready && <Skeleton rows={1} />}
                   {ready && !list.length && <p>Livre</p>}
                   {list.map((a) => (
-                    <AppointmentBlock key={a.id} appointment={a} now={now} onOpen={setForm} />
+                    <AppointmentBlock key={a.id} appointment={a} now={now} onOpen={setSeen} />
                   ))}
                 </div>
               </li>
@@ -213,7 +222,7 @@ export default function AgendaPage() {
             )}
           </div>
           {days.map((d) => (
-            <DayColumn key={iso(d)} day={d} hours={hours} items={on(shown, d)} lanes={lanes} now={now} today={isSameDay(d, now)} onNew={setForm} onOpen={setForm} />
+            <DayColumn key={iso(d)} day={d} hours={hours} items={on(shown, d)} lanes={lanes} now={now} today={isSameDay(d, now)} onNew={setForm} onOpen={setSeen} />
           ))}
         </div>
       )}
@@ -231,6 +240,18 @@ export default function AgendaPage() {
         </ul>
       )}
 
+      {seen && (
+        <AppointmentWindow
+          appointment={seen}
+          now={now}
+          onClose={() => setSeen(null)}
+          onStatus={setStatus}
+          onEdit={(a) => {
+            setSeen(null)
+            setForm(a)
+          }}
+        />
+      )}
       {form && <AppointmentForm initial={form} now={now} onClose={() => setForm(null)} onSaved={saved} />}
       {toastNode}
     </div>
