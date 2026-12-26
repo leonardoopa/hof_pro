@@ -12,7 +12,7 @@ import { hhmm, iso } from './schedule'
 import Shortcuts from './Shortcuts'
 
 const DURATIONS = [15, 20, 30, 40, 45, 60, 75, 90, 105, 120, 150, 180, 240]
-const KINDS = ['Avaliação', 'Toxina', 'Preenchimento', 'Revisão'].map((kind) => [kind, kind])
+const KINDS = ['Avaliação', 'Toxina', 'Preenchimento', 'Revisão', 'Retorno'].map((kind) => [kind, kind])
 const DAYS = { min: '2000-01-01', max: '2099-12-31' }
 
 const whoOf = (a) => {

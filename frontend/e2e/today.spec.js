@@ -148,6 +148,18 @@ test('primeiro acesso: a tela inicial mostra por onde começar', async ({ page }
   await expect(page.getByRole('dialog')).toBeVisible()
 })
 
+test('valores em aberto levam ao orçamento, não à lista inteira', async ({ page }) => {
+  const api = await signIn(page)
+  const clara = await createPatient(api, 'Clara Nunes')
+  const budget = await api.post('/finance/budgets', { patient_id: clara.id, items: [{ description: 'Consulta', quantity: 1, unit: '', unit_price_cents: 80_000 }] })
+  await api.post(`/finance/budgets/${budget.id}/status`, { status: 'aprovado' })
+  await page.goto('/hoje?item=valores')
+  const open = panel(page, 'Valores em aberto')
+  await expect(open.getByRole('link', { name: 'Clara Nunes', exact: true })).toHaveAttribute('href', `/pacientes/${clara.id}`)
+  await open.getByRole('link', { name: `Abrir orçamento nº ${budget.id} de Clara Nunes` }).click()
+  await expect(page.getByRole('dialog', { name: `Orçamento nº ${budget.id}` })).toBeVisible()
+})
+
 test.describe('celular', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
 
@@ -170,18 +182,6 @@ test.describe('celular', () => {
     await expect(page.getByRole('region')).toHaveCount(0)
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
   })
-  test('atendimentos encerrados ficam recolhidos, para o próximo aparecer sem rolar', async ({ page }) => {
-    const api = await signIn(page)
-    const at = await stopClock(page, api)
-    for (const [i, time] of ['07:00', '08:00', '09:00'].entries()) {
-      const { id } = await book(api, at(time), { lead_name: `Encerrado ${i + 1}` })
-      await api.post(`/appointments/${id}/status`, { status: 'realizado' })
-    }
-    await book(api, at('11:00'), { patient_id: (await createPatient(api, 'Clara Nunes')).id })
-    await page.goto('/hoje')
-    await expect(panel(page, 'Clara Nunes, 11:00')).toBeInViewport()
-    await expect(queue(page)).not.toContainText('Encerrado')
-    await page.getByRole('button', { name: 'Mostrar 3 encerrados' }).click()
 
   test('a tarefa do fim da fila abre onde foi tocada, já no primeiro toque', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 664 })
@@ -197,6 +197,18 @@ test.describe('celular', () => {
     await expect(panel(page, 'Valores em aberto').getByRole('link', { name: 'Clara Nunes', exact: true })).toBeInViewport({ ratio: 1 })
   })
 
+  test('atendimentos encerrados ficam recolhidos, para o próximo aparecer sem rolar', async ({ page }) => {
+    const api = await signIn(page)
+    const at = await stopClock(page, api)
+    for (const [i, time] of ['07:00', '08:00', '09:00'].entries()) {
+      const { id } = await book(api, at(time), { lead_name: `Encerrado ${i + 1}` })
+      await api.post(`/appointments/${id}/status`, { status: 'realizado' })
+    }
+    await book(api, at('11:00'), { patient_id: (await createPatient(api, 'Clara Nunes')).id })
+    await page.goto('/hoje')
+    await expect(panel(page, 'Clara Nunes, 11:00')).toBeInViewport()
+    await expect(queue(page)).not.toContainText('Encerrado')
+    await page.getByRole('button', { name: 'Mostrar 3 encerrados' }).click()
     await expect(queue(page).locator('.queue-row')).toHaveText([/Encerrado 1/, /Encerrado 2/, /Encerrado 3/, /Clara Nunes/])
   })
 })

@@ -1,5 +1,8 @@
 // Link do WhatsApp para o lembrete de retorno. Só gera o link: quem envia é o profissional.
 
+/** O nome que o servidor manda no lugar do paciente com os dados ocultos. */
+export const HIDDEN_NAME = 'Dados ocultos'
+
 export const onlyDigits = (value) => String(value ?? '').replace(/\D/g, '')
 
 // Telefone no formato do wa.me (só dígitos, com código do país). Vazio quando não dá para montar um número válido.

@@ -124,7 +124,7 @@ export default function TodayPage() {
     })
 
   const edit = (v) => setForm({ ...v, patient_name: v.patient_id ? v.name : null, lead_name: v.patient_id ? '' : v.name, lead_phone: v.patient_id ? '' : v.phone })
-  const book = ({ patient_id, name, phone }) => setForm({ ...nextSlot(now, patient_id), patient_name: name, phone, kind: 'Revisão' })
+  const book = ({ patient_id, name, phone, kind }) => setForm({ ...nextSlot(now, patient_id), patient_name: name, phone, kind })
 
   const detail = visit ? (
     <VisitPanel key={wide ? 'visit' : visit.id} visit={visit} now={now} busy={busy} onStatus={setStatus} onConvert={convert} onEdit={edit} />

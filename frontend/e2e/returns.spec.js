@@ -1,6 +1,6 @@
 // Retornos: quem já pode voltar, em uma frase e em linhas, com o WhatsApp à mão e os prazos explicados no fim.
 import { expect, test } from '@playwright/test'
-import { collectPageErrors, createPatient, signIn } from './helpers.js'
+import { PHONE, collectPageErrors, createPatient, signIn } from './helpers.js'
 
 const defaults = { toxina: 120, bioestimulador: 180, preenchedor: 365, skinbooster: 90 }
 
@@ -103,5 +103,29 @@ test.describe('celular', () => {
       all.map((el) => [el.textContent.trim() || el.ariaLabel, el.getBoundingClientRect()]).filter(([, box]) => box.height < 44 || box.width < 44).map(([name]) => name),
     )
     expect(small).toEqual([])
+  })
+})
+
+test.describe('celular, com as barras do navegador à vista', () => {
+  test.use(PHONE)
+
+  test('o retorno é marcado ali mesmo, e o paciente sai da lista', async ({ page }) => {
+    const api = await signIn(page)
+    const clara = await createPatient(api, 'Clara Nunes')
+    await serve(page, item(clara.id, 'Clara Nunes', 31), item(9002, 'Dados ocultos', -21, { phone: '' }))
+    await page.goto('/retornos')
+    await expect(rows(page)).toHaveCount(2)
+    await expect(rows(page).last().getByRole('button', { name: /Agendar/ }), 'dados ocultos').toHaveCount(0)
+    await rows(page).first().getByRole('button', { name: 'Agendar retorno de Clara Nunes' }).click()
+
+    const form = page.getByRole('dialog', { name: 'Novo agendamento' })
+    await expect(form).toContainText('Clara Nunes')
+    await expect(form.getByLabel('Procedimento')).toHaveValue('Retorno')
+    await serve(page, item(9002, 'Dados ocultos', -21, { phone: '' })) // quem já tem horário não entra na lista
+    await form.getByRole('button', { name: 'Agendar', exact: true }).click()
+    await expect(form).toHaveCount(0)
+    await expect(rows(page)).toHaveCount(1)
+    await expect(page.locator('.toast')).toContainText('Clara Nunes')
+    expect((await api.get(`/patients/${clara.id}/overview`)).next_appointment).toBeTruthy()
   })
 })
