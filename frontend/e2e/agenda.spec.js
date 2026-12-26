@@ -205,6 +205,22 @@ test('se a lista de pacientes não vem, ainda se agenda quem não tem ficha', as
   await expect(page.getByText(/^Agendado: Rita Nova,/)).toBeVisible()
 })
 
+test('da janela para o formulário o foco vai junto; fechado, volta a quem abriu', async ({ page }) => {
+  const api = await signIn(page)
+  const at = await stopClock(page, api)
+  await book(api, at('11:00'), { patient_id: (await createPatient(api, 'Clara Nunes')).id })
+  await page.goto('/agenda?ver=dia')
+  const opener = block(page, 'Clara Nunes').getByRole('button')
+  await opener.press('Enter')
+  await appointment(page, 'Clara Nunes').getByRole('button', { name: 'Mudar horário ou dados' }).press('Enter')
+  await expect(editForm(page)).toBeVisible()
+  await page.waitForTimeout(100) // o foco volta a quem abriu depois que a janela sai
+  expect(await editForm(page).evaluate((el) => el.contains(document.activeElement)), 'foco dentro do formulário').toBe(true)
+  await page.keyboard.press('Escape')
+  await expect(editForm(page)).toHaveCount(0)
+  await expect(opener).toBeFocused()
+})
+
 test('confirmação pelo WhatsApp sem citar o procedimento; situação muda e dá para desfazer', async ({ page }) => {
   const api = await signIn(page)
   const at = await stopClock(page, api)
