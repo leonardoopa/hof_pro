@@ -66,7 +66,7 @@ export default function VisitPanel({ visit, now, busy, onStatus, onConvert, onEd
         {tone !== 'done' && tone !== 'off' && <Checklist title="Antes de começar" rows={checklist(visit, now)} />}
         <div className="visit-actions">
           {patientId ? (
-            <Link className="btn primary" to={`/pacientes/${patientId}/anamnese`}>
+            <Link className="btn primary" to={`/pacientes/${patientId}`}>
               Abrir ficha
             </Link>
           ) : (

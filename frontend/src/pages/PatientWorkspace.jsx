@@ -1,5 +1,6 @@
+import { ChevronRight } from 'lucide-react'
 import { Suspense, useCallback, useEffect, useState } from 'react'
-import { Outlet, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { Link, Outlet, useLocation, useNavigate, useParams } from 'react-router-dom'
 import AppointmentForm from '../agenda/AppointmentForm'
 import { nextSlot } from '../agenda/schedule'
 import { api } from '../api/client'
@@ -8,8 +9,10 @@ import ErrorList from '../components/ErrorList'
 import { rememberPatient } from '../components/quickFind'
 import Skeleton from '../components/Skeleton'
 import { useToast } from '../components/Toast'
+import { NARROW, useMedia } from '../components/useMedia'
 import PatientDataModal from './PatientDataModal'
 import PatientHeader from './PatientHeader'
+import { STEPS } from './patientSteps'
 
 /** Visão geral do paciente, relida ao trocar de etapa e quando uma etapa avisa que mudou algo (refresh). */
 function useOverview(patientId, pathname, hidden) {
@@ -28,6 +31,21 @@ function useOverview(patientId, pathname, hidden) {
   return [state.id === patientId ? state.overview : null, refresh]
 }
 
+/** No celular não há abas: o fim de cada etapa leva à seguinte. O planejamento ocupa a tela e tem as próprias ações. */
+function NextStep({ pathname }) {
+  const at = STEPS.findIndex(({ to }) => pathname.endsWith(`/${to}`))
+  const next = STEPS[at + 1]
+  if (at < 0 || !next || STEPS[at].to === 'planejamento') return null
+  return (
+    <Link className="next-step" to={next.to}>
+      <span>
+        Próxima etapa: <strong>{next.label}</strong>
+      </span>
+      <ChevronRight size={18} aria-hidden="true" />
+    </Link>
+  )
+}
+
 export default function PatientWorkspace() {
   const { patientId } = useParams()
   const { pathname } = useLocation()
@@ -39,6 +57,7 @@ export default function PatientWorkspace() {
   const [notice, setNotice] = useState(null) // avisos da API (ex.: CPF que voltou vazio ao mostrar dados)
   const [booking, setBooking] = useState(null) // { now, initial }: marcar um horário para este paciente
   const [toast, toastNode] = useToast()
+  const narrow = useMedia(NARROW)
   const [overview, refreshOverview] = useOverview(patientId, pathname, patient?.anonymized_at)
 
   useEffect(() => {
@@ -108,8 +127,9 @@ export default function PatientWorkspace() {
       <ErrorList error={notice} kind="warn" />
 
       <Suspense fallback={<Skeleton />}>
-        <Outlet context={{ patient, overview, refreshOverview }} />
+        <Outlet context={{ patient, overview, refreshOverview, onBook }} />
       </Suspense>
+      {narrow && <NextStep pathname={pathname} />}
 
       {booking && (
         <AppointmentForm

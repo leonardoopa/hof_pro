@@ -5,7 +5,7 @@ import { api } from '../api/client'
 import ErrorList from '../components/ErrorList'
 import Skeleton from '../components/Skeleton'
 import { useToast } from '../components/Toast'
-import { useMedia } from '../components/useMedia'
+import { NARROW, useMedia } from '../components/useMedia'
 import { useNow } from '../components/useNow'
 import { useRefresh } from '../components/useRefresh'
 import { fromDay, hhmm, isSameDay } from '../today/dates'
@@ -88,7 +88,7 @@ function DateJump({ day, className, onPick, children }) {
 export default function AgendaPage() {
   const now = useNow()
   const [params, setParams] = useSearchParams()
-  const narrow = useMedia('(max-width: 700px)') // sem lugar para sete colunas: listas no lugar da grade
+  const narrow = useMedia(NARROW) // sem lugar para sete colunas: listas no lugar da grade
   const [seen, setSeen] = useState(null) // agendamento aberto na janela
   const [form, setForm] = useState(null)
   const [busy, setBusy] = useState(false)

@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import { useAuth } from './auth/AuthContext'
 import AppLayout from './components/AppLayout'
 import AuthPage from './pages/AuthPage'
+import PatientHome from './pages/PatientHome'
 import PatientsPage from './pages/PatientsPage'
 import PatientWorkspace from './pages/PatientWorkspace'
 import TodayPage from './today/TodayPage'
@@ -67,7 +68,7 @@ export default function App() {
         <Route path="/hoje" element={<TodayPage />} />
         <Route path="/pacientes" element={<PatientsPage />} />
         <Route path="/pacientes/:patientId" element={<PatientWorkspace />}>
-          <Route index element={<Navigate to="anamnese" replace />} />
+          <Route index element={<PatientHome />} />
           <Route path="anamnese" element={<AnamnesisStep />} />
           <Route path="planejamento" element={<PlanningStep />} />
           <Route path="evolucao" element={<EvolutionPage />} />
