@@ -14,24 +14,25 @@ const PHOTO = { position: 'absolute', left: 0, top: 0, maxWidth: 'none', transfo
 export default function Portrait({ ref, alt = '', onReady }) {
   const photo = useRef(null)
   const canvas = useRef(null)
-  const now = useRef({ renderer: null, view: null })
+  const now = useRef({ renderer: null, view: null, told: true }) // told: o `flat` com que quem usa desenhou por último
   const ready = useRef(onReady)
 
   useEffect(() => {
     ready.current = onReady
   })
 
-  function paint() {
+  function paint(image = photo.current) {
     const { renderer, view } = now.current
     if (!view) return
     if (renderer) return renderer.draw(view)
     const { left, top, height } = boxOf(view.pose, view)
-    photo.current.style.transform = `translate(${left}px, ${top}px) scale(${height / FACE.height})`
+    image.style.transform = `translate(${left}px, ${top}px) scale(${height / FACE.height})`
   }
 
   useImperativeHandle(ref, () => ({
     render(view) {
       now.current.view = view
+      now.current.told = !now.current.renderer
       paint()
     },
     get flat() {
@@ -42,12 +43,16 @@ export default function Portrait({ ref, alt = '', onReady }) {
   useEffect(() => {
     const [image, surface, current] = [photo.current, canvas.current, now.current]
 
-    function swap(renderer) {
-      if (renderer === current.renderer) return
+    function put(renderer) {
       current.renderer = renderer
-      paint()
+      paint(image)
       image.style.opacity = renderer ? 0 : 1 // e não `visibility`, que levaria o alt junto
       surface.style.visibility = renderer ? 'visible' : 'hidden'
+    }
+    function swap(renderer) {
+      put(renderer)
+      if (current.told === !renderer) return
+      current.told = !renderer
       ready.current?.()
     }
     const start = () => image.naturalWidth && swap(createRenderer(surface, image))
@@ -65,7 +70,7 @@ export default function Portrait({ ref, alt = '', onReady }) {
       surface.removeEventListener('webglcontextlost', lose)
       surface.removeEventListener('webglcontextrestored', start)
       current.renderer?.dispose()
-      current.renderer = null
+      put(null) // o StrictMode monta de novo: se o contexto não vier, a foto já está no lugar
     }
   }, [])
 
