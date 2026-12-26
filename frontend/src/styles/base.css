@@ -1106,6 +1106,10 @@ textarea.input {
   background: var(--surface);
   box-shadow: var(--shadow-lg);
 }
+.action-menu.up .action-list {
+  top: auto;
+  bottom: calc(100% + 8px);
+}
 .action-list .btn.ghost {
   justify-content: flex-start;
   min-height: 44px;

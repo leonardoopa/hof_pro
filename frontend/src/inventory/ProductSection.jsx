@@ -1,10 +1,10 @@
 import { Check, ChevronDown, CircleSlash, Clock, TriangleAlert, Users } from 'lucide-react'
 import { useId, useState } from 'react'
+import ActionMenu from '../components/ActionMenu'
 import { KINDS } from '../components/LotFields'
 import { useMedia } from '../components/useMedia'
 import { formatAmount, treatmentColor } from '../planning/regions'
 import { count, level, lotState, validity } from './stock'
-import StockMenu from './StockMenu'
 
 export const STATE_ICONS = { ok: Check, soon: Clock, expired: TriangleAlert, spent: CircleSlash }
 
@@ -49,11 +49,11 @@ function LotRow({ lot, soon, narrow, onOpen }) {
             <Users size={16} aria-hidden="true" /> Pacientes
           </button>
         )}
-        <StockMenu label={`Mais ações do lote ${lot.number}`}>
+        <ActionMenu className="stock-menu" label={`Mais ações do lote ${lot.number}`}>
           {narrow && action('people', 'Pacientes')}
           {action('history', 'Histórico')}
           {action('adjust', 'Ajustar saldo')}
-        </StockMenu>
+        </ActionMenu>
       </td>
     </tr>
   )
@@ -89,11 +89,11 @@ export default function ProductSection({ group, soon, onOpen, onActive }) {
           </span>
         </p>
         {product.active ? (
-          <StockMenu label={`Mais ações de ${label}`}>
+          <ActionMenu className="stock-menu" label={`Mais ações de ${label}`}>
             <button type="button" className="btn ghost" aria-label={`Desativar ${label}`} onClick={() => onActive(product, false)}>
               Desativar
             </button>
-          </StockMenu>
+          </ActionMenu>
         ) : (
           <button type="button" className="btn small" aria-label={`Reativar ${label}`} onClick={() => onActive(product, true)}>
             Reativar

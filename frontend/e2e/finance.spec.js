@@ -325,4 +325,19 @@ test.describe('celular, com as barras do navegador à vista', () => {
     await page.getByRole('tab', { name: 'Preços' }).click()
     await expectAtThumb(page, page.getByRole('button', { name: 'Novo preço' }).first())
   })
+
+  test('o menu do último preço abre para cima, inteiro à vista', async ({ page }) => {
+    const api = await signIn(page)
+    for (let i = 1; i <= 7; i++) await api.post('/finance/price-items', { name: `Preço ${i}`, treatment: 'botox', region: ['testa', 'glabela', 'malar', 'nariz', 'mento', 'boca', 'temporas'][i - 1], unit_price_cents: 1000 })
+    await page.goto('/financeiro?aba=precos')
+    await expect(page.getByRole('row', { name: /Preço 7/ })).toBeVisible()
+    const more = page.getByRole('button', { name: /^Mais opções de/ }).last()
+    // a linha encostada na barra de baixo, onde o menu não cabe embaixo
+    await more.evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().bottom - (innerHeight - 90)))
+    await more.click()
+    const menu = await page.locator('.action-list').boundingBox()
+    const bar = await page.getByRole('navigation', { name: 'Principal' }).boundingBox()
+    expect(menu.y).toBeGreaterThanOrEqual(0)
+    expect(menu.y + menu.height).toBeLessThanOrEqual(bar.y)
+  })
 })
