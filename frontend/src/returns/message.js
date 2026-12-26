@@ -25,6 +25,13 @@ export function waLink(phone, text = '') {
   return number ? `https://wa.me/${number}?text=${encodeURIComponent(text ?? '')}` : ''
 }
 
+// Link para ligar, com o código do país quando dá para montar o número. Senão, os dígitos como foram anotados.
+export function telLink(phone) {
+  const number = waNumber(phone)
+  const digits = onlyDigits(phone)
+  return number ? `tel:+${number}` : digits && `tel:${digits}`
+}
+
 // Prazo em texto. `daysOverdue` negativo = faltam dias para o retorno.
 export function dueLabel(daysOverdue) {
   if (daysOverdue > 0) return `Vencido há ${daysOverdue} ${daysOverdue === 1 ? 'dia' : 'dias'}`

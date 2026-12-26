@@ -226,7 +226,7 @@ test('confirmação pelo WhatsApp sem citar o procedimento; situação muda e d�
   await expect(dialog).toContainText(new RegExp(`${longDay(at('11:00'))}, das 11:00 às 11:30`, 'i'))
   await expect(dialog.getByRole('textbox')).toHaveCount(0)
   await expect(dialog.getByRole('link', { name: 'Abrir ficha' })).toHaveAttribute('href', `/pacientes/${clara.id}`)
-  await expect(dialog.getByRole('link', { name: /Ligar/ })).toHaveAttribute('href', 'tel:11988887777')
+  await expect(dialog.getByRole('link', { name: /Ligar/ })).toHaveAttribute('href', 'tel:+5511988887777')
   await expect(dialog.getByRole('link', { name: 'Pedir confirmação' })).toBeVisible()
   await expect(dialog.getByRole('button', { name: 'Compareceu' })).toHaveCount(0) // ainda não começou
   await dialog.getByRole('button', { name: 'Já confirmou' }).click()
