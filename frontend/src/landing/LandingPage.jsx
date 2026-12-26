@@ -20,28 +20,16 @@ const Create = ({ children = 'Criar conta', className = 'primary' }) => (
 )
 
 /**
- * O cabeçalho tem a cor da seção que passa logo abaixo dele (`data-tone`). Sobre o palco da história ele não tem fundo,
- * porque nada rola ali: `data-pinned`.
+ * Na abertura o cabeçalho é só texto sobre o violeta, sem o "Criar conta", que ali é o dela. Quando ela sai, vira um
+ * painel solto. A história começa no alto da página, e a cena de abertura dura uma tela.
  */
-function useTone(ref) {
+function useOpening(ref) {
   useLayoutEffect(() => {
-    const top = ref.current
-    const zones = [...document.querySelectorAll('main [data-tone]')]
-    function read() {
-      const edge = top.offsetHeight
-      const zone = zones.findLast((el) => el.getBoundingClientRect().top <= edge) ?? zones[0]
-      top.dataset.tone = zone.dataset.tone
-      top.classList.toggle('violet', zone.dataset.tone === 'field')
-      top.toggleAttribute('data-pinned', zone.matches('.lp-stage') && zone.getBoundingClientRect().top > -1)
-    }
-    // A história troca de cor no meio dela, um pouco depois da rolagem.
-    const change = new MutationObserver(read)
-    zones.forEach((el) => change.observe(el, { attributeFilter: ['data-tone'] }))
+    const read = () => ref.current.classList.toggle('violet', window.scrollY < window.innerHeight * 0.72)
     window.addEventListener('scroll', read, { passive: true })
     window.addEventListener('resize', read)
     read()
     return () => {
-      change.disconnect()
       window.removeEventListener('scroll', read)
       window.removeEventListener('resize', read)
     }
@@ -67,11 +55,11 @@ function usePlace() {
   }, [])
 }
 
-/** `data-opening`: a abertura da história está à vista, e o "Criar conta" é o dela. */
-function Header({ ref }) {
-  useTone(ref)
+function Header() {
+  const top = useRef(null)
+  useOpening(top)
   return (
-    <header className="lp-top" ref={ref} data-opening="">
+    <header className="lp-top" ref={top}>
       <span className="logo">HOF</span>
       <nav aria-label="Página">
         <a href="#dia">O dia</a>
@@ -131,7 +119,6 @@ const marksOf = (marks) =>
 export default function LandingPage() {
   const [marks, setMarks] = useState(START)
   const [treatment, setTreatment] = useState('botox')
-  const top = useRef(null)
   const points = useMemo(() => pointsOf(marks), [marks])
   const journey = useMemo(() => journeyOf(points, new Date()), [points])
   usePlace()
@@ -145,7 +132,7 @@ export default function LandingPage() {
       <a className="lp-skip" href="#conteudo">
         Ir para o conteúdo
       </a>
-      <Header ref={top} />
+      <Header />
 
       <main id="conteudo" tabIndex={-1}>
         <Story
@@ -154,10 +141,9 @@ export default function LandingPage() {
           treatment={treatment}
           onTreatment={setTreatment}
           onMark={(id) => setMarks((now) => toggle(now, id, treatment))}
-          onScene={(scene) => top.current.toggleAttribute('data-opening', scene === 'inicio')}
         />
 
-        <section className="lp-day" id="dia" data-tone="frame">
+        <section className="lp-day" id="dia">
           <div className="lp-wrap">
             <h2>De manhã, o dia inteiro está numa tela só.</h2>
             <p>Quem vem, o que foi planejado, a alergia que importa e o que falta assinar antes de começar.</p>
@@ -168,7 +154,7 @@ export default function LandingPage() {
           </div>
         </section>
 
-        <section className="lp-safety" id="seguranca" data-tone="page">
+        <section className="lp-safety" id="seguranca">
           <div className="lp-wrap">
             <Screen name="oclusao" className="phone" width={780} height={1560} alt="Protocolo de oclusão vascular no celular: cronômetro e passos numerados." />
             <div>
@@ -187,7 +173,7 @@ export default function LandingPage() {
         </section>
 
         {TESTIMONIALS.length > 0 && (
-          <section className="lp-voices" aria-labelledby="vozes" data-tone="soft">
+          <section className="lp-voices" aria-labelledby="vozes">
             <div className="lp-wrap">
               <h2 id="vozes">Quem usa conta</h2>
               {TESTIMONIALS.map((t) => (
@@ -207,7 +193,7 @@ export default function LandingPage() {
           </section>
         )}
 
-        <section className="lp-price" id="preco" data-tone="page">
+        <section className="lp-price" id="preco">
           <div className="lp-wrap">
             <h2>Um plano, com tudo dentro.</h2>
             <div className="lp-plans">
@@ -237,7 +223,7 @@ export default function LandingPage() {
           </div>
         </section>
 
-        <section className="lp-faq" id="duvidas" data-tone="page">
+        <section className="lp-faq" id="duvidas">
           <div className="lp-wrap">
             <h2>Antes de criar a conta</h2>
             <div>
@@ -251,7 +237,7 @@ export default function LandingPage() {
           </div>
         </section>
 
-        <section className="lp-close violet" data-tone="field">
+        <section className="lp-close violet">
           <div className="lp-wrap">
             <div>
               <h2>Comece pelo próximo paciente.</h2>

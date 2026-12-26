@@ -22,7 +22,7 @@
 }
 /* O cabeçalho é preso: âncora e foco param abaixo dele. */
 :root:has(.lp) {
-  scroll-padding-top: 84px;
+  scroll-padding-top: 94px;
 }
 .lp-wrap {
   width: min(1440px, 100%);
@@ -83,9 +83,8 @@
   outline: none;
 }
 
-/* ---------- cabeçalho ---------- */
+/* ---------- cabeçalho: texto sobre o violeta na abertura (.violet) e, dali em diante, um painel solto como a bandeja ---------- */
 .lp-top {
-  --ground: var(--bg);
   position: fixed;
   z-index: 5;
   top: 0;
@@ -96,24 +95,27 @@
   gap: 10px;
   height: var(--top);
   padding: env(safe-area-inset-top) var(--gutter) 0;
-  background: var(--ground);
-  color: var(--text);
-  transition: background-color var(--dur-slow), color var(--dur-slow);
-}
-.lp-top[data-tone='field'] {
-  --ground: var(--field);
-}
-.lp-top[data-tone='studio'] {
-  --ground: var(--studio);
-}
-.lp-top[data-tone='frame'] {
-  --ground: var(--frame);
-}
-.lp-top[data-tone='soft'] {
-  --ground: var(--surface-soft);
-}
-.lp-top[data-pinned] {
   background: none;
+  color: var(--text);
+  pointer-events: none;
+}
+.lp-top > * {
+  pointer-events: auto;
+}
+.lp-top::before {
+  position: absolute;
+  z-index: -1;
+  inset: calc(10px + env(safe-area-inset-top)) calc(var(--gutter) - 20px) 10px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  content: '';
+  pointer-events: auto;
+  transition: opacity var(--dur);
+}
+.lp-top.violet::before {
+  opacity: 0;
+  pointer-events: none;
 }
 .lp-top nav {
   display: flex;
@@ -134,7 +136,7 @@
 .lp-top a:not(.btn):hover {
   background: color-mix(in srgb, var(--text) 12%, transparent);
 }
-.lp-top[data-opening] .btn {
+.lp-top.violet .btn {
   visibility: hidden;
 }
 .lp-top .lp-enter {
@@ -438,10 +440,10 @@
 /* ---------- tablet e celular ---------- */
 @media (max-width: 900px) {
   .lp {
-    --top: calc(60px + env(safe-area-inset-top));
+    --top: calc(68px + env(safe-area-inset-top));
   }
   :root:has(.lp) {
-    scroll-padding-top: 60px;
+    scroll-padding-top: 74px;
   }
   .lp-top nav {
     display: none;
@@ -483,6 +485,9 @@
 @media (max-width: 700px) {
   .lp-top {
     gap: 8px;
+  }
+  .lp-top::before {
+    inset: calc(6px + env(safe-area-inset-top)) calc(var(--gutter) - 12px) 6px;
   }
   .lp .lp-top :is(.btn, .lp-enter) {
     padding-inline: 12px;
