@@ -1,0 +1,79 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
+import Portrait from '../portrait/Portrait'
+import { project } from '../portrait/geometry'
+import { ease, mix, span } from '../stage/timeline'
+import { useStage } from '../stage/useStage'
+import './Close.css'
+
+const TALL = '(orientation: portrait)' // tela em pé: título em cima, rosto embaixo, como em Close.css
+const CROWN = 0.078 // onde a cabeça começa, em fração da foto
+const DAWN = [-0.9, 0.3, 0.4] // luz baixa, de lado
+const DAY = [-0.4, -0.5, 1] // a mesma da abertura
+
+/** O segundo WebGL só nasce quando a seção está a uma tela de distância. */
+function useNear(ref) {
+  const [near, setNear] = useState(false)
+  useEffect(() => {
+    const seen = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return
+      setNear(true)
+      seen.disconnect()
+    }, { rootMargin: '100% 0px' })
+    seen.observe(ref.current)
+    return () => seen.disconnect()
+  }, [ref])
+  return near
+}
+
+/** O tamanho da foto no palco. Os números da tela deitada são os mesmos de `--face`, em Close.css. */
+function sizeOf(width, height, title) {
+  if (!matchMedia(TALL).matches) return { y: 0.95, size: Math.min(0.89, (0.7 * width) / height) }
+  const room = 0.91 * height - (title.offsetTop + title.offsetHeight + 0.03 * height)
+  return { y: 0.91, size: Math.min(room / (1 - CROWN), 1.45 * width) / height }
+}
+
+export default function Close({ points }) {
+  const section = useRef(null)
+  const title = useRef(null)
+  const portrait = useRef(null)
+  const dots = useRef(null)
+  const near = useNear(section)
+
+  function draw({ p, still, width, height }) {
+    if (!portrait.current) return
+    const k = still ? 1 : ease(span(p, 0, 0.8))
+    const pose = { fx: 0.496, fy: 1, x: 0.5, ...sizeOf(width, height, title.current), yaw: mix(0.3, 0, k), pitch: mix(0.05, 0, k) }
+    const light = DAWN.map((from, i) => mix(from, DAY[i], k))
+    portrait.current.render({ pose, light, lit: mix(0.85, 0.6, k), mesh: { alpha: 0, from: 0, to: 0 }, width, height })
+    points.forEach((point, i) => {
+      const { x, y } = project(point.x, point.y, pose, { width, height }, portrait.current.flat)
+      const from = 0.4 + (0.35 * i) / points.length
+      const { style } = dots.current.children[i]
+      style.translate = `${x}px ${y}px`
+      style.opacity = still ? 1 : span(p, from, from + 0.15)
+    })
+  }
+
+  const { refresh } = useStage(section, draw)
+  useLayoutEffect(refresh, [refresh, near, points])
+
+  return (
+    <section className="lp-finale violet" data-tone="field" aria-labelledby="fecho-titulo" ref={section}>
+      <div className="lp-finale-stage">
+        {near && <Portrait ref={portrait} onReady={refresh} />}
+        <div className="lp-finale-dots" ref={dots} aria-hidden="true">
+          {points.map(({ id, treatment }) => (
+            <i key={id} style={{ background: `var(--t-${treatment})` }} />
+          ))}
+        </div>
+        <h2 id="fecho-titulo" ref={title}>
+          <span>Comece pelo</span> <span>próximo paciente.</span>
+        </h2>
+        <Link to="/cadastro" className="btn primary">
+          Criar conta
+        </Link>
+      </div>
+    </section>
+  )
+}
