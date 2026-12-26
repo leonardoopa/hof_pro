@@ -393,6 +393,24 @@ test.describe('celular', () => {
     await expect(block(page, 'Clara Nunes')).toContainText('Falta registrar')
   })
 
+  test('dia cheio: abre com o agora à vista, e o dia seguinte começa do alto', async ({ page }) => {
+    const api = await signIn(page)
+    const at = await stopClock(page, api)
+    const { id: patient_id } = await createPatient(api, 'Clara Nunes')
+    for (const days of [0, 1]) {
+      for (let half = 0; half < 20; half++) await book(api, new Date(+at('08:00', days) + half * 1_800_000), { patient_id })
+    }
+    await page.clock.setFixedTime(at('17:40'))
+    await page.goto('/agenda')
+    const now = page.locator('.queue-now')
+    await expect(now).toBeInViewport({ ratio: 1 })
+    expect(await page.evaluate(() => scrollY)).toBeGreaterThan(300)
+    await swipe(page, now, -180)
+    await expect(page.getByRole('list', { name: `Dia: ${longDay(at('12:00', 1))}` })).toBeVisible()
+    await expect(list(page).getByRole('listitem').first()).toBeInViewport({ ratio: 1 })
+    await expect(page.getByRole('heading', { name: 'Agenda', level: 1 })).toBeInViewport()
+  })
+
   test('"Agendar" fica no polegar e, salvo em outro dia, a agenda vai até ele', async ({ page }) => {
     const api = await signIn(page)
     const at = await stopClock(page, api)
