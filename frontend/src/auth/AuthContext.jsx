@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { api, getToken, setToken, setUnauthorizedHandler } from '../api/client'
+import { dropProtocols } from '../pages/protocols'
 
 const AuthContext = createContext(null)
 
@@ -15,6 +16,7 @@ export function AuthProvider({ children }) {
     setEnded(how)
   }, [])
   const logout = useCallback(() => {
+    dropProtocols()
     end('saiu')
   }, [end])
 
