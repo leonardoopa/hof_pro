@@ -234,30 +234,122 @@ test.describe('tela de toque larga', () => {
   })
 })
 
-test('no celular abre no dia, com o agora à vista; a semana vira lista', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 })
-  const errors = collectPageErrors(page)
-  const api = await signIn(page)
-  const at = await stopClock(page, api)
-  await page.clock.setFixedTime(at('18:30'))
-  await book(api, at('09:00'), { patient_id: (await createPatient(api, 'Clara Nunes de Albuquerque Sampaio')).id, kind: 'Toxina terço superior' })
-  await book(api, at('19:00'), { patient_id: (await createPatient(api, 'Vera Dias')).id })
-  await page.goto('/agenda')
-  await expect(view(page, 'Dia')).toHaveAttribute('aria-pressed', 'true')
-  await expect(columns(page)).toHaveCount(1)
-  await expect(page.locator('.agenda-now')).toBeInViewport()
-  await expect(page.getByRole('navigation', { name: 'Dias da semana' })).toBeInViewport()
-  const narrow = () => page.evaluate(() => document.documentElement.scrollWidth)
-  expect(await narrow()).toBeLessThanOrEqual(390)
+test.describe('celular', () => {
+  test.use({ viewport: { width: 390, height: 664 }, hasTouch: true })
 
-  await view(page, 'Semana').click()
-  await expect(columns(page)).toHaveCount(0)
-  const week = page.getByRole('list', { name: 'Semana' })
-  await expect(week.locator(':scope > li')).toHaveCount(7)
-  await expect(week.getByText('Livre')).toHaveCount(6)
-  await expect(block(page, 'Clara Nunes')).toContainText('Falta registrar')
-  expect(await narrow()).toBeLessThanOrEqual(390)
-  await block(page, 'Vera Dias').getByRole('button').click()
-  await expect(page.getByRole('dialog', { name: 'Agendamento', exact: true })).toBeVisible()
-  expect(errors).toEqual([])
+  const list = (page) => page.getByRole('list', { name: /^Dia/ })
+
+  /** Arrasta o dedo na horizontal sobre o elemento: dx negativo é para a esquerda. */
+  async function swipe(page, target, dx) {
+    const box = await target.boundingBox()
+    const [x, y] = [box.x + box.width / 2 - dx / 2, box.y + Math.min(box.height / 2, 60)]
+    const touch = await page.context().newCDPSession(page)
+    const send = (type, points) => touch.send('Input.dispatchTouchEvent', { type, touchPoints: points })
+    await send('touchStart', [{ x, y }])
+    for (const part of [0.3, 0.6, 1]) await send('touchMove', [{ x: x + dx * part, y: y + 4 }])
+    await send('touchEnd', [])
+  }
+
+  test('o dia é uma lista: atendimentos, a marca do agora e o tempo livre como linha', async ({ page }) => {
+    const errors = collectPageErrors(page)
+    const api = await signIn(page)
+    const at = await stopClock(page, api)
+    await page.clock.setFixedTime(at('10:10'))
+    await book(api, at('09:00'), { patient_id: (await createPatient(api, 'Clara Nunes de Albuquerque Sampaio')).id, kind: 'Toxina terço superior' })
+    await book(api, at('12:00'), { patient_id: (await createPatient(api, 'Vera Dias')).id })
+    await page.goto('/agenda')
+    await expect(view(page, 'Dia')).toHaveAttribute('aria-pressed', 'true')
+    await expect(columns(page)).toHaveCount(0)
+    await expect(list(page).locator(':scope > li')).toHaveText([
+      /09:00.*Clara Nunes de Albuquerque Sampaio.*Falta registrar/,
+      /10:10/,
+      /Livre das 10:30 às 12:00/,
+      /12:00.*Vera Dias.*A confirmar/,
+      /Livre das 12:30 às 20:00/,
+    ])
+    await expect(list(page).getByText('Livre das 12:30 às 20:00')).toBeInViewport() // o dia inteiro cabe na tela
+    await noSideScroll(page)
+
+    // a linha livre abre o formulário naquele trecho
+    await list(page).getByRole('button', { name: /Livre das 12:30/ }).click()
+    await expect(newForm(page).getByLabel('Início')).toHaveValue('12:30')
+    await expect(newForm(page).getByRole('button', { name: 'Agendar', exact: true })).toBeInViewport({ ratio: 1 })
+    await page.keyboard.press('Escape')
+
+    // o que passou se registra na própria linha
+    await list(page).getByRole('button', { name: 'Clara Nunes de Albuquerque Sampaio compareceu' }).click()
+    await expect(block(page, 'Clara Nunes')).toContainText('Realizado')
+    await page.getByRole('button', { name: 'Desfazer' }).click()
+    await expect(block(page, 'Clara Nunes')).toContainText('Falta registrar')
+    expect(errors).toEqual([])
+  })
+
+  test('"Agendar" fica no polegar e, salvo em outro dia, a agenda vai até ele', async ({ page }) => {
+    const api = await signIn(page)
+    const at = await stopClock(page, api)
+    await createPatient(api, 'Vera Dias')
+    await page.goto('/agenda')
+    const add = page.getByRole('button', { name: 'Agendar', exact: true })
+    const [button, bar] = [await add.boundingBox(), await page.getByRole('navigation', { name: 'Principal' }).boundingBox()]
+    expect(button.height).toBeGreaterThanOrEqual(48)
+    expect(bar.y - (button.y + button.height)).toBeGreaterThanOrEqual(8)
+    expect(button.y).toBeGreaterThan(664 / 2)
+
+    await add.click()
+    const form = newForm(page)
+    await pick(form, 'dias', /Vera Dias/)
+    await form.getByLabel('Dia').fill(at('12:00', 9).toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }))
+    await form.getByLabel('Início').fill('15:00')
+    await form.getByRole('button', { name: 'Agendar', exact: true }).click()
+    await expect(block(page, 'Vera Dias')).toContainText('15:00')
+    await expect(page.getByRole('list', { name: `Dia: ${longDay(at('12:00', 9))}` })).toBeVisible()
+  })
+
+  test('passar o dedo na lista troca o dia; na faixa, a semana; os botões fazem o mesmo', async ({ page }) => {
+    const api = await signIn(page)
+    const at = await stopClock(page, api)
+    const day = (n) => page.getByRole('list', { name: `Dia: ${longDay(at('12:00', n))}` })
+    await page.goto('/agenda')
+    await expect(day(0)).toBeVisible()
+    await swipe(page, day(0), -180)
+    await expect(day(1)).toBeVisible()
+    await swipe(page, day(1), 180)
+    await expect(day(0)).toBeVisible()
+
+    const strip = page.getByRole('navigation', { name: 'Dias da semana' })
+    await swipe(page, strip, -180)
+    await expect(day(7)).toBeVisible()
+    await page.getByRole('link', { name: 'Semana anterior' }).click()
+    await expect(day(0)).toBeVisible()
+    await page.getByRole('link', { name: 'Próxima semana' }).click()
+    await expect(day(7)).toBeVisible()
+    await page.getByLabel('Ir para a data').fill('2027-06-18')
+    await expect(page.getByRole('list', { name: 'Dia: sexta-feira, 18 de junho de 2027' })).toBeVisible()
+    await page.getByRole('link', { name: 'Hoje', exact: true }).first().click()
+    await expect(day(0)).toBeVisible()
+  })
+
+  test('um dia que passou não oferece horário; a semana vira lista e leva ao dia', async ({ page }) => {
+    const api = await signIn(page)
+    const at = await stopClock(page, api)
+    await book(api, at('09:00'), { patient_id: (await createPatient(api, 'Clara Nunes')).id })
+    await page.goto(`/agenda?ver=dia&dia=${at('12:00', -7).toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' })}`)
+    await expect(list(page).getByText('Nenhum atendimento neste dia.')).toBeVisible()
+    await expect(list(page).getByText(/^Livre/)).toHaveCount(0)
+
+    await page.getByRole('link', { name: 'Hoje', exact: true }).first().click()
+    await view(page, 'Semana').click()
+    const week = page.getByRole('list', { name: 'Semana' })
+    await expect(week.locator(':scope > li')).toHaveCount(7)
+    await expect(week.getByText('Livre')).toHaveCount(6)
+    await expect(block(page, 'Clara Nunes')).toContainText('Falta registrar')
+    await noSideScroll(page)
+    await block(page, 'Clara Nunes').getByRole('button', { name: /Clara Nunes/ }).first().click()
+    const dialog = appointment(page, 'Clara Nunes')
+    await expect(dialog.getByRole('button', { name: 'Compareceu' })).toBeInViewport({ ratio: 1 })
+    await dialog.getByRole('button', { name: 'Fechar' }).click()
+    await expect(dialog).toHaveCount(0)
+    await week.getByRole('link', { name: new RegExp(longDay(at('12:00'))) }).click()
+    await expect(list(page)).toBeVisible()
+  })
 })

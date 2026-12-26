@@ -1003,6 +1003,27 @@ textarea.input {
   }
 }
 
+/* No celular a ação principal da tela fica no polegar, acima da barra de baixo, em qualquer tela. */
+@media screen and (max-width: 700px) {
+  .btn.thumb {
+    position: fixed;
+    right: var(--space-4);
+    bottom: calc(76px + env(safe-area-inset-bottom));
+    z-index: var(--z-nav);
+    min-height: 52px;
+    margin: 0;
+    padding: 10px 22px 10px 18px;
+    border-radius: var(--radius-pill);
+    box-shadow: 0 0 0 3px var(--bg), var(--shadow); /* o fio da folha o separa do campo violeta que passa por baixo */
+  }
+  .main:has(.thumb) {
+    --main-bottom: calc(152px + env(safe-area-inset-bottom)); /* a última linha não fica atrás dele */
+  }
+  .shell:has(.thumb) .toast {
+    bottom: calc(140px + env(safe-area-inset-bottom));
+  }
+}
+
 /* Alvos de toque de 44 px em tela de toque. */
 @media (pointer: coarse) {
   .btn,

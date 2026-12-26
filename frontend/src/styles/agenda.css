@@ -57,6 +57,7 @@
 }
 .agenda-jump {
   position: relative;
+  overflow: hidden;
 }
 .agenda-jump:focus-within {
   border-color: var(--primary);
@@ -513,6 +514,111 @@
   min-height: 66px;
 }
 
+/* ---------- dia em lista (celular) ---------- */
+.agenda-rows,
+.agenda-list,
+.agenda-band {
+  touch-action: pan-y; /* passar o dedo de lado troca o dia ou a semana */
+}
+.agenda-rows {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.agenda-rows .queue-now {
+  padding-left: 12px;
+}
+.agenda-rows .agenda-appt {
+  position: relative;
+}
+.agenda-rows .agenda-open {
+  grid-template:
+    'time face name name' auto
+    'time face kind state' auto / 56px 36px minmax(0, 1fr) auto;
+  align-content: center;
+  gap: 2px 12px;
+  min-height: 72px;
+  padding: 8px 14px 8px 12px;
+  font-size: var(--text-md);
+  line-height: 1.35;
+}
+.agenda-rows .agenda-time {
+  align-self: center;
+  font-family: var(--display);
+  font-size: 22px;
+  font-weight: var(--weight-light);
+  line-height: 1.1;
+}
+.agenda-rows .agenda-time span {
+  display: block;
+  margin-top: 3px;
+  font-family: var(--font);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-regular);
+}
+.agenda-rows .line-face {
+  align-self: center;
+  width: 36px;
+}
+.agenda-rows .agenda-open strong {
+  font-family: var(--display);
+  font-size: 20px;
+  font-weight: var(--weight-regular);
+  line-height: 1.2;
+  white-space: normal;
+}
+.agenda-rows .agenda-ask {
+  position: absolute;
+  top: 14px;
+  right: 10px;
+}
+/* o que passou sem registro se resolve na própria linha */
+.agenda-quick {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 0 12px 12px;
+}
+.agenda-gap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 6px 14px 6px 12px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 10px;
+  background: none;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+  transition: background-color var(--dur), color var(--dur);
+}
+.agenda-gap:is(:hover, :active) {
+  background: var(--surface-soft);
+  color: var(--text);
+}
+.agenda-gap svg {
+  flex: none;
+  margin-left: auto;
+  color: var(--primary);
+}
+.agenda-none {
+  padding: 18px 12px;
+  color: var(--muted);
+}
+.agenda-says {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  min-height: 44px;
+  color: var(--muted);
+}
+
 /* ---------- janela do agendamento e formulário ---------- */
 .modal.seen > h2 {
   margin-bottom: 6px;
@@ -678,66 +784,49 @@
 }
 
 @media (max-width: 700px) {
-  .agenda {
-    --gutter: 48px;
+  .main:has(> .agenda) {
+    --main-top: 16px;
   }
-  .agenda.dia {
-    --hour: 78px;
-  }
-  .agenda-top {
+  .agenda-top.narrow {
     grid-template:
-      'title title new'
-      'period period jump'
-      'view nav nav'
-      'canceled canceled canceled' / auto minmax(0, 1fr) auto;
-    gap: 12px;
-    margin-bottom: var(--space-4);
+      'title views' auto
+      'nav nav' auto / minmax(0, 1fr) auto;
+    gap: 10px 12px;
+    margin-bottom: 8px;
   }
-  .agenda-nav {
-    justify-self: end;
+  .narrow .yesno {
+    grid-area: views;
   }
-  .agenda-period {
-    display: block;
+  .narrow .agenda-nav {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    gap: 8px;
   }
-  .agenda-period h2 {
-    font-size: 21px;
+  .narrow .agenda-jump {
+    padding: 4px 10px;
   }
-  .agenda-tools {
-    display: contents;
+  .narrow .agenda-jump h2 {
+    font-size: var(--text-md);
+    font-weight: var(--weight-medium);
+    line-height: 1.25;
   }
-  .agenda-tools .yesno {
-    grid-area: view;
+  .narrow .agenda-jump svg {
+    color: var(--primary);
   }
-  .agenda-jump {
-    grid-area: jump;
-    justify-self: end;
+  .agenda-band {
+    padding-top: 6px;
   }
-  .agenda-canceled {
-    grid-area: canceled;
-    justify-self: start;
-  }
-  .agenda-new {
-    width: 48px;
-    min-height: 48px;
-    padding: 0;
-  }
-  .agenda-new span {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
+  .agenda-date {
+    gap: 2px;
+    padding: 7px 2px 6px;
   }
   .agenda-date .figure {
-    min-width: 44px;
-    height: 44px;
-    font-size: 30px;
+    min-width: 42px;
+    height: 42px;
+    font-size: 27px;
   }
   .agenda-date.is-today .figure {
-    font-size: 26px;
-  }
-  .agenda-day {
-    margin-right: calc(-1 * var(--main-x) + 6px);
+    font-size: 24px;
   }
   .agenda-ask {
     right: 8px;
@@ -749,7 +838,7 @@
     display: none;
   }
   .agenda-appt:has(.agenda-ask) .agenda-open {
-    padding-right: 58px;
+    padding-right: 62px;
   }
   .agenda-row.when {
     grid-template-columns: repeat(2, minmax(0, 1fr));
