@@ -121,8 +121,8 @@
   right: var(--side);
   bottom: 8svh;
   width: min(20vw, 32svh, 290px);
-  opacity: min(1, calc(var(--phone, 0) * 3));
-  transform: translate3d(calc((1 - var(--phone, 0)) * 70%), calc((1 - var(--phone, 0)) * 12%), 0) rotateY(calc((1 - var(--phone, 0)) * -50deg));
+  opacity: min(1, calc(var(--phone, 0) * 12));
+  transform: translate3d(calc((1 - var(--phone, 0)) * 150%), calc((1 - var(--phone, 0)) * 12%), 0) rotateY(calc((1 - var(--phone, 0)) * -50deg));
 }
 
 @media (max-width: 900px) {

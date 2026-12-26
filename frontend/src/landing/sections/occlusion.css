@@ -35,6 +35,9 @@
 .lp-occlusion h2 span {
   display: block;
 }
+.lp-occlusion p {
+  text-wrap: pretty;
+}
 /* Os 98% param antes do título que a captura corta ao meio. */
 .lp-occlusion-roll {
   position: relative;
