@@ -25,6 +25,7 @@ const screens = {
   ReportsPage: () => import('./reports/ReportsPage'),
   SafetyStep: () => import('./pages/SafetyStep'),
 }
+const LandingPage = lazy(() => import('./landing/LandingPage'))
 const AgendaPage = lazy(screens.AgendaPage)
 const AnamnesisStep = lazy(screens.AnamnesisStep)
 const ConsentStep = lazy(screens.ConsentStep)
@@ -71,14 +72,27 @@ function PublicOnly({ fresh, children }) {
 }
 
 export default function App() {
+  const visiting = useLocation().pathname === '/' // na página pública, as telas do sistema não são baixadas
+
   useEffect(() => {
+    if (visiting) return
     const warm = () => Object.values(screens).forEach((load) => load().catch(() => {}))
     const idle = window.requestIdleCallback ?? ((fn) => setTimeout(fn, 1500))
     idle(warm)
-  }, [])
+  }, [visiting])
 
   return (
     <Routes>
+      <Route
+        path="/"
+        element={
+          <PublicOnly>
+            <Suspense fallback={<div className="boot">Carregando…</div>}>
+              <LandingPage />
+            </Suspense>
+          </PublicOnly>
+        }
+      />
       <Route path="/entrar" element={<PublicOnly><AuthPage mode="login" /></PublicOnly>} />
       <Route path="/cadastro" element={<PublicOnly fresh><AuthPage mode="register" /></PublicOnly>} />
 

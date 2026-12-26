@@ -1,0 +1,33 @@
+// Confere a demonstração da página pública: node src/landing/journey.check.mjs
+import assert from 'node:assert/strict'
+import { OPTIONS, SPOTS, START, journeyOf, nearest, pointsOf, toggle } from './journey.js'
+
+assert.equal(new Set(SPOTS.map((s) => s.id)).size, SPOTS.length, 'lugares sem repetição')
+assert.equal(new Set(SPOTS.map((s) => s.name)).size, SPOTS.length, 'cada lugar tem nome próprio')
+for (const { id } of START) assert.ok(SPOTS.some((s) => s.id === id), id)
+
+// O toque acha o lugar mais perto e ignora o que caiu longe do rosto.
+for (const spot of SPOTS) assert.equal(nearest(spot.x + 0.005, spot.y).id, spot.id)
+assert.equal(nearest(0.02, 0.02), null)
+
+// Marcar, trocar o tratamento e tirar.
+const [{ id }] = SPOTS
+const one = toggle([], id, 'botox')
+assert.deepEqual(one, [{ id, treatment: 'botox' }])
+assert.deepEqual(toggle(one, id, 'preenchimento'), [{ id, treatment: 'preenchimento' }])
+assert.deepEqual(toggle(one, id, 'botox'), [])
+
+// O mesmo ponto vira saldo, preço e data.
+const [toxin, filler] = journeyOf(pointsOf(START), new Date(2026, 0, 1))
+assert.deepEqual([toxin.amount, toxin.left, toxin.total], [4, 96, 45000])
+assert.deepEqual([filler.amount, filler.left, filler.total], [0.4, 4.6, 120000])
+assert.equal(toxin.back.toDateString(), new Date(2026, 4, 1).toDateString())
+assert.deepEqual(journeyOf([], new Date()), [])
+
+// Com tudo marcado, nenhum saldo fica negativo, e só o preenchedor traz aviso de risco.
+for (const { key } of OPTIONS) {
+  const all = pointsOf(SPOTS.map((s) => ({ id: s.id, treatment: key })))
+  assert.ok(journeyOf(all, new Date())[0].left >= 0, key)
+  assert.equal(all.some((p) => p.risk), key === 'preenchimento')
+}
+console.log('landing: ok')
