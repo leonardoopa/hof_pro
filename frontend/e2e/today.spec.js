@@ -182,6 +182,21 @@ test.describe('celular', () => {
     await expect(panel(page, 'Clara Nunes, 11:00')).toBeInViewport()
     await expect(queue(page)).not.toContainText('Encerrado')
     await page.getByRole('button', { name: 'Mostrar 3 encerrados' }).click()
+
+  test('a tarefa do fim da fila abre onde foi tocada, já no primeiro toque', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 664 })
+    const api = await signIn(page)
+    const at = await stopClock(page, api)
+    for (const time of ['11:00', '12:00', '13:00', '14:00', '15:00', '16:00']) await book(api, at(time), { lead_name: `Visita das ${time}` })
+    const clara = await createPatient(api, 'Clara Nunes')
+    const budget = await api.post('/finance/budgets', { patient_id: clara.id, items: [{ description: 'Consulta', quantity: 1, unit: '', unit_price_cents: 80_000 }] })
+    await api.post(`/finance/budgets/${budget.id}/status`, { status: 'aprovado' })
+    await page.goto('/hoje')
+    await expect(queue(page)).toBeVisible()
+    await tasks(page).getByRole('link', { name: /Valores em aberto/ }).click()
+    await expect(panel(page, 'Valores em aberto').getByRole('link', { name: 'Clara Nunes', exact: true })).toBeInViewport({ ratio: 1 })
+  })
+
     await expect(queue(page).locator('.queue-row')).toHaveText([/Encerrado 1/, /Encerrado 2/, /Encerrado 3/, /Clara Nunes/])
   })
 })

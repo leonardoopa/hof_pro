@@ -1,5 +1,5 @@
 import { Search } from 'lucide-react'
-import { Suspense, useCallback, useEffect, useState } from 'react'
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { Outlet, useLocation, useNavigationType } from 'react-router-dom'
 import { api } from '../api/client'
 import { titleFor } from './nav'
@@ -42,8 +42,12 @@ export default function AppLayout() {
   const counts = useNavCounts(pathname)
   const [searching, openSearch, closeSearch] = useQuickSearch()
 
+  // Só outra tela começa do alto: abrir um item da mesma tela muda a navegação, não o lugar.
+  const screen = useRef(pathname)
   useEffect(() => {
     document.title = titleFor(pathname)
+    if (screen.current === pathname) return
+    screen.current = pathname
     if (navigation !== 'POP') window.scrollTo(0, 0) // ao voltar, o navegador devolve a posição
   }, [pathname, navigation])
 
