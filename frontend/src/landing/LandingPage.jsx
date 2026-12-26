@@ -1,42 +1,17 @@
-import { Check, TriangleAlert } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Check } from 'lucide-react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import LineFace from '../components/LineFace'
 import { formatBRL } from '../finance/money'
 import { MODEL_TEMPLATE } from '../planning/modelFace'
-import { describeTotals, formatAmount, totalsOf } from '../planning/regions'
-import FaceStage from './FaceStage'
 import { START, journeyOf, pointsOf, toggle } from './journey'
+import Story from './story/Story'
 import { ARE_EXAMPLES, TESTIMONIALS } from './testimonials'
 import '../styles/landing.css'
 
 const MONTHLY = 3990
 const YEARLY = 39999
-
-const longDate = (date) => date.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' })
-const monthOf = (date) => date.toLocaleDateString('pt-BR', { month: 'short', year: 'numeric' })
-
-/** O que a etiqueta de cada tratamento diz sobre o rosto em cada etapa. Sem função, o rosto aparece limpo. */
-const TAGS = {
-  estoque: (item) => `Lote ${item.lot}`,
-  termo: () => 'Termo assinado',
-  orcamento: (item) => formatBRL(item.total),
-  retorno: (item) => monthOf(item.back),
-}
-
-/** A etapa no meio da tela. No celular o rosto ocupa a metade de cima, por isso a linha de corte fica abaixo do meio. */
-function useStep(ref) {
-  const [step, setStep] = useState('inicio')
-  useEffect(() => {
-    const seen = new IntersectionObserver(
-      (entries) => entries.forEach((e) => e.isIntersecting && setStep(e.target.dataset.step)),
-      { rootMargin: '-64% 0px -35% 0px' },
-    )
-    ref.current.querySelectorAll('[data-step]:not(.lp-stage)').forEach((el) => seen.observe(el))
-    return () => seen.disconnect()
-  }, [ref])
-  return step
-}
+const PLACE = 'hofpro.landing'
 
 const Create = ({ children = 'Criar conta', className = 'primary' }) => (
   <Link to="/cadastro" className={`btn ${className}`}>
@@ -44,153 +19,74 @@ const Create = ({ children = 'Criar conta', className = 'primary' }) => (
   </Link>
 )
 
-function Step({ id, title, text, empty, children }) {
-  return (
-    <section className="lp-step" data-step={id} aria-labelledby={`etapa-${id}`}>
-      <h2 id={`etapa-${id}`}>{title}</h2>
-      <p>{text}</p>
-      <div className="lp-paper">{empty ? <p className="lp-empty">Marque um ponto no rosto para ver esta etapa.</p> : children}</div>
-    </section>
-  )
+/**
+ * O cabeçalho tem a cor da seção que passa logo abaixo dele (`data-tone`). Sobre o palco da história ele não tem fundo,
+ * porque nada rola ali: `data-pinned`.
+ */
+function useTone(ref) {
+  useLayoutEffect(() => {
+    const top = ref.current
+    const zones = [...document.querySelectorAll('main [data-tone]')]
+    function read() {
+      const edge = top.offsetHeight
+      const zone = zones.findLast((el) => el.getBoundingClientRect().top <= edge) ?? zones[0]
+      top.dataset.tone = zone.dataset.tone
+      top.classList.toggle('violet', zone.dataset.tone === 'field')
+      top.toggleAttribute('data-pinned', zone.matches('.lp-stage') && zone.getBoundingClientRect().top > -1)
+    }
+    // A história troca de cor no meio dela, um pouco depois da rolagem.
+    const change = new MutationObserver(read)
+    zones.forEach((el) => change.observe(el, { attributeFilter: ['data-tone'] }))
+    window.addEventListener('scroll', read, { passive: true })
+    window.addEventListener('resize', read)
+    read()
+    return () => {
+      change.disconnect()
+      window.removeEventListener('scroll', read)
+      window.removeEventListener('resize', read)
+    }
+  }, [ref])
 }
 
-function Journey({ points, journey }) {
-  const empty = !points.length
-  const risky = [...new Map(points.filter((p) => p.risk).map((p) => [p.region, p])).values()].at(-1)
+/**
+ * Quem recarrega volta para onde estava, e quem chega com âncora vai até ela. A página monta depois de o navegador
+ * desistir de fazer isso sozinho, porque o código dela é baixado à parte.
+ */
+function usePlace() {
+  useLayoutEffect(() => {
+    const saved = Number(sessionStorage.getItem(PLACE))
+    sessionStorage.removeItem(PLACE)
+    const [entry] = performance.getEntriesByType('navigation')
+    if (window.scrollY === 0) {
+      if (saved && entry?.type !== 'navigate') window.scrollTo(0, saved)
+      else if (window.location.hash) document.getElementById(window.location.hash.slice(1))?.scrollIntoView()
+    }
+    const keep = () => sessionStorage.setItem(PLACE, window.scrollY)
+    window.addEventListener('pagehide', keep)
+    return () => window.removeEventListener('pagehide', keep)
+  }, [])
+}
+
+/** `opening`: a abertura da história está à vista, e a ação é a dela. */
+function Header({ opening }) {
+  const top = useRef(null)
+  useTone(top)
   return (
-    <div className="lp-sheet">
-      <Step
-        id="plano"
-        empty={empty}
-        title="Toque no rosto e o ponto está marcado."
-        text="O ponto guarda região, tratamento e quantidade. Técnica, profundidade e lote entram no mesmo lugar."
-      >
-        <ul className="lp-lines">
-          {points.map((p) => (
-            <li key={p.id}>
-              <i style={{ background: `var(--t-${p.treatment})` }} />
-              <span>{p.name}</span>
-              <span>{p.label}</span>
-              <b className="num">
-                {formatAmount(p.amount)} {p.unit}
-              </b>
-            </li>
-          ))}
-        </ul>
-        <p className="lp-sum">
-          {describeTotals(totalsOf(points))} em {totalsOf(points).areas} {totalsOf(points).areas === 1 ? 'região' : 'regiões'}
-        </p>
-        {risky && (
-          <p className="lp-risk">
-            <TriangleAlert size={18} aria-hidden="true" />
-            <span>
-              <b>{risky.name}.</b> {risky.risk}
-            </span>
-          </p>
-        )}
-      </Step>
-
-      <Step
-        id="estoque"
-        empty={empty}
-        title="O lote certo baixa do estoque."
-        text="Ao marcar como aplicado, o saldo muda na hora. Lote vencido ou sem saldo é barrado antes. E, se um lote for recolhido, a lista de quem recebeu já está pronta."
-      >
-        <ul className="lp-stock">
-          {journey.map((j) => (
-            <li key={j.key}>
-              <div>
-                <strong>{j.product}</strong>
-                <span>
-                  Lote {j.lot}, vale até {j.expires}
-                </span>
-              </div>
-              <p className="figure">
-                <s>
-                  <span className="sr-only">Saldo antes: </span>
-                  {formatAmount(j.balance)}
-                </s>{' '}
-                <span className="sr-only">Saldo depois: </span>
-                {formatAmount(j.left)} {j.unit}
-              </p>
-            </li>
-          ))}
-        </ul>
-        <p className="lp-note">Lotes e saldos de exemplo.</p>
-      </Step>
-
-      <Step
-        id="termo"
-        empty={empty}
-        title="Só aparece o termo que este plano pede."
-        text="O paciente lê e assina na tela. Ficam registrados o texto assinado, a data, a hora e o IP."
-      >
-        <ul className="lp-terms">
-          {journey.map((j) => (
-            <li key={j.key}>
-              <Check size={18} aria-hidden="true" />
-              Termo de {j.term.toLowerCase()}
-            </li>
-          ))}
-        </ul>
-        <div className="lp-signature">
-          <svg viewBox="0 0 420 110" role="img" aria-label="Assinatura de exemplo">
-            <path pathLength="1" d="M22 74C40 20 66 8 62 40C58 72 34 92 40 74C48 50 82 48 88 62C92 74 74 82 78 68C82 54 100 54 104 64C108 74 116 72 122 56C126 46 132 50 130 62C128 74 140 74 148 58C154 48 162 52 158 64C156 74 168 72 176 60" />
-            <path pathLength="1" d="M204 82C208 52 216 24 226 18C234 14 232 40 220 52C236 44 250 50 246 64C242 78 258 74 266 60C272 50 282 52 278 64C274 76 290 74 298 58C304 48 312 54 308 66C306 76 330 70 396 44" />
-          </svg>
-          <p>Clara Nunes (Demo)</p>
-        </div>
-      </Step>
-
-      <Step
-        id="orcamento"
-        empty={empty}
-        title="O orçamento sai preenchido do plano."
-        text="Os itens vêm com a sua tabela, por região ou por terço do rosto. Receba em partes e estorne quando precisar, sem apagar nada."
-      >
-        <table className="lp-budget">
-          <tbody>
-            {journey.map((j) => (
-              <tr key={j.key}>
-                <th scope="row">
-                  {j.label}
-                  <span>{j.areas.join(', ')}</span>
-                </th>
-                <td className="num">{formatBRL(j.total)}</td>
-              </tr>
-            ))}
-          </tbody>
-          <tfoot>
-            <tr>
-              <th scope="row">Total</th>
-              <td className="figure">{formatBRL(journey.reduce((sum, j) => sum + j.total, 0))}</td>
-            </tr>
-          </tfoot>
-        </table>
-        <p className="lp-note">Preços de exemplo. No sistema, valem os seus.</p>
-      </Step>
-
-      <Step
-        id="retorno"
-        empty={empty}
-        title="E o retorno já tem data."
-        text="Você define o prazo de cada produto. Quando chega a hora, a mensagem abre pronta no seu WhatsApp, e quem envia é você."
-      >
-        <ul className="lp-returns">
-          {[...journey]
-            .sort((a, b) => a.back - b.back)
-            .map((j) => (
-              <li key={j.key}>
-                <span className="figure">{longDate(j.back)}</span>
-                <span>{j.label}</span>
-              </li>
-            ))}
-        </ul>
-        <p className="lp-message">
-          Olá, Clara! Tudo bem? Quando puder, podemos marcar uma avaliação de retorno. Me diga o melhor dia e horário para você.
-        </p>
-      </Step>
-    </div>
+    <header className="lp-top" ref={top}>
+      <span className="logo">HOF</span>
+      <nav aria-label="Página">
+        <a href="#dia">O dia</a>
+        <a href="#seguranca">Segurança</a>
+        <a href="#preco">Preço</a>
+        <a href="#duvidas">Dúvidas</a>
+      </nav>
+      <Link to="/cadastro" className="btn primary" style={opening ? { visibility: 'hidden' } : undefined}>
+        Criar conta
+      </Link>
+      <Link to="/entrar" className="lp-enter">
+        Entrar
+      </Link>
+    </header>
   )
 }
 
@@ -236,10 +132,10 @@ const marksOf = (marks) =>
 export default function LandingPage() {
   const [marks, setMarks] = useState(START)
   const [treatment, setTreatment] = useState('botox')
-  const story = useRef(null)
-  const step = useStep(story)
+  const [opening, setOpening] = useState(true)
   const points = useMemo(() => pointsOf(marks), [marks])
   const journey = useMemo(() => journeyOf(points, new Date()), [points])
+  usePlace()
 
   useEffect(() => {
     document.title = 'HOF PRO | Prontuário para harmonização facial'
@@ -250,42 +146,19 @@ export default function LandingPage() {
       <a className="lp-skip" href="#conteudo">
         Ir para o conteúdo
       </a>
-      <header className="lp-top violet">
-        <span className="logo">HOF</span>
-        <nav aria-label="Página">
-          <a href="#dia">O dia</a>
-          <a href="#seguranca">Segurança</a>
-          <a href="#preco">Preço</a>
-          <a href="#duvidas">Dúvidas</a>
-        </nav>
-        <Link to="/entrar" className="lp-enter">
-          Entrar
-        </Link>
-      </header>
+      <Header opening={opening} />
 
       <main id="conteudo" tabIndex={-1}>
-        <div className="lp-story" ref={story}>
-          <section className="lp-hero violet" data-step="inicio">
-            <h1>O prontuário da harmonização começa no rosto.</h1>
-            <p>Marque o ponto uma vez. Ele vira baixa no estoque, termo para assinar, orçamento e data de retorno.</p>
-            <div className="lp-act">
-              <Create />
-              <span>Grátis na fase de testes. Para cirurgiões-dentistas.</span>
-            </div>
-          </section>
-          <FaceStage
-            step={step}
-            points={points}
-            journey={journey}
-            tag={TAGS[step]}
-            treatment={treatment}
-            onTreatment={setTreatment}
-            onMark={(id) => setMarks((now) => toggle(now, id, treatment))}
-          />
-          <Journey points={points} journey={journey} />
-        </div>
+        <Story
+          points={points}
+          journey={journey}
+          treatment={treatment}
+          onTreatment={setTreatment}
+          onMark={(id) => setMarks((now) => toggle(now, id, treatment))}
+          onScene={(scene) => setOpening(scene === 'inicio')}
+        />
 
-        <section className="lp-day" id="dia">
+        <section className="lp-day" id="dia" data-tone="frame">
           <div className="lp-wrap">
             <h2>De manhã, o dia inteiro está numa tela só.</h2>
             <p>Quem vem, o que foi planejado, a alergia que importa e o que falta assinar antes de começar.</p>
@@ -296,7 +169,7 @@ export default function LandingPage() {
           </div>
         </section>
 
-        <section className="lp-safety" id="seguranca">
+        <section className="lp-safety" id="seguranca" data-tone="page">
           <div className="lp-wrap">
             <Screen name="oclusao" className="phone" width={780} height={1560} alt="Protocolo de oclusão vascular no celular: cronômetro e passos numerados." />
             <div>
@@ -315,7 +188,7 @@ export default function LandingPage() {
         </section>
 
         {TESTIMONIALS.length > 0 && (
-          <section className="lp-voices" aria-labelledby="vozes">
+          <section className="lp-voices" aria-labelledby="vozes" data-tone="soft">
             <div className="lp-wrap">
               <h2 id="vozes">Quem usa conta</h2>
               {TESTIMONIALS.map((t) => (
@@ -335,7 +208,7 @@ export default function LandingPage() {
           </section>
         )}
 
-        <section className="lp-price" id="preco">
+        <section className="lp-price" id="preco" data-tone="page">
           <div className="lp-wrap">
             <h2>Um plano, com tudo dentro.</h2>
             <div className="lp-plans">
@@ -365,7 +238,7 @@ export default function LandingPage() {
           </div>
         </section>
 
-        <section className="lp-faq" id="duvidas">
+        <section className="lp-faq" id="duvidas" data-tone="page">
           <div className="lp-wrap">
             <h2>Antes de criar a conta</h2>
             <div>
@@ -379,7 +252,7 @@ export default function LandingPage() {
           </div>
         </section>
 
-        <section className="lp-close violet">
+        <section className="lp-close violet" data-tone="field">
           <div className="lp-wrap">
             <div>
               <h2>Comece pelo próximo paciente.</h2>

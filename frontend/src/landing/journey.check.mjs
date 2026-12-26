@@ -1,14 +1,10 @@
 // Confere a demonstração da página pública: node src/landing/journey.check.mjs
 import assert from 'node:assert/strict'
-import { OPTIONS, SPOTS, START, journeyOf, nearest, pointsOf, toggle } from './journey.js'
+import { OPTIONS, SPOTS, START, journeyOf, pointsOf, rowsOf, toggle } from './journey.js'
 
 assert.equal(new Set(SPOTS.map((s) => s.id)).size, SPOTS.length, 'lugares sem repetição')
 assert.equal(new Set(SPOTS.map((s) => s.name)).size, SPOTS.length, 'cada lugar tem nome próprio')
 for (const { id } of START) assert.ok(SPOTS.some((s) => s.id === id), id)
-
-// O toque acha o lugar mais perto e ignora o que caiu longe do rosto.
-for (const spot of SPOTS) assert.equal(nearest(spot.x + 0.005, spot.y).id, spot.id)
-assert.equal(nearest(0.02, 0.02), null)
 
 // Marcar, trocar o tratamento e tirar.
 const [{ id }] = SPOTS
@@ -30,4 +26,8 @@ for (const { key } of OPTIONS) {
   assert.ok(journeyOf(all, new Date())[0].left >= 0, key)
   assert.equal(all.some((p) => p.risk), key === 'preenchimento')
 }
+
+// Lista longa: a linha "e mais N" ocupa o lugar de uma.
+assert.deepEqual(rowsOf([1, 2, 3], 3), { shown: [1, 2, 3], more: 0 })
+assert.deepEqual(rowsOf([1, 2, 3, 4], 3), { shown: [1, 2], more: 2 })
 console.log('landing: ok')

@@ -1,0 +1,91 @@
+/* A abertura: o rosto no eixo, o título dos dois lados dele na altura dos olhos. */
+.lp-hero {
+  --out: calc(1 - var(--on));
+  --in: clamp(0, calc(var(--intro) * 2.6), 1);
+  --side: min(24cqw, calc(50cqw - var(--gutter) - 290px)); /* o que sobra de cada lado da bandeja */
+  grid-template-columns: var(--side) var(--side);
+  align-content: end;
+  align-items: end;
+  justify-content: space-between;
+  padding-bottom: 28px;
+}
+.lp-hero h1 {
+  position: absolute;
+  top: var(--eyes);
+  right: var(--gutter);
+  left: var(--gutter);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: clamp(38px, 3.9vw, 76px); /* cada lado em duas linhas, sem encostar na orelha */
+  line-height: 1.04;
+  letter-spacing: -0.02em;
+  opacity: var(--in);
+  translate: 0 -50%;
+}
+.lp-hero h1 span {
+  width: 7em;
+  translate: calc((var(--out) * -5 + (1 - var(--in)) * 2) * 1vw);
+}
+.lp-hero h1 span + span {
+  width: max(var(--side), 4.4em);
+  translate: calc((var(--out) * 5 - (1 - var(--in)) * 2) * 1vw);
+}
+.lp-hero > p {
+  color: var(--muted);
+  font-size: clamp(16px, 1.25vw, 20px);
+}
+.lp-hero .lp-act {
+  gap: 10px 18px;
+  pointer-events: auto;
+}
+.lp-hero .lp-act span {
+  flex: 1 1 170px;
+  font-size: var(--text-md);
+}
+.lp-hero:not([data-seen]) .lp-act {
+  visibility: hidden;
+}
+
+@media (max-width: 900px) {
+  .lp-hero {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 10px;
+    padding: calc(var(--top) + 2px) var(--gutter) 0;
+    text-align: center;
+  }
+  .lp-hero h1 {
+    position: static;
+    display: block;
+    max-width: 13ch;
+    font-size: clamp(30px, 8.7vw, 68px);
+    translate: none;
+  }
+  .lp-hero h1 span,
+  .lp-hero h1 span + span {
+    translate: none;
+  }
+  .lp-hero > p {
+    max-width: 48ch;
+    font-size: clamp(15px, 2.3vw, 20px);
+    line-height: 1.4;
+  }
+  .lp-hero .lp-act {
+    flex-wrap: nowrap;
+    gap: 14px;
+    text-align: left;
+  }
+  .lp-hero .btn {
+    flex: none;
+    min-height: 46px;
+    padding: 8px 20px;
+  }
+  .lp-hero .lp-act span {
+    flex: 0 1 auto;
+    max-width: 21ch;
+    font-size: var(--text-sm);
+  }
+}

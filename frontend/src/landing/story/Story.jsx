@@ -1,0 +1,295 @@
+import './story.css' // antes das cenas, que mudam o que ela define
+import { useLayoutEffect, useRef, useState } from 'react'
+import { useMedia } from '../../components/useMedia'
+import { formatAmount } from '../../planning/regions'
+import { OPTIONS, SPOTS } from '../journey'
+import Portrait from '../portrait/Portrait'
+import { project } from '../portrait/geometry'
+import { TOTAL, frameAt, opening, scanAt } from '../stage/storyline'
+import { clamp01, ease, mix, span } from '../stage/timeline'
+import { useStage } from '../stage/useStage'
+import Budget from './Budget'
+import { COMPACT, Frames } from './frames'
+import Hero from './Hero'
+import Plan from './Plan'
+import Record from './Record'
+import Return from './Return'
+import Stock from './Stock'
+import Term from './Term'
+
+const REACH = 48 // px entre o toque e o lugar
+const EYES = 0.49 // altura dos olhos na foto
+const CENTER = { x: 0.496, y: 0.45 }
+
+const limit = (v, most) => Math.min(most, Math.max(-most, v))
+const px = (v) => `${v.toFixed(1)}px`
+const average = (list, key) => list.reduce((sum, item) => sum + item[key], 0) / list.length
+
+/** Escreve no estilo só o que mudou: quase todo quadro repete quase todo valor. */
+const written = new WeakMap()
+function put(el, name, value) {
+  if (!written.has(el)) written.set(el, {})
+  const now = written.get(el)
+  if (now[name] === value) return
+  now[name] = value
+  el.style.setProperty(name, value)
+}
+
+/** O lugar de repouso de um elemento no palco, sem contar transformações. */
+function restOf(el, stage) {
+  const box = { left: 0, top: 0, width: el.offsetWidth, height: el.offsetHeight }
+  for (let at = el; at && at !== stage; at = at.offsetParent) {
+    box.left += at.offsetLeft
+    box.top += at.offsetTop
+  }
+  return box
+}
+
+/** O fio solto entre um ponto e a borda mais próxima de uma caixa: a do lado, ou a de cima quando ela está embaixo dele. */
+function threadTo({ x, y }, box) {
+  if (x < box.left || x > box.right) {
+    const end = { x: x < box.left ? box.left : box.right, y: (box.top + box.bottom) / 2 }
+    const bend = (end.x - x) * 0.45
+    return `M${x} ${y}C${x + bend} ${y} ${end.x - bend} ${end.y} ${end.x} ${end.y}`
+  }
+  const end = { x: Math.min(Math.max(x, box.left + 24), box.right - 24), y: y < box.top ? box.top : box.bottom }
+  const bend = (end.y - y) * 0.45
+  return `M${x} ${y}C${x} ${y + bend} ${end.x} ${end.y - bend} ${end.x} ${end.y}`
+}
+
+/** A história presa: um palco com o retrato, os pontos e as cenas, conduzido pela rolagem. */
+export default function Story({ points, journey, treatment, onTreatment, onMark, onScene }) {
+  const wrap = useRef(null)
+  const stage = useRef(null)
+  const face = useRef(null)
+  const portrait = useRef(null)
+  const threads = useRef(null)
+  const spots = useRef(null)
+  const tray = useRef(null)
+  const narrow = useMedia(COMPACT)
+  const [frames] = useState(() => new Set())
+  const [said, setSaid] = useState('')
+  const [fresh, setFresh] = useState([])
+  const parts = useRef({ scenes: [], copy: null })
+  const rests = useRef({ size: '', boxes: new Map() })
+  const last = points.at(-1) ?? CENTER
+  const focus = useRef({ from: last, to: last, at: 0 })
+  const shown = useRef({ scene: '', open: false, places: [] })
+  const { refresh } = useStage(wrap, draw, { pointer: true, intro: 2400 })
+
+  // Pontos, tratamento ou largura mudaram: as medidas guardadas não valem mais, e o palco se redesenha.
+  useLayoutEffect(() => {
+    parts.current = {
+      copy: stage.current.querySelector('.lp-hero .lp-act'),
+      scenes: [...stage.current.querySelectorAll('[data-scene]')].map((el) => ({
+        el,
+        id: el.dataset.scene,
+        tied: [...el.querySelectorAll('[data-thread]')],
+        flying: [...el.querySelectorAll('[data-fly]')],
+      })),
+    }
+    rests.current.boxes.clear()
+    refresh()
+  })
+  useLayoutEffect(() => {
+    let mounted = true
+    document.fonts.ready.then(() => {
+      if (!mounted) return
+      rests.current.boxes.clear()
+      refresh()
+    })
+    return () => {
+      mounted = false
+    }
+  }, [refresh])
+
+  const rest = (el) => {
+    const { boxes } = rests.current
+    if (!boxes.has(el)) boxes.set(el, restOf(el, stage.current))
+    return boxes.get(el)
+  }
+
+  /** O último ponto marcado. Quando ele muda, a câmera vai até o novo em 400 ms, em vez de saltar. */
+  function follow(still) {
+    const now = focus.current
+    const time = performance.now()
+    const k = still ? 1 : ease(clamp01((time - now.at) / 400))
+    const at = { x: mix(now.from.x, now.to.x, k), y: mix(now.from.y, now.to.y, k) }
+    const moved = now.to.x !== last.x || now.to.y !== last.y
+    if (moved) focus.current = { from: at, to: last, at: time }
+    if (moved || k < 1) refresh()
+    return at
+  }
+
+  function draw({ p, px: mx, py: my, intro, still, width, height }) {
+    const size = { width, height }
+    if (rests.current.size !== `${width} ${height}`) rests.current = { size: `${width} ${height}`, boxes: new Map() }
+    const copy = rest(parts.current.copy)
+    let frame = frameAt(p, {
+      narrow,
+      still,
+      focus: follow(still),
+      top: (copy.top + copy.height + 14) / height,
+      bottom: (rest(tray.current).top - (narrow ? 4 : 12)) / height,
+      ratio: width / height,
+    })
+    if (intro < 1) frame = opening(frame, intro)
+    const { scene, scenes, field: violet } = frame
+    const eyes = (frame.pose.y + (EYES - frame.pose.fy) * frame.pose.size) * height
+
+    const pose = { ...frame.pose, yaw: limit(frame.pose.yaw + mx * 0.1, 0.35), pitch: limit(frame.pose.pitch + my * 0.05, 0.14) }
+    portrait.current.render({ ...frame, pose, width, height })
+    const { flat } = portrait.current
+    if (flat) pose.yaw = pose.pitch = 0
+
+    // Os lugares livres e a bandeja existem na abertura e no plano; os pontos marcados, em todas as cenas.
+    const { t } = scenes[scene]
+    const open = scene === 'inicio' ? 1 : scene === 'plano' ? 1 - span(t, 0.88, 0.97) : 0
+    const el = stage.current
+    put(el, '--intro', intro.toFixed(3))
+    put(el, '--open', (open * span(intro, 0.7, 1)).toFixed(3))
+    put(el, '--aside', (scene === 'inicio' || narrow ? 0 : ease(span(t, 0, 0.32))).toFixed(3))
+    put(el, '--dot', px(Math.min(22, Math.max(13, pose.size * height * 0.018))))
+    if (scene === 'inicio') put(el, '--eyes', px(eyes))
+    put(el, '--field-on', violet.toFixed(3))
+    if (shown.current.open !== open > 0) {
+      el.toggleAttribute('data-open', open > 0)
+      spots.current.inert = !open
+    }
+    const tone = violet >= 0.5 ? 'field' : 'studio'
+    if (el.dataset.tone !== tone) {
+      el.dataset.tone = tone
+      el.classList.toggle('violet', tone === 'field')
+    }
+    el.dataset.pose = JSON.stringify(pose)
+
+    const places = SPOTS.map((spot) => project(spot.x, spot.y, pose, size, flat))
+    const marked = []
+    SPOTS.forEach((spot, i) => {
+      const button = spots.current.children[i]
+      put(button, 'transform', `translate(${px(places[i].x)}, ${px(places[i].y)})`)
+      const point = points.find((item) => item.id === spot.id)
+      if (!point) return
+      marked.push({ ...places[i], treatment: point.treatment })
+      const scan = scanAt(spot)
+      const lit = scene === 'plano' && !still && !fresh.includes(spot.id) ? Math.max(1 - span(t, 0, 0.2), span(t, scan, scan + 0.05)) : 1
+      put(button, '--go', (lit * span(intro, 0.7, 1)).toFixed(3))
+    })
+
+    for (const { el: section, id } of parts.current.scenes) {
+      put(section, '--t', scenes[id].t.toFixed(4))
+      put(section, '--on', scenes[id].on.toFixed(3))
+      section.toggleAttribute('data-seen', scenes[id].on >= 0.5)
+    }
+    const { tied = [], flying = [] } = parts.current.scenes.find((s) => s.id === scene)
+    fly(flying, marked.length ? { x: average(marked, 'x'), y: average(marked, 'y') } : places[4])
+    tie(tied, marked, t, scenes[scene].on)
+
+    const info = { ...frame, pose, width, height, narrow, still, flat }
+    frames.forEach((run) => run(info))
+
+    if (shown.current.scene !== scene) {
+      // Com movimento reduzido a câmera corta de uma cena para a outra: o rosto reaparece em vez de pular.
+      if (still) face.current.animate({ opacity: [0, 1] }, 300)
+      onScene?.(scene)
+    }
+    shown.current = { scene, open: open > 0, places }
+  }
+
+  /** `data-fly`: a distância do repouso de cada peça até o meio dos pontos marcados. */
+  function fly(pieces, from) {
+    for (const el of pieces) {
+      const box = rest(el)
+      put(el, '--ox', px(from.x - box.left - box.width / 2))
+      put(el, '--oy', px(from.y - box.top - box.height / 2))
+    }
+  }
+
+  /** `data-thread`: um fio do último ponto de cada tratamento até o elemento, onde quer que ele esteja agora. */
+  function tie(elements, marked, t, on) {
+    const base = elements.length && stage.current.getBoundingClientRect()
+    ;[...threads.current.children].forEach((path, i) => {
+      const el = elements[i]
+      const from = el && marked.findLast((m) => m.treatment === el.dataset.thread)
+      put(path, 'opacity', from ? (t < 0.5 ? 1 : on).toFixed(3) : '0')
+      if (!from) return
+      const box = el.getBoundingClientRect()
+      path.setAttribute('d', threadTo(from, { left: box.left - base.left, right: box.right - base.left, top: box.top - base.top, bottom: box.bottom - base.top }))
+      put(path, 'stroke', `var(--t-${el.dataset.thread})`)
+      put(path, 'stroke-dashoffset', (1 - span(t, 0.1, 0.4)).toFixed(3))
+    })
+  }
+
+  function mark(spot) {
+    const now = points.find((p) => p.id === spot.id)
+    const option = OPTIONS.find((o) => o.key === treatment)
+    setSaid(now?.treatment === treatment ? `${spot.name}: ponto retirado` : `${spot.name}: ${option.label}, ${formatAmount(option.initial)} ${option.unit}`)
+    if (shown.current.scene === 'plano') setFresh((list) => [...new Set([...list, spot.id])])
+    onMark(spot.id)
+  }
+
+  function tap(e) {
+    const { open, places } = shown.current
+    const target = e.target.closest('a, button')
+    if (!open || (target && !spots.current.contains(target))) return
+    // Pelo teclado o clique não tem lugar na tela: vale o botão em foco.
+    if (target && e.detail === 0) return mark(SPOTS[[...spots.current.children].indexOf(target)])
+    // No celular as áreas de 44 px se cruzam: vale o lugar mais perto do dedo, e não o botão de cima.
+    const box = stage.current.getBoundingClientRect()
+    const reach = places.map(({ x, y }) => Math.hypot(e.clientX - box.left - x, e.clientY - box.top - y))
+    const nearest = Math.min(...reach)
+    if (nearest <= REACH) mark(SPOTS[reach.indexOf(nearest)])
+  }
+
+  return (
+    <Frames value={frames}>
+      <div className="lp-story" ref={wrap} style={{ height: `${(TOTAL + 1) * 100}svh` }}>
+        <div className="lp-stage violet" ref={stage} data-tone="field" onClick={tap}>
+          <div className="lp-field" />
+          <Hero />
+          <div className="lp-face" ref={face}>
+            <Portrait ref={portrait} alt="Retrato de uma mulher, de frente" onReady={refresh} />
+          </div>
+          <svg className="lp-threads" ref={threads} aria-hidden="true">
+            {OPTIONS.map((o) => (
+              <path key={o.key} pathLength="1" />
+            ))}
+          </svg>
+          <div className="lp-tray" ref={tray}>
+            <p aria-live="polite">{said || 'Toque no rosto para marcar um ponto'}</p>
+            <div className="lp-options violet" role="group" aria-label="Tratamento do próximo ponto">
+              {OPTIONS.map((o) => (
+                <button key={o.key} type="button" aria-pressed={treatment === o.key} onClick={() => onTreatment(o.key)}>
+                  <i style={{ background: o.color }} />
+                  {o.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="lp-spots violet" ref={spots} role="group" aria-label="Pontos do rosto">
+            {SPOTS.map((s) => {
+              const point = points.find((p) => p.id === s.id)
+              return (
+                <button
+                  key={s.id}
+                  type="button"
+                  aria-pressed={Boolean(point)}
+                  aria-label={point ? `${s.name}, ${point.label}` : s.name}
+                  style={point && { color: `var(--t-${point.treatment})` }}
+                >
+                  <i key={point?.treatment} />
+                </button>
+              )
+            })}
+          </div>
+          <Plan points={points} fresh={fresh} />
+          <Stock journey={journey} />
+          <Term journey={journey} />
+          <Budget journey={journey} />
+          <Return journey={journey} />
+          <Record points={points} journey={journey} />
+        </div>
+      </div>
+    </Frames>
+  )
+}

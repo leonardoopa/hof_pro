@@ -46,17 +46,6 @@ const STOCK = {
   skinbooster: { product: 'Skinbooster', term: 'Skinbooster', lot: 'SK-3350', expires: '06/2027', balance: 4, days: 90, price: 70000 },
 }
 
-/** O lugar mais perto do toque, em fração da imagem; null quando o toque foi longe de todos. */
-export function nearest(x, y, reach = 0.09) {
-  let best = null
-  let min = reach
-  for (const spot of SPOTS) {
-    const distance = Math.hypot(spot.x - x, spot.y - y)
-    if (distance < min) [best, min] = [spot, distance]
-  }
-  return best
-}
-
 /** Tocar marca; tocar de novo com o mesmo tratamento tira; com outro, troca. */
 export function toggle(marks, id, treatment) {
   const now = marks.find((m) => m.id === id)
@@ -85,3 +74,7 @@ export function journeyOf(points, today) {
     return [{ key, label, unit, color, ...stock, amount, left: round2(stock.balance - amount), areas: areas.map((r) => regionOf(r).short ?? regionOf(r).label), total: stock.price * areas.length, back }]
   })
 }
+
+/** As primeiras linhas de uma lista e quantas ficaram de fora: "e mais N" ocupa o lugar de uma. */
+export const rowsOf = (list, max) =>
+  list.length <= max ? { shown: list, more: 0 } : { shown: list.slice(0, max - 1), more: list.length - max + 1 }
