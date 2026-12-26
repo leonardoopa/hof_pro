@@ -48,7 +48,8 @@ function statusOf(plan, dirty) {
   if (dirty) return 'Alterações não salvas'
   if (!plan) return 'Plano novo'
   if (plan.applied_at) return `Aplicado em ${ddmmyyyy(plan.applied_at)}`
-  return `Salvo em ${ddmmyyyy(plan.updated_at)} às ${hhmm(plan.updated_at)}`
+  const day = ddmmyyyy(plan.updated_at)
+  return day === ddmmyyyy(new Date()) ? `Salvo hoje às ${hhmm(plan.updated_at)}` : `Salvo em ${day}`
 }
 
 /**
@@ -357,8 +358,12 @@ export default function PlanningStep() {
       setPlan(saved)
       remember(saved)
       setDirty(false)
-      refreshOverview()
       toast('Plano salvo')
+      // Os termos dependem dos tratamentos do plano: salvo ele, a ficha já sabe quais faltam.
+      refreshOverview().then((now) => {
+        const terms = now?.terms_missing.length
+        if (terms) toast(`Plano salvo. Falta assinar ${terms} ${terms === 1 ? 'termo' : 'termos'}.`, { label: 'Ir para termos', run: () => navigate('../prontuario') })
+      })
     } catch (err) {
       setError(err)
     } finally {

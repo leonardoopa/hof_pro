@@ -14,15 +14,18 @@ import PatientDataModal from './PatientDataModal'
 import PatientHeader from './PatientHeader'
 import { STEPS } from './patientSteps'
 
-/** Visão geral do paciente, relida ao trocar de etapa e quando uma etapa avisa que mudou algo (refresh). */
+/** Visão geral do paciente, relida ao trocar de etapa e quando uma etapa avisa que mudou algo (refresh, que devolve a nova). */
 function useOverview(patientId, pathname, hidden) {
   const [state, setState] = useState({ id: null, overview: null })
   const refresh = useCallback(
     () =>
       api.patients
         .overview(patientId)
-        .then((overview) => setState({ id: patientId, overview }))
-        .catch(() => {}), // sem ela a ficha funciona; o cabeçalho só não mostra alertas nem estado
+        .then((overview) => {
+          setState({ id: patientId, overview })
+          return overview
+        })
+        .catch(() => null), // sem ela a ficha funciona; o cabeçalho só não mostra alertas nem estado
     [patientId],
   )
   useEffect(() => {

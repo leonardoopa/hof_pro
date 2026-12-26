@@ -19,7 +19,7 @@ export default function TreatmentPicker({ value, onPick, title }) {
             aria-pressed={value === t.key}
             onClick={() => onPick(t.key)}
           >
-            <i /> {t.label} <small>{t.unit}</small>
+            <i aria-hidden="true" /> <span>{t.label}</span> <small>{t.unit}</small>
           </button>
         ))}
       </div>
