@@ -1,6 +1,6 @@
 /* A história presa: o palco fica na tela enquanto o elemento alto rola. De trás para a frente: estúdio, violeta, retrato,
-   fios, pontos, cenas e bandeja. As variáveis --t, --on, --open, --awake, --aside, --field-on, --intro, --eyes e
-   --dot são escritas por Story.jsx. */
+   fios, pontos, cenas e bandeja. As variáveis --t, --on, --open, --awake, --aside, --field-on, --intro, --eyes,
+   --ears e --dot são escritas por Story.jsx. */
 .lp-story {
   position: relative;
   overflow: clip;
@@ -12,9 +12,9 @@
   --aside: 0;
   --field-on: 1;
   --eyes: 46%;
+  --ears: 18cqw;
   --dot: 16px;
-  /* a cor que o olho vê com o violeta por cima do estúdio, no alto e no pé do palco */
-  --ground: color-mix(in srgb, var(--field) calc(var(--field-on) * 100%), var(--studio));
+  /* a cor que o olho vê no pé do palco, com o violeta por cima do estúdio */
   --floor: color-mix(in srgb, var(--field) calc(var(--field-on) * 100%), var(--studio-low));
   --below: calc(100svh - 100lvh); /* a barra do navegador some ao rolar, e o fundo desce com ela */
   --column: min(40vw, 660px);
@@ -46,22 +46,6 @@
   width: 100%;
   height: 100%;
   pointer-events: none;
-}
-/* no estúdio o retrato passa do alto da tela: ele e os fios se desfazem atrás do menu */
-.lp-face::after {
-  position: absolute;
-  z-index: 1;
-  inset: 0 0 auto;
-  height: calc(var(--top) + 76px);
-  background: linear-gradient(
-    var(--ground) 38%,
-    color-mix(in srgb, var(--ground) 78%, transparent) 54%,
-    color-mix(in srgb, var(--ground) 36%, transparent) 74%,
-    color-mix(in srgb, var(--ground) 9%, transparent) 90%,
-    transparent
-  );
-  content: '';
-  opacity: calc(1 - var(--field-on));
 }
 .lp-face path {
   fill: none;
@@ -153,7 +137,7 @@
   inset: 0;
   display: grid;
   align-content: center;
-  padding: 96px var(--gutter) 48px;
+  padding: calc(var(--top) + 12px) var(--gutter) 48px;
   opacity: var(--on);
   pointer-events: none;
 }
@@ -364,8 +348,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .lp-scene,
-  .lp-field,
-  .lp-face::after {
+  .lp-field {
     transition: opacity 0.3s;
   }
   .lp-spots i {

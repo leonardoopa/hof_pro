@@ -27,7 +27,7 @@ const portrait = (top, bottom, ratio, breadth) =>
 // wide: tela larga. narrow: até 900 px, com o mesmo yaw.
 const SHOTS = {
   inicio: { wide: (f, { bottom, ratio }) => portrait(0.04, bottom, ratio, 0.37), narrow: (f, { top, bottom, ratio }) => portrait(top, bottom, ratio, 0.8), light: [-0.4, -0.5, 1], field: 1 },
-  plano: { wide: () => pose(0.496, 0.5, 0.7, 0.5, 1.4, -0.24), narrow: () => pose(0.496, 0.54, 0.5, 0.25, 0.55), light: [-0.7, -0.3, 0.8], field: 0 },
+  plano: { wide: () => pose(0.496, 0.5, 0.71, 0.465, 1.22, -0.24), narrow: () => pose(0.496, 0.54, 0.5, 0.25, 0.55), light: [-0.7, -0.3, 0.8], field: 0 },
   estoque: { wide: (f) => pose(f.x, f.y, 0.29, 0.46, 1.45, 0.24), narrow: (f) => pose(f.x, f.y, 0.5, 0.28, 0.8), light: [0.8, -0.3, 0.7], field: 0 },
   termo: { wide: () => pose(0.496, 0.45, 0.71, 0.45, 1.05, -0.16), narrow: () => pose(0.496, 0.42, 0.5, 0.27, 0.6), light: [-0.2, -0.6, 1], field: 0 },
   orcamento: { wide: () => pose(0.496, 0.5, 0.28, 0.52, 1.12), narrow: () => pose(0.496, 0.5, 0.5, 0.3, 0.58), light: [0, -0.3, 1], field: 0 },

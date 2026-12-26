@@ -19,6 +19,7 @@ import Term from './Term'
 
 const REACH = 48 // px entre o toque e o lugar
 const EYES = 0.49 // altura dos olhos na foto
+const EARS = 0.281 // do eixo até a orelha, em fração da altura da foto
 const CENTER = { x: 0.496, y: 0.45 }
 
 const limit = (v, most) => Math.min(most, Math.max(-most, v))
@@ -58,7 +59,7 @@ function threadTo({ x, y }, box) {
 }
 
 /** A história presa: um palco com o retrato, os pontos e as cenas, conduzido pela rolagem. */
-export default function Story({ points, journey, treatment, onTreatment, onMark, onScene }) {
+export default function Story({ points, journey, treatment, onTreatment, onMark }) {
   const wrap = useRef(null)
   const stage = useRef(null)
   const face = useRef(null)
@@ -152,17 +153,16 @@ export default function Story({ points, journey, treatment, onTreatment, onMark,
     put(el, '--open', open.toFixed(3))
     put(el, '--aside', (scene === 'inicio' || narrow ? 0 : ease(span(t, 0, 0.32))).toFixed(3))
     put(el, '--dot', px(Math.min(22, Math.max(13, pose.size * height * 0.018))))
-    if (scene === 'inicio') put(el, '--eyes', px(eyes))
+    if (scene === 'inicio') {
+      put(el, '--eyes', px(eyes))
+      put(el, '--ears', px(EARS * frame.pose.size * height))
+    }
     put(el, '--field-on', violet.toFixed(3))
     if (shown.current.open !== open > 0) {
       el.toggleAttribute('data-open', open > 0)
       spots.current.inert = !open
     }
-    const tone = violet >= 0.5 ? 'field' : 'studio'
-    if (el.dataset.tone !== tone) {
-      el.dataset.tone = tone
-      el.classList.toggle('violet', tone === 'field')
-    }
+    el.classList.toggle('violet', violet >= 0.5)
     el.dataset.pose = JSON.stringify(pose)
 
     const places = SPOTS.map((spot) => project(spot.x, spot.y, pose, size, flat))
@@ -170,7 +170,7 @@ export default function Story({ points, journey, treatment, onTreatment, onMark,
     SPOTS.forEach((spot, i) => {
       const button = spots.current.children[i]
       put(button, 'transform', `translate(${px(places[i].x)}, ${px(places[i].y)})`)
-      put(button, 'opacity', span(places[i].y, 44, 74).toFixed(2)) // atrás do menu, o ponto some
+      put(button, 'opacity', span(places[i].y, 62, 84).toFixed(2)) // atrás do cabeçalho, o ponto some
       const point = points.find((item) => item.id === spot.id)
       if (!point) return
       marked.push({ ...places[i], treatment: point.treatment })
@@ -191,11 +191,8 @@ export default function Story({ points, journey, treatment, onTreatment, onMark,
     const info = { ...frame, pose, width, height, narrow, still, flat }
     frames.forEach((run) => run(info))
 
-    if (shown.current.scene !== scene) {
-      // Com movimento reduzido a câmera corta de uma cena para a outra: o rosto reaparece em vez de pular.
-      if (still) face.current.animate({ opacity: [0, 1] }, 300)
-      onScene?.(scene)
-    }
+    // Com movimento reduzido a câmera corta de uma cena para a outra: o rosto reaparece em vez de pular.
+    if (still && shown.current.scene !== scene) face.current.animate({ opacity: [0, 1] }, 300)
     shown.current = { scene, open: open > 0, places }
   }
 
@@ -247,7 +244,7 @@ export default function Story({ points, journey, treatment, onTreatment, onMark,
   return (
     <Frames value={frames}>
       <div className="lp-story" ref={wrap} style={{ height: `${(TOTAL + 1) * 100}svh` }}>
-        <div className="lp-stage violet" ref={stage} data-tone="field" onClick={tap}>
+        <div className="lp-stage violet" ref={stage} onClick={tap}>
           <div className="lp-field" />
           <Hero />
           <div className="lp-face" ref={face}>
