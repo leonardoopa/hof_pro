@@ -47,10 +47,13 @@ void main() {
   vec4 skin = texture2D(photo, uv);
   // O recorte da foto deixou uma poeira quase transparente em volta, que o giro estica.
   skin *= smoothstep(.15, .35, skin.a);
-  vec4 around = .25 * (texture2D(photo, uv + vec2(PX.x, 0.)) + texture2D(photo, uv - vec2(PX.x, 0.))
-    + texture2D(photo, uv + vec2(0., PX.y)) + texture2D(photo, uv - vec2(0., PX.y)));
+  vec4 a = texture2D(photo, uv + vec2(PX.x, 0.)), b = texture2D(photo, uv - vec2(PX.x, 0.));
+  vec4 c = texture2D(photo, uv + vec2(0., PX.y)), d = texture2D(photo, uv - vec2(0., PX.y));
+  vec4 around = .25 * (a + b + c + d);
   // A nitidez fica fora do contorno, onde o vizinho transparente viraria um fio claro.
   vec3 color = skin.rgb + (skin.rgb - around.rgb) * .9 * step(.9, around.a);
+  // Nunca mais claro que os vizinhos, senão a borda da mandíbula ganha um halo. Para o escuro não há teto: cílio e cabelo seguem nítidos.
+  color = min(color, max(skin.rgb, max(max(a.rgb, b.rgb), max(c.rgb, d.rgb))));
   color *= max(.34, 1. + lit * (dot(normalize(facing), normalize(light)) - .72));
   gl_FragColor = vec4(clamp(color, 0., skin.a), skin.a) * (1. - smoothstep(.86, 1., uv.y));
 }`
@@ -80,7 +83,7 @@ function programOf(gl, fragment) {
   gl.bindAttribLocation(program, 0, 'place')
   gl.bindAttribLocation(program, 1, 'normal')
   gl.linkProgram(program)
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return null
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return { program }
   const names = Array.from({ length: gl.getProgramParameter(program, gl.ACTIVE_UNIFORMS) }, (_, i) => gl.getActiveUniform(program, i).name)
   return { program, at: Object.fromEntries(names.map((name) => [name, gl.getUniformLocation(program, name)])) }
 }
@@ -102,9 +105,13 @@ function textureOf(gl, image) {
 export function createRenderer(canvas, image) {
   const gl = canvas.getContext('webgl')
   if (!gl || gl.isContextLost()) return null
-  const skin = programOf(gl, SKIN)
-  const ink = programOf(gl, INK)
-  if (!skin || !ink) return null
+  const programs = [SKIN, INK].map((fragment) => programOf(gl, fragment))
+  const [skin, ink] = programs
+  const drop = () => programs.forEach(({ program }) => gl.deleteProgram(program))
+  if (!skin.at || !ink.at) {
+    drop()
+    return null
+  }
 
   const texture = textureOf(gl, image)
   const buffers = []
@@ -170,8 +177,7 @@ export function createRenderer(canvas, image) {
     dispose() {
       buffers.forEach((buffer) => gl.deleteBuffer(buffer))
       gl.deleteTexture(texture)
-      gl.deleteProgram(skin.program)
-      gl.deleteProgram(ink.program)
+      drop()
     },
   }
 }
