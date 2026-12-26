@@ -1,5 +1,5 @@
 import { Archive, Plus, Search, Users } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../api/client'
 import ErrorList from '../components/ErrorList'
@@ -48,32 +48,37 @@ export default function PatientsPage() {
   const [query, setQuery] = useState('')
   const [archived, setArchived] = useState(false)
   const [patients, setPatients] = useState(null)
+  const [answered, setAnswered] = useState('') // a busca que a lista em tela responde: a digitada chega antes da resposta
+  const [version, setVersion] = useState(0) // muda para reler a lista
   const [error, setError] = useState(null)
   const [creating, setCreating] = useState(null) // o que o cadastro já traz preenchido
   const [hasProducts, setHasProducts] = useState(false)
-
-  const load = useCallback(
-    (q, showArchived) =>
-      api.patients
-        .list(q, showArchived)
-        .then((rows) => {
-          setPatients(rows)
-          setError(null)
-        })
-        .catch(setError),
-    [],
-  )
 
   useEffect(() => {
     api.inventory.products().then((rows) => setHasProducts(rows.length > 0)).catch(() => {})
   }, [])
 
   useEffect(() => {
-    const timer = setTimeout(() => load(query, archived), query ? 250 : 0) // espera só enquanto a pessoa digita
-    return () => clearTimeout(timer)
-  }, [query, archived, load])
+    let stale = false
+    const load = () =>
+      api.patients.list(query, archived).then(
+        (rows) => {
+          if (stale) return
+          setPatients(rows)
+          setAnswered(query.trim())
+          setError(null)
+        },
+        (e) => !stale && setError(e),
+      )
+    const timer = setTimeout(load, query ? 250 : 0) // espera só enquanto a pessoa digita
+    return () => {
+      stale = true
+      clearTimeout(timer)
+    }
+  }, [query, archived, version])
 
   const typed = query.trim()
+  const starting = patients?.length === 0 && !typed && !answered && !archived // conta ainda sem paciente nenhum
   const show = (next) => {
     setPatients(null) // a lista anterior não pode aparecer como resultado da nova
     setArchived(next)
@@ -90,12 +95,14 @@ export default function PatientsPage() {
         <div>
           <h1>Pacientes</h1>
           <p className="page-says" role="status">
-            {patients ? patientsSentence(patients, { query: typed, archived }) : !error && 'Carregando…'}
+            {patients ? patientsSentence(patients, { query: answered, archived }) : !error && 'Carregando…'}
           </p>
         </div>
-        <button type="button" className="btn primary thumb" onClick={() => setCreating({})}>
-          <Plus size={17} aria-hidden="true" /> Novo paciente
-        </button>
+        {!starting && (
+          <button type="button" className="btn primary thumb" onClick={() => setCreating({})}>
+            <Plus size={17} aria-hidden="true" /> Novo paciente
+          </button>
+        )}
       </div>
 
       <div className="toolbar">
@@ -121,14 +128,12 @@ export default function PatientsPage() {
       <ErrorList error={error} />
       {!patients && !error && <Skeleton rows={6} />}
 
-      {patients && patients.length === 0 && !query && !archived && (
-        <Onboarding hasProducts={hasProducts} onNewPatient={() => setCreating({})} onDemoLoaded={() => load('', false)} />
-      )}
+      {starting && <Onboarding hasProducts={hasProducts} onNewPatient={() => setCreating({})} onDemoLoaded={() => setVersion((n) => n + 1)} />}
 
-      {patients?.length === 0 && typed && (
+      {patients?.length === 0 && typed && answered && (
         <div className="empty patient-none">
           <p>
-            Nenhum paciente {archived && 'arquivado '}com “{typed}”.
+            Nenhum paciente {archived && 'arquivado '}com “{answered}”.
           </p>
           <button type="button" className="btn primary" onClick={() => setCreating(typedPatient(typed))}>
             <Plus size={17} aria-hidden="true" /> Cadastrar {typed}
@@ -140,7 +145,7 @@ export default function PatientsPage() {
           )}
         </div>
       )}
-      {patients?.length === 0 && !typed && archived && (
+      {patients?.length === 0 && !typed && !answered && archived && (
         <div className="empty">
           <p>Nenhum paciente arquivado.</p>
         </div>
@@ -166,7 +171,7 @@ export default function PatientsPage() {
           ))}
         </div>
       )}
-      {narrow && !archived && !typed && patients?.length > 0 && toArchived}
+      {narrow && !archived && !typed && patients && toArchived}
 
       {creating && (
         <PatientDataModal

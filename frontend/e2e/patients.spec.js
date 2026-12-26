@@ -58,8 +58,60 @@ test('sem ninguém entre os ativos, a mesma busca vale para os arquivados', asyn
   await expect(page.getByText('Nenhum paciente com “Rita”.')).toBeVisible()
 })
 
+test('limpar a busca que não achou ninguém não mostra os primeiros passos a quem já tem pacientes', async ({ page }) => {
+  const api = await signIn(page)
+  await createPatient(api, 'Ana Prado')
+  await page.goto('/pacientes')
+  await search(page).fill('zzz')
+  await expect(page.getByText('Nenhum paciente com “zzz”.')).toBeVisible()
+  await page.route('**/api/patients*', async (route) => {
+    await new Promise((done) => setTimeout(done, 400))
+    await route.continue()
+  })
+  await search(page).fill('')
+  expect(await page.getByRole('heading', { name: 'Primeiros passos' }).count(), 'enquanto a lista não chega').toBe(0)
+  await expect(person(page, 'Ana Prado')).toBeVisible()
+})
+
+test('resposta atrasada de uma busca antiga não troca o resultado da atual', async ({ page }) => {
+  const api = await signIn(page)
+  for (const name of ['Ana Prado', 'Antônio Reis']) await createPatient(api, name)
+  await page.goto('/pacientes')
+  await expect(person(page, 'Antônio Reis')).toBeVisible()
+  let late
+  await page.route(/\/api\/patients\?.*q=an(&|$)/, async (route) => {
+    await new Promise((done) => (late = done))
+    await route.continue()
+  })
+  await search(page).fill('an')
+  await expect.poll(() => Boolean(late)).toBe(true)
+  await search(page).fill('ana')
+  await expect(page.getByText('1 paciente encontrado.')).toBeVisible()
+  const answer = page.waitForResponse(/q=an(&|$)/)
+  late()
+  await (await answer).finished()
+  await expect(person(page, 'Ana Prado')).toBeVisible()
+  expect(await person(page, 'Antônio Reis').count()).toBe(0)
+  await expect(page.getByText('1 paciente encontrado.')).toBeVisible()
+})
+
 test.describe('celular', () => {
   test.use(PHONE)
+
+  test('conta nova: um "Novo paciente" só, em destaque nos primeiros passos', async ({ page }) => {
+    await signIn(page)
+    await page.goto('/pacientes')
+    await expect(page.getByRole('heading', { name: 'Primeiros passos' })).toBeVisible()
+    const add = page.getByRole('button', { name: 'Novo paciente' })
+    await expect(add).toHaveCount(1)
+    await expect(add).toBeInViewport({ ratio: 1 })
+    await expect(add).toHaveClass(/primary/)
+    await expect(page.locator('.main .btn.primary')).toHaveCount(1)
+    await expect(page.getByRole('listitem').filter({ has: add }), 'é o primeiro passo').toHaveText(/Cadastrar paciente/)
+    await expect(page.locator('.onboarding-steps li').first()).toContainText('Cadastrar paciente')
+    await add.click()
+    await expect(page.getByRole('dialog', { name: 'Novo paciente' })).toBeVisible()
+  })
 
   test('a lista começa alto, cadastrar fica no polegar e os arquivados vão para o fim', async ({ page }) => {
     const errors = collectPageErrors(page)
@@ -78,6 +130,15 @@ test.describe('celular', () => {
     await expect(person(page, 'Ana Prado')).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
     expect(errors).toEqual([])
+  })
+
+  test('com todos arquivados, ainda se chega a eles', async ({ page }) => {
+    const api = await signIn(page)
+    const rita = await createPatient(api, 'Rita Lopes')
+    await api.post(`/patients/${rita.id}/archive`)
+    await page.goto('/pacientes')
+    await page.getByRole('button', { name: 'Ver arquivados' }).click()
+    await expect(person(page, 'Rita Lopes')).toBeVisible()
   })
 
   test('com muita gente, o último da lista não fica atrás do botão', async ({ page }) => {
