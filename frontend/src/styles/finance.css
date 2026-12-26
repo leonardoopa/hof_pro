@@ -514,52 +514,6 @@
   background: var(--surface);
 }
 
-/* escolha do paciente, no orçamento avulso */
-.fin-search {
-  flex: none;
-  max-width: none;
-}
-.fin-patients {
-  display: grid;
-  gap: 2px;
-  max-height: 236px;
-  padding: 2px;
-  overflow-y: auto;
-}
-.fin-patient {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  min-height: 46px;
-  padding: 8px 12px;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: none;
-  text-align: left;
-  transition: background-color var(--dur);
-}
-.fin-patient strong {
-  flex: 1;
-  font-weight: var(--weight-medium);
-}
-.fin-patient span {
-  color: var(--muted);
-  font-size: var(--text-md);
-}
-.fin-patient:hover:not(:disabled) {
-  background: var(--surface-soft);
-}
-.fin-patient[aria-pressed='true'] {
-  background: var(--primary-soft);
-}
-.fin-patient > svg {
-  flex: none;
-  color: var(--primary-strong);
-}
-.fin-patient:disabled {
-  cursor: not-allowed;
-}
-
 @media (max-width: 700px) {
   /* duas linhas, cada uma com a sua divisão: nome e quanto falta; dados e situação */
   .budget-row {

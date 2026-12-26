@@ -1,8 +1,8 @@
 import { Search, UserPlus } from 'lucide-react'
-import { useId, useState } from 'react'
-import LineFace from '../components/LineFace'
-import { findPatients, recentPatients } from '../components/quickFind'
+import { useEffect, useId, useState } from 'react'
 import { faceMapPoints } from '../planning/faceMap'
+import LineFace from './LineFace'
+import { findPatients, recentPatients } from './quickFind'
 import Shortcuts from './Shortcuts'
 
 const SHOWN = 5
@@ -17,10 +17,10 @@ function Option({ id, selected, onPick, children }) {
 }
 
 /** Busca pelo nome, telefone ou CPF. Sem nada digitado, os pacientes abertos há pouco ficam à mão. */
-function PatientSearch({ patients, canBeNew, autoFocus, onPick }) {
+function PatientSearch({ query, patients, canBeNew, autoFocus, onType, onPick }) {
   const id = useId()
-  const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
+  const [early, setEarly] = useState(false) // Enter apertado antes de a lista chegar: vale quando ela chega
   const [recent] = useState(recentPatients)
   const typed = query.trim()
   const found = typed ? findPatients(typed, patients ?? [], SHOWN) : []
@@ -31,11 +31,16 @@ function PatientSearch({ patients, canBeNew, autoFocus, onPick }) {
   const current = Math.min(active, options.length - 1)
   const lately = typed ? [] : findPatients('', patients ?? [], 3, recent)
 
+  useEffect(() => {
+    if (early && patients) options[current]?.pick()
+  }, [early, patients])
+
   const onKeyDown = (e) => {
     const step = { ArrowDown: 1, ArrowUp: -1 }[e.key]
     if (e.key === 'Enter' && typed) {
-      e.preventDefault() // Enter escolhe; quem agenda é o botão
-      options[current]?.pick()
+      e.preventDefault() // Enter escolhe; quem envia o formulário é o botão
+      if (patients) options[current]?.pick()
+      else setEarly(true)
     } else if (step && options.length) {
       e.preventDefault()
       setActive((current + step + options.length) % options.length)
@@ -52,8 +57,9 @@ function PatientSearch({ patients, canBeNew, autoFocus, onPick }) {
           className="input"
           value={query}
           onChange={(e) => {
-            setQuery(e.target.value)
+            onType(e.target.value)
             setActive(0)
+            setEarly(false)
           }}
           onKeyDown={onKeyDown}
           placeholder="Nome, telefone ou CPF"
@@ -79,7 +85,7 @@ function PatientSearch({ patients, canBeNew, autoFocus, onPick }) {
           ))}
         </ul>
       )}
-      {typed && patients && !options.length && <p className="field-hint">Nenhum paciente ativo com esse nome.</p>}
+      {typed && !options.length && <p className="field-hint">{patients ? 'Nenhum paciente ativo com esse nome.' : 'Carregando seus pacientes…'}</p>}
       {lately.length > 0 && (
         <Shortcuts label="Abertos há pouco" options={lately.map((p) => [p.id, p.full_name])} onPick={(picked) => onPick(patients.find((p) => p.id === picked))} />
       )}
@@ -87,15 +93,18 @@ function PatientSearch({ patients, canBeNew, autoFocus, onPick }) {
   )
 }
 
-/** De quem é o horário. `value`: nulo (a escolher), { id, full_name, phone, map } de quem tem ficha ou { full_name, phone }
-    de quem ainda não tem. */
+/** De quem é o horário ou o orçamento. `value`: nulo ou { typed } enquanto falta escolher, { id, full_name, phone, map } de
+    quem tem ficha ou, com `canBeNew`, { full_name, phone } de quem ainda não tem. */
 export default function PatientField({ value, onChange, patients, canBeNew, autoFocus }) {
   const [touched, setTouched] = useState(false) // só depois de uma escolha o foco segue de um campo para o outro
   const change = (next) => {
     setTouched(true)
     onChange(next)
   }
-  if (!value) return <PatientSearch patients={patients} canBeNew={canBeNew} autoFocus={autoFocus || touched} onPick={change} />
+  if (!value || value.typed) {
+    const type = (typed) => onChange(typed.trim() ? { typed } : null)
+    return <PatientSearch query={value?.typed ?? ''} patients={patients} canBeNew={canBeNew} autoFocus={autoFocus || touched} onType={type} onPick={change} />
+  }
   if (value.id) {
     return (
       <div className="field">

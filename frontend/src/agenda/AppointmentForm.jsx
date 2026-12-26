@@ -3,13 +3,14 @@ import { useEffect, useState } from 'react'
 import { api } from '../api/client'
 import ErrorList from '../components/ErrorList'
 import Modal from '../components/Modal'
+import PatientField from '../components/PatientField'
+import { namedPatient } from '../components/quickFind'
+import Shortcuts from '../components/Shortcuts'
 import { useMedia } from '../components/useMedia'
 import { fromDay } from '../today/dates'
 import { nameOf } from './AppointmentBlock'
 import { addDays, dayTitle, durationText, startsOf } from './grid'
-import PatientField from './PatientField'
 import { hhmm, iso } from './schedule'
-import Shortcuts from './Shortcuts'
 
 const DURATIONS = [15, 20, 30, 40, 45, 60, 75, 90, 105, 120, 150, 180, 240]
 const KINDS = ['Avaliação', 'Toxina', 'Preenchimento', 'Revisão', 'Retorno'].map((kind) => [kind, kind])
@@ -42,6 +43,7 @@ function useBooked(day, ownId) {
 export default function AppointmentForm({ initial, now, onClose, onSaved }) {
   const editing = Boolean(initial.id)
   const start = new Date(initial.starts_at)
+  const canBeNew = !initial.patient_id
   const [who, setWho] = useState(() => whoOf(initial))
   const [day, setDay] = useState(iso(start))
   const [from, setFrom] = useState(hhmm(start))
@@ -68,11 +70,16 @@ export default function AppointmentForm({ initial, now, onClose, onSaved }) {
 
   const submit = async (e) => {
     e.preventDefault()
-    if (!who) return setError({ messages: ['Escolha o paciente, ou digite o nome de quem ainda não tem ficha.'] })
-    if (!who.id && !who.full_name.trim()) return setError({ messages: ['Escreva o nome do paciente novo.'] })
+    const typed = who?.typed?.trim()
+    const person = typed ? namedPatient(typed, patients ?? []) : who
+    if (!person) {
+      const ask = typed ? `Escolha na lista quem é “${typed}”${canBeNew ? ', ou “Paciente novo”' : ''}.` : 'Escolha o paciente, ou digite o nome de quem ainda não tem ficha.'
+      return setError({ messages: [ask] })
+    }
+    if (!person.id && !person.full_name.trim()) return setError({ messages: ['Escreva o nome do paciente novo.'] })
     const body = { starts_at: begins.toISOString(), ends_at: ends.toISOString(), kind }
     if (!initial.hidden) body.notes = notes // com os dados ocultos ela não veio: mandar vazio apagaria a que está guardada
-    Object.assign(body, who.id ? { patient_id: who.id } : { patient_id: null, lead_name: who.full_name, lead_phone: who.phone })
+    Object.assign(body, person.id ? { patient_id: person.id } : { patient_id: null, lead_name: person.full_name, lead_phone: person.phone })
     setBusy(true)
     setError(null)
     try {
@@ -88,7 +95,7 @@ export default function AppointmentForm({ initial, now, onClose, onSaved }) {
     <Modal title={editing ? 'Mudar agendamento' : 'Novo agendamento'} className="agenda-window" closable onClose={onClose}>
       <form className="agenda-form" onSubmit={submit}>
         <ErrorList error={error} />
-        <PatientField value={who} onChange={setWho} patients={patients} canBeNew={!initial.patient_id} autoFocus={mouse && !editing} />
+        <PatientField value={who} onChange={setWho} patients={patients} canBeNew={canBeNew} autoFocus={mouse && !editing} />
 
         <div className="agenda-row when">
           <label className="field">

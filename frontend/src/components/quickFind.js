@@ -59,9 +59,19 @@ export function quickFind(query, { patients, screens, recent = [] }) {
   return [...matches(query, patients, STEPS).slice(0, MAX_PATIENTS), ...pages.map(page)]
 }
 
-/** Só pacientes, para escolher de quem é o horário. Sem nada digitado, os abertos há pouco (`recent`). */
+const reachable = (patients) => patients.filter((p) => !p.anonymized_at)
+
+/** Só pacientes, para escolher de quem é o horário ou o orçamento; quem teve os dados ocultos fica de fora. Sem nada
+    digitado, os abertos há pouco (`recent`). */
 export const findPatients = (query, patients, max = MAX_PATIENTS, recent = []) =>
-  (words(query).length ? matches(query, patients, []).map((found) => found.patient) : seen(recent, patients)).slice(0, max)
+  (words(query).length ? matches(query, reachable(patients), []).map((found) => found.patient) : seen(recent, reachable(patients))).slice(0, max)
+
+/** Quem tem exatamente o nome digitado, se for uma pessoa só. Nulo quando ainda falta escolher. */
+export function namedPatient(typed, patients) {
+  const name = words(typed).join(' ')
+  const same = name ? reachable(patients).filter((p) => words(p.full_name).join(' ') === name) : []
+  return same.length === 1 ? same[0] : null
+}
 
 /** Pacientes abertos nesta aba, do mais novo ao mais antigo. Guarda só o número da ficha, e some ao fechar a aba. */
 export function recentPatients() {

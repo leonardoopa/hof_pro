@@ -139,6 +139,43 @@ test('sem paciente escolhido o formulário diz o que falta e não perde o resto'
   await expect(form.getByLabel('Procedimento')).toHaveValue('Retorno')
 })
 
+test('o nome inteiro digitado vale como escolha; pela metade, o aviso diz o que escolher', async ({ page }) => {
+  const api = await signIn(page)
+  await stopClock(page, api)
+  for (const name of ['Clara Nunes', 'Clara Dias']) await createPatient(api, name)
+  await page.goto('/agenda')
+  await page.getByRole('button', { name: 'Agendar', exact: true }).click()
+  const form = newForm(page)
+  const who = form.getByRole('combobox', { name: 'Paciente' })
+  await who.fill('clara')
+  await expect(form.getByRole('listbox', { name: 'Pacientes encontrados' }).getByRole('option')).toHaveCount(3)
+  await form.getByRole('button', { name: 'Agendar', exact: true }).click()
+  await expect(form.getByRole('alert')).toContainText('Escolha na lista quem é “clara”, ou “Paciente novo”.')
+  await expect(who).toHaveValue('clara')
+  await who.fill('clara nunes')
+  await form.getByRole('button', { name: 'Agendar', exact: true }).click()
+  await expect(page.getByText(/^Agendado: Clara Nunes,/)).toBeVisible()
+})
+
+test('Enter antes de a lista de pacientes chegar escolhe quando ela chega', async ({ page }) => {
+  const api = await signIn(page)
+  await createPatient(api, 'Clara Nunes')
+  await page.goto('/agenda')
+  let arrive
+  await page.route('**/api/patients?*', async (route) => {
+    await new Promise((done) => (arrive = done))
+    await route.continue()
+  })
+  await page.getByRole('button', { name: 'Agendar', exact: true }).click()
+  const form = newForm(page)
+  await form.getByRole('combobox', { name: 'Paciente' }).fill('clara')
+  await page.keyboard.press('Enter')
+  await expect(form.getByText('Carregando seus pacientes…')).toBeVisible()
+  arrive()
+  await expect(form.getByRole('button', { name: 'Trocar' })).toBeVisible()
+  await expect(form.getByText('Clara Nunes')).toBeVisible()
+})
+
 test('confirmação pelo WhatsApp sem citar o procedimento; situação muda e dá para desfazer', async ({ page }) => {
   const api = await signIn(page)
   const at = await stopClock(page, api)
