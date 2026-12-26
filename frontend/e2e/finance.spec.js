@@ -1,6 +1,6 @@
 // Financeiro: o mês em uma frase, as abas no endereço, a lista que abre pela linha toda e o orçamento no celular.
 import { expect, test } from '@playwright/test'
-import { PHONE, blockFaceDetection, collectPageErrors, createPatient, createPlan, expectAtThumb, signIn } from './helpers.js'
+import { PHONE, blockFaceDetection, collectPageErrors, createPatient, createPlan, expectAtThumb, holdRequests, signIn } from './helpers.js'
 
 test.use({ timezoneId: 'America/Sao_Paulo' })
 
@@ -169,6 +169,27 @@ test('orçamento novo: o paciente é buscado como na agenda', async ({ page }) =
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(row(page, 'Clara Nunes')).toContainText('R$ 250,00')
   expect(errors).toEqual([])
+})
+
+test('o que se digita durante o "Salvando…" fica no orçamento, por salvar', async ({ page }) => {
+  const api = await signIn(page)
+  const patient = await createPatient(api, 'Clara Nunes')
+  const items = [{ description: 'Avaliação', quantity: 1, unit_price_cents: 25000 }]
+  const budget = await api.post('/finance/budgets', { patient_id: patient.id, plan_id: null, items, discount_cents: 0, notes: '' })
+  await page.goto(`/financeiro?orcamento=${budget.id}`)
+  const dialog = page.getByRole('dialog')
+  const save = await holdRequests(page, 'PUT', `**/api/finance/budgets/${budget.id}`)
+  await dialog.getByLabel('Observações (opcional)').fill('Paga em duas vezes')
+  await dialog.getByRole('button', { name: 'Salvar alterações' }).click()
+  await expect(dialog.getByRole('button', { name: 'Salvando…' })).toBeVisible()
+  await dialog.getByLabel('Desconto em reais').fill('50,00')
+  save.release()
+  await expect(page.getByText('Alterações salvas.')).toBeVisible()
+  await expect(dialog.getByLabel('Desconto em reais')).toHaveValue('50,00')
+  await expect(dialog.getByRole('button', { name: 'Aprovar' })).toBeDisabled()
+  await dialog.getByRole('button', { name: 'Salvar alterações' }).click()
+  await expect(dialog.getByRole('button', { name: 'Aprovar' })).toBeEnabled()
+  expect((await api.get(`/finance/budgets/${budget.id}`)).total_cents).toBe(20000)
 })
 
 test.describe('voltar no navegador fecha o orçamento', () => {

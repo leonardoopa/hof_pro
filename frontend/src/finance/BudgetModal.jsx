@@ -499,7 +499,12 @@ export default function BudgetModal({ budgetId = null, initialWarnings = [], onC
     setRows(undoThird(rows, last.previousRows).map((r) => (r.id && !live.has(r.id) ? { ...r, id: null } : r)))
     setSwaps((prev) => prev.slice(0, -1))
   }
-  const dirty = editable && ((isNew && Boolean(who?.id)) || snapshot(rows, discount, notes) !== baseline)
+  const typed = snapshot(rows, discount, notes)
+  const dirty = editable && ((isNew && Boolean(who?.id)) || typed !== baseline)
+  const onScreen = useRef(typed)
+  useEffect(() => {
+    onScreen.current = typed
+  })
   const { items, errors, bad } = buildItems(rows)
 
   // Prévia do total no rascunho; o servidor recalcula ao salvar.
@@ -537,17 +542,24 @@ export default function BudgetModal({ budgetId = null, initialWarnings = [], onC
     return true
   }
 
+  /** O orçamento guardado entra na tela. O que foi digitado enquanto o servidor respondia fica onde está, por salvar. */
+  function settle(b) {
+    if (onScreen.current === typed) return apply(b)
+    setBudget(b)
+    setBaseline(typed)
+  }
+
   async function create() {
-    const typed = who?.typed?.trim()
-    const patient = typed ? namedPatient(typed, patients ?? []) : who
-    if (!patient) return setError({ messages: [typed ? `Escolha na lista quem é “${typed}”.` : 'Escolha o paciente do orçamento.'] })
+    const name = who?.typed?.trim()
+    const patient = name ? namedPatient(name, patients ?? []) : who
+    if (!patient) return setError({ messages: [name ? `Escolha na lista quem é “${name}”.` : 'Escolha o paciente do orçamento.'] })
     if (!checkForm()) return
     const b = await run(() =>
       api.finance.createBudget({ patient_id: patient.id, plan_id: null, items, discount_cents: discountCents, notes: notes.trim() }),
     )
     if (!b) return
     setId(b.id)
-    apply(b)
+    settle(b)
     setShowErrors(false)
     onChanged()
     notify('Orçamento criado como rascunho.')
@@ -557,7 +569,7 @@ export default function BudgetModal({ budgetId = null, initialWarnings = [], onC
     if (!checkForm()) return
     const b = await run(() => api.finance.updateBudget(id, { items, discount_cents: discountCents, notes: notes.trim() }))
     if (!b) return
-    apply(b)
+    settle(b)
     setShowErrors(false)
     onChanged()
     notify('Alterações salvas.')
