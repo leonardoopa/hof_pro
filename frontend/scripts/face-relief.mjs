@@ -26,8 +26,8 @@ const dome = (d2) => Math.sqrt(Math.max(0, 1 - d2))
 
 function headAt(x, y) {
   const skull = -5 + 10.45 * dome(((x - 374) / 240) ** 2 + ((y - 415) / 352) ** 2)
-  const neck = -5.5 + 5 * dome(((x - 374) / (150 + 0.6 * Math.max(0, y - 720))) ** 2)
-  return mix(skull, neck, smoothstep(700, 790, y))
+  const neck = -1.7 + 1.7 * dome(((x - 374) / (200 + 0.6 * Math.max(0, y - 720))) ** 2)
+  return mix(skull, neck, smoothstep(640, 710, y))
 }
 
 function depthAt(x, y) {

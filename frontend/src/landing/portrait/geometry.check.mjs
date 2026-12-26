@@ -29,6 +29,10 @@ const narrowing = (y) => {
 }
 assert.ok(narrowing(0.98) > 0.98 && narrowing(0.3) < 0.96)
 
+// Virado, o contorno do pescoço desce da mandíbula sem quina: a borda anda quase igual de cima a baixo.
+const drift = [0.79, 0.82, 0.85, 0.88].map((y) => project(0.302, y, { ...front, yaw: 0.3 }, stage).x - project(0.302, y, front, stage).x)
+assert.ok(Math.max(...drift) - Math.min(...drift) < 20, `pescoço: ${drift.map(Math.round)}`)
+
 // Sem relevo, a conta é a do retângulo da foto.
 const box = boxOf(front, stage)
 assert.ok(gap(project(0, 0, front, stage, true), { x: box.left, y: box.top }) < 0.01)
