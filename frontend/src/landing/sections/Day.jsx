@@ -24,7 +24,7 @@ const UNDER_TAG = [1080, 295, 233, 61]
 // A câmera chega em `from`, fica até `to` e nesse tempo ainda vira `drift` graus. O fim no celular é o `ending`.
 const SHOTS = [
   { from: 0, to: 0.05, at: [0, 0, WIDTH, HEIGHT], wide: [0.2, 0.4, 1.02, 1.1], narrow: [-0.35, 0.14, 1.75, 0.62], tilt: [58, 0, -26], drift: 0 },
-  { from: 0.2, to: 0.32, at: BEATS[0].piece, wide: [0.42, 0.12, 0.92, 0.92], narrow: [0.05, 0.12, 0.95, 0.66], tilt: [16, 24, -5], drift: 5 },
+  { from: 0.2, to: 0.32, at: BEATS[0].piece, wide: [0.42, 0.12, 0.92, 0.92], narrow: [0.05, 0.17, 0.95, 0.67], tilt: [16, 24, -5], drift: 5 },
   { from: 0.42, to: 0.54, at: BEATS[1].piece, wide: [0.06, 0.1, 0.6, 0.72], narrow: [0.05, 0.12, 0.95, 0.66], tilt: [3, 20, -4], drift: 5 },
   { from: 0.63, to: 0.75, at: BEATS[2].piece, wide: [0.08, 0.2, 0.54, 0.84], narrow: [0.05, 0.12, 0.95, 0.66], tilt: [-14, 22, 4], drift: 5 },
   { from: 0.9, to: 1, at: [0, 0, WIDTH, HEIGHT], wide: [0.05, 0.13, 0.78, 0.95], tilt: [0, 0, 0], drift: 0 },
