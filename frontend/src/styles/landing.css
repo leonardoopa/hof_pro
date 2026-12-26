@@ -445,6 +445,9 @@
   :root:has(.lp) {
     scroll-padding-top: 74px;
   }
+  .lp-top::before {
+    inset: calc(6px + env(safe-area-inset-top)) calc(var(--gutter) - 12px) 6px;
+  }
   .lp-top nav {
     display: none;
   }
@@ -485,9 +488,6 @@
 @media (max-width: 700px) {
   .lp-top {
     gap: 8px;
-  }
-  .lp-top::before {
-    inset: calc(6px + env(safe-area-inset-top)) calc(var(--gutter) - 12px) 6px;
   }
   .lp .lp-top :is(.btn, .lp-enter) {
     padding-inline: 12px;
