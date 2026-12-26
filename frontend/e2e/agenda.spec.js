@@ -176,6 +176,23 @@ test('Enter antes de a lista de pacientes chegar escolhe quando ela chega', asyn
   await expect(form.getByText('Clara Nunes')).toBeVisible()
 })
 
+test('CPF que ninguém tem não vira o telefone do paciente novo', async ({ page }) => {
+  await signIn(page).then((api) => createPatient(api, 'Clara Nunes'))
+  await page.goto('/agenda')
+  await page.getByRole('button', { name: 'Agendar', exact: true }).click()
+  const form = newForm(page)
+  const who = form.getByRole('combobox', { name: 'Paciente' })
+  await who.fill('529.982.247-25')
+  await form.getByRole('option', { name: 'Paciente novo', exact: true }).click()
+  await expect(form.getByLabel('Telefone')).toHaveValue('')
+  await expect(form.getByLabel('Nome')).toBeFocused()
+
+  await form.getByRole('button', { name: 'Buscar nos cadastrados' }).click()
+  await who.fill('(11) 98888-7777')
+  await form.getByRole('option', { name: 'Paciente novo: (11) 98888-7777' }).click()
+  await expect(form.getByLabel('Telefone')).toHaveValue('(11) 98888-7777')
+})
+
 test('confirmação pelo WhatsApp sem citar o procedimento; situação muda e dá para desfazer', async ({ page }) => {
   const api = await signIn(page)
   const at = await stopClock(page, api)

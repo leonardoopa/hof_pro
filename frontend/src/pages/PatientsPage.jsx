@@ -9,6 +9,7 @@ import Skeleton from '../components/Skeleton'
 import { NARROW, useMedia } from '../components/useMedia'
 import { faceMapPoints } from '../planning/faceMap'
 import { ageFrom } from './age'
+import { isTypedCpf } from './cpf'
 import PatientDataModal from './PatientDataModal'
 import { byLetter, patientsSentence } from './patientIndex'
 
@@ -39,8 +40,12 @@ function PatientRow({ patient }) {
   )
 }
 
-/** O que a pessoa digitou na busca, já no campo certo do cadastro: com letra é nome, só número é telefone. */
-const typedPatient = (text) => (text.includes('@') ? { email: text } : /\p{L}/u.test(text) ? { full_name: text } : { phone: text })
+/** O que a pessoa digitou na busca, já no campo certo do cadastro: com letra é nome; só número, CPF ou telefone. */
+const typedPatient = (text) => {
+  if (text.includes('@')) return { email: text }
+  if (/\p{L}/u.test(text)) return { full_name: text }
+  return isTypedCpf(text) ? { cpf: text } : { phone: text }
+}
 
 export default function PatientsPage() {
   const navigate = useNavigate()

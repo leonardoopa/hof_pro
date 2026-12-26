@@ -20,6 +20,13 @@ function checkDigit(digits) {
   return rest === 10 ? 0 : rest
 }
 
+/** O número digitado numa busca é um CPF? Com os pontos e o traço dele, sim; só com dígitos, quando os verificadores conferem
+    (um celular com DDD também tem 11). */
+export function isTypedCpf(text) {
+  const typed = text.trim()
+  return /^\d{3}[. ]?\d{3}[. ]?\d{3}[- ]?\d{2}$/.test(typed) && (/\D/.test(typed) || isValidCpf(typed))
+}
+
 /** Mesma regra do backend: 11 dígitos, verificadores certos e nada de sequência repetida (111.111.111-11). */
 export function isValidCpf(text) {
   const d = onlyDigits(text)
