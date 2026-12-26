@@ -130,7 +130,7 @@ export default function Story({ points, journey, treatment, onTreatment, onMark,
       still,
       focus: follow(still),
       top: (copy.top + copy.height + 14) / height,
-      bottom: (rest(tray.current).top - (narrow ? 4 : 12)) / height,
+      bottom: (rest(tray.current).top - (narrow ? 10 : 12)) / height,
       ratio: width / height,
     })
     if (intro < 1) frame = opening(frame, intro)
@@ -144,10 +144,12 @@ export default function Story({ points, journey, treatment, onTreatment, onMark,
 
     // Os lugares livres e a bandeja existem na abertura e no plano; os pontos marcados, em todas as cenas.
     const { t } = scenes[scene]
-    const open = scene === 'inicio' ? 1 : scene === 'plano' ? 1 - span(t, 0.88, 0.97) : 0
+    const open = scene === 'inicio' || (scene === 'plano' && still) ? 1 : scene === 'plano' ? 1 - span(t, 0.88, 0.97) : 0
+    const awake = span(intro, 0.7, 1) // os pontos e a bandeja chegam depois da luz
     const el = stage.current
     put(el, '--intro', intro.toFixed(3))
-    put(el, '--open', (open * span(intro, 0.7, 1)).toFixed(3))
+    put(el, '--awake', awake.toFixed(3))
+    put(el, '--open', open.toFixed(3))
     put(el, '--aside', (scene === 'inicio' || narrow ? 0 : ease(span(t, 0, 0.32))).toFixed(3))
     put(el, '--dot', px(Math.min(22, Math.max(13, pose.size * height * 0.018))))
     if (scene === 'inicio') put(el, '--eyes', px(eyes))
@@ -168,12 +170,13 @@ export default function Story({ points, journey, treatment, onTreatment, onMark,
     SPOTS.forEach((spot, i) => {
       const button = spots.current.children[i]
       put(button, 'transform', `translate(${px(places[i].x)}, ${px(places[i].y)})`)
+      put(button, 'opacity', span(places[i].y, 44, 74).toFixed(2)) // atrás do menu, o ponto some
       const point = points.find((item) => item.id === spot.id)
       if (!point) return
       marked.push({ ...places[i], treatment: point.treatment })
       const scan = scanAt(spot)
       const lit = scene === 'plano' && !still && !fresh.includes(spot.id) ? Math.max(1 - span(t, 0, 0.2), span(t, scan, scan + 0.05)) : 1
-      put(button, '--go', (lit * span(intro, 0.7, 1)).toFixed(3))
+      put(button, '--go', (lit * awake).toFixed(3))
     })
 
     for (const { el: section, id } of parts.current.scenes) {
@@ -249,12 +252,12 @@ export default function Story({ points, journey, treatment, onTreatment, onMark,
           <Hero />
           <div className="lp-face" ref={face}>
             <Portrait ref={portrait} alt="Retrato de uma mulher, de frente" onReady={refresh} />
+            <svg ref={threads} aria-hidden="true">
+              {OPTIONS.map((o) => (
+                <path key={o.key} pathLength="1" />
+              ))}
+            </svg>
           </div>
-          <svg className="lp-threads" ref={threads} aria-hidden="true">
-            {OPTIONS.map((o) => (
-              <path key={o.key} pathLength="1" />
-            ))}
-          </svg>
           <div className="lp-tray" ref={tray}>
             <p aria-live="polite">{said || 'Toque no rosto para marcar um ponto'}</p>
             <div className="lp-options violet" role="group" aria-label="Tratamento do próximo ponto">

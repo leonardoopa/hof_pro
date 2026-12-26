@@ -67,12 +67,11 @@ function usePlace() {
   }, [])
 }
 
-/** `opening`: a abertura da história está à vista, e a ação é a dela. */
-function Header({ opening }) {
-  const top = useRef(null)
-  useTone(top)
+/** `data-opening`: a abertura da história está à vista, e o "Criar conta" é o dela. */
+function Header({ ref }) {
+  useTone(ref)
   return (
-    <header className="lp-top" ref={top}>
+    <header className="lp-top" ref={ref} data-opening="">
       <span className="logo">HOF</span>
       <nav aria-label="Página">
         <a href="#dia">O dia</a>
@@ -80,7 +79,7 @@ function Header({ opening }) {
         <a href="#preco">Preço</a>
         <a href="#duvidas">Dúvidas</a>
       </nav>
-      <Link to="/cadastro" className="btn primary" style={opening ? { visibility: 'hidden' } : undefined}>
+      <Link to="/cadastro" className="btn primary">
         Criar conta
       </Link>
       <Link to="/entrar" className="lp-enter">
@@ -132,7 +131,7 @@ const marksOf = (marks) =>
 export default function LandingPage() {
   const [marks, setMarks] = useState(START)
   const [treatment, setTreatment] = useState('botox')
-  const [opening, setOpening] = useState(true)
+  const top = useRef(null)
   const points = useMemo(() => pointsOf(marks), [marks])
   const journey = useMemo(() => journeyOf(points, new Date()), [points])
   usePlace()
@@ -146,7 +145,7 @@ export default function LandingPage() {
       <a className="lp-skip" href="#conteudo">
         Ir para o conteúdo
       </a>
-      <Header opening={opening} />
+      <Header ref={top} />
 
       <main id="conteudo" tabIndex={-1}>
         <Story
@@ -155,7 +154,7 @@ export default function LandingPage() {
           treatment={treatment}
           onTreatment={setTreatment}
           onMark={(id) => setMarks((now) => toggle(now, id, treatment))}
-          onScene={(scene) => setOpening(scene === 'inicio')}
+          onScene={(scene) => top.current.toggleAttribute('data-opening', scene === 'inicio')}
         />
 
         <section className="lp-day" id="dia" data-tone="frame">

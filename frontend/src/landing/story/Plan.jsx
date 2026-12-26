@@ -8,7 +8,7 @@ import './plan.css'
 
 /** `fresh` são os pontos marcados com o plano à vista: a linha deles já entra acesa. */
 export default function Plan({ points, fresh }) {
-  const short = useMedia('(max-width: 900px) and (max-height: 800px)')
+  const short = useMedia('(max-height: 720px), (max-width: 900px) and (max-height: 800px)')
   // Ficam os últimos marcados, na ordem em que a malha desce.
   const { shown, more } = rowsOf([...points].reverse(), short ? 3 : 6)
   const rows = shown.map((p) => ({ ...p, at: scanAt(p) })).sort((a, b) => a.at - b.at)

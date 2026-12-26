@@ -25,11 +25,11 @@
 }
 .lp-hero h1 span {
   width: 7em;
-  translate: calc((var(--out) * -5 + (1 - var(--in)) * 2) * 1vw);
+  translate: calc((var(--out) * -5 + (1 - var(--in))) * 1vw);
 }
 .lp-hero h1 span + span {
   width: max(var(--side), 4.4em);
-  translate: calc((var(--out) * 5 - (1 - var(--in)) * 2) * 1vw);
+  translate: calc((var(--out) * 5 - (1 - var(--in))) * 1vw);
 }
 .lp-hero > p {
   color: var(--muted);
@@ -40,8 +40,9 @@
   pointer-events: auto;
 }
 .lp-hero .lp-act span {
-  flex: 1 1 170px;
-  font-size: var(--text-md);
+  flex: 1 1 156px;
+  font-size: var(--text-sm);
+  text-wrap: balance;
 }
 .lp-hero:not([data-seen]) .lp-act {
   visibility: hidden;
@@ -86,6 +87,14 @@
   .lp-hero .lp-act span {
     flex: 0 1 auto;
     max-width: 21ch;
-    font-size: var(--text-sm);
+  }
+}
+@media (max-width: 900px) and (max-height: 480px) {
+  .lp-hero h1 {
+    max-width: none;
+    font-size: 30px;
+  }
+  .lp-hero > p {
+    display: none;
   }
 }

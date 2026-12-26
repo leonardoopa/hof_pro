@@ -134,6 +134,9 @@
 .lp-top a:not(.btn):hover {
   background: color-mix(in srgb, var(--text) 12%, transparent);
 }
+.lp-top[data-opening] .btn {
+  visibility: hidden;
+}
 .lp-top .lp-enter {
   border: 1px solid var(--line-strong);
 }
