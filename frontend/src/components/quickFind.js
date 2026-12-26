@@ -20,7 +20,7 @@ const row = (patient, step) => ({
 const page = (screen) => ({ key: screen.to, to: screen.to, label: screen.label, screen })
 
 /** Cada palavra digitada tem de começar uma palavra do nome; uma delas pode ser a etapa ("ana evol"). */
-function matchName(patient, typed) {
+function matchName(patient, typed, steps = STEPS) {
   const name = words(patient.full_name)
   let step = null
   let named = false
@@ -29,7 +29,7 @@ function matchName(patient, typed) {
       named = true
       continue
     }
-    const found = !step && word.length >= 3 && STEPS.find((s) => starts(words(s.label), word))
+    const found = !step && word.length >= 3 && steps.find((s) => starts(words(s.label), word))
     if (!found) return null
     step = found
   }
@@ -41,20 +41,27 @@ function matchNumber(patient, number) {
   return found ? { ...row(patient), rank: 0 } : null
 }
 
+function matches(query, patients, steps) {
+  const typed = words(query)
+  const number = /\p{L}/u.test(query) ? '' : digits(query)
+  const match = number ? (p) => number.length >= 3 && matchNumber(p, number) : (p) => matchName(p, typed, steps)
+  const found = typed.length ? patients.map(match).filter(Boolean) : []
+  return found.sort((a, b) => a.rank - b.rank || a.label.localeCompare(b.label, 'pt-BR'))
+}
+
+const seen = (ids, patients) => ids.map((id) => patients.find((p) => p.id === id)).filter(Boolean)
+
 /** [{ key, to, label, step?, patient? | screen? }]. Sem nada digitado: os pacientes abertos há pouco e as telas. */
 export function quickFind(query, { patients, screens, recent = [] }) {
   const typed = words(query)
-  if (!typed.length) {
-    const seen = recent.map((id) => patients.find((p) => p.id === id)).filter(Boolean)
-    return [...seen.map((p) => row(p)), ...screens.map(page)]
-  }
-  const number = /\p{L}/u.test(query) ? '' : digits(query)
-  const match = number ? (p) => number.length >= 3 && matchNumber(p, number) : (p) => matchName(p, typed)
-  const found = patients.map(match).filter(Boolean)
-  found.sort((a, b) => a.rank - b.rank || a.label.localeCompare(b.label, 'pt-BR'))
+  if (!typed.length) return [...seen(recent, patients).map((p) => row(p)), ...screens.map(page)]
   const pages = screens.filter((s) => typed.every((word) => starts(words(s.label), word)))
-  return [...found.slice(0, MAX_PATIENTS), ...pages.map(page)]
+  return [...matches(query, patients, STEPS).slice(0, MAX_PATIENTS), ...pages.map(page)]
 }
+
+/** Só pacientes, para escolher de quem é o horário. Sem nada digitado, os abertos há pouco (`recent`). */
+export const findPatients = (query, patients, max = MAX_PATIENTS, recent = []) =>
+  (words(query).length ? matches(query, patients, []).map((found) => found.patient) : seen(recent, patients)).slice(0, max)
 
 /** Pacientes abertos nesta aba, do mais novo ao mais antigo. Guarda só o número da ficha, e some ao fechar a aba. */
 export function recentPatients() {

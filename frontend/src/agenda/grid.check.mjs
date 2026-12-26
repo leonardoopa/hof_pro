@@ -1,6 +1,6 @@
 // node src/agenda/grid.check.mjs
 import assert from 'node:assert/strict'
-import { agendaSentence, firstFree, hoursOf, lanesOf, nowOffset, place, slotAt, weekOf, weekTitle } from './grid.js'
+import { agendaSentence, dayRows, durationText, firstFree, freeOf, hoursOf, lanesOf, nowOffset, place, slotAt, startsOf, weekOf, weekTitle } from './grid.js'
 
 const at = (day, time) => new Date(`${day}T${time}:00`)
 const appt = (id, day, from, to, extra) => ({ id, starts_at: at(day, from).toISOString(), ends_at: at(day, to).toISOString(), status: 'agendado', patient_id: 1, ...extra })
@@ -55,5 +55,34 @@ assert.equal(
   agendaSentence([appt(1, d, '09:00', '10:00'), appt(2, d, '16:00', '17:00'), appt(3, d, '17:00', '18:00'), appt(4, d, '18:00', '19:00', { status: 'cancelado' })], now),
   '3 atendimentos, 2 a confirmar e 1 sem registro.',
 )
+
+// Trechos livres do dia, das 8h às 20h, de meia hora ou mais. Hoje, da próxima meia hora em diante; dia que passou não tem.
+const gaps = (day, items, at_ = now) => freeOf(at(day, '00:00'), items, at_).map((g) => [time(g.from), time(g.to)])
+const next = '2026-12-28'
+assert.deepEqual(gaps(next, []), [['08:00', '20:00']])
+assert.deepEqual(gaps(next, [appt(1, next, '09:00', '10:20'), appt(2, next, '10:40', '12:00'), appt(3, next, '15:00', '16:00', { status: 'cancelado' })]), [['08:00', '09:00'], ['12:00', '20:00']])
+assert.deepEqual(gaps(next, [appt(1, next, '07:00', '08:30'), appt(2, next, '19:00', '21:00')]), [['08:30', '19:00']])
+assert.deepEqual(gaps(d, booked, at(d, '09:05')), [['09:30', '10:00'], ['12:00', '20:00']])
+assert.deepEqual(gaps(d, [], at(d, '19:40')), [])
+assert.deepEqual(gaps('2026-12-23', []), [])
+
+// O dia em ordem para a lista: quem já começou, a marca do agora, e só então o que está livre.
+const rowsOf = (day, items, at_) => dayRows(at(day, '00:00'), items, at_).map((r) => (r.kind === 'visit' ? r.item.id : r.kind === 'now' ? 'agora' : `livre ${time(r.from)}`))
+assert.deepEqual(rowsOf(d, booked, at(d, '10:00')), [1, 2, 'agora', 3, 'livre 12:00', 4])
+assert.deepEqual(rowsOf(next, [appt(1, next, '09:00', '20:00')], now), ['livre 08:00', 1])
+assert.deepEqual(rowsOf('2026-12-23', [appt(1, '2026-12-23', '09:00', '10:00')], now), [1])
+assert.deepEqual(rowsOf(d, [], at(d, '21:00')), ['agora'])
+
+// Inícios livres para uma duração: o começo do trecho e cada meia hora dele em que ela cabe inteira.
+const starts = (minutes, items = booked, at_ = at(d, '09:05'), day = d) => startsOf(at(day, '00:00'), items, at_, minutes)
+assert.deepEqual(starts(30).slice(0, 4), ['09:30', '12:00', '12:30', '13:00'])
+assert.deepEqual(starts(60).slice(0, 2), ['12:00', '12:30'])
+assert.equal(starts(60).at(-1), '19:00')
+assert.deepEqual(starts(30, [appt(1, next, '08:00', '10:20'), appt(2, next, '11:30', '20:00')], now, next), ['10:20', '10:30', '11:00'])
+assert.deepEqual(starts(60, [], at(d, '19:30')), [])
+
+// Duração como se fala, sem separar o número da unidade.
+assert.deepEqual([20, 60, 90, 120, 135].map((m) => durationText(m).replaceAll('\u00a0', ' ')), ['20 min', '1 h', '1 h 30', '2 h', '2 h 15'])
+assert.ok(!durationText(90).includes(' '))
 
 console.log('grid.check ok')
