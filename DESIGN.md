@@ -317,6 +317,10 @@ Três larguras mudam a composição:
 A página não rola de lado em 390 px. Em tela de toque, os alvos têm 44 px e os campos usam letra de 16 px, para o iPhone não aproximar a tela.
 
 ### Named Rules
+**Regra do polegar.** No celular, a ação principal de uma tela de lista fica presa acima da barra de baixo, à direita, com ícone e palavra (`.btn.thumb`); a página ganha espaço no fim para a última linha não ficar atrás dela. Se a tela vazia já traz a ação no meio, ela não se repete ali.
+
+**Regra do toque.** Tocar mostra; só um botão com nome muda alguma coisa. Todo gesto (passar o dedo na agenda, por exemplo) tem um botão à vista que faz o mesmo. Nada que encerre ou apague aparece embaixo do dedo que acabou de tocar.
+
 **Regra da folha.** O trabalho acontece na folha, e a moldura só navega. Seção é título e fio. `.card` existe para um objeto separado de verdade e nunca vai dentro de outro cartão.
 
 **Regra do papel claro.** O tema escuro vale só na tela, dentro de `@media screen`. Documento para imprimir usa a peça `Sheet` (`frontend/src/components/Sheet.jsx`), sai em cores claras com qualquer tema escolhido, mantém a cor dos pontos e deixa menu, barra e botões de fora. Os documentos montados no servidor (`backend/api/printing.py`) repetem a mesma folha.
@@ -348,11 +352,13 @@ Firmes e baixos, sem relevo.
 - **Hover / Focus:** o principal escurece para `primary-strong`; os outros ganham borda violeta e fundo névoa. O foco pelo teclado é um contorno de 2 px afastado 2 px. Ao apertar, o botão desce 1 px.
 - **Secondary / Ghost:** o comum tem borda e fundo de folha; o suave (`soft`) tem fundo `primary-soft`; o discreto (`ghost`) só tem texto. `danger` é o comum com texto vermelho.
 - **No campo violeta:** o principal vira branco com texto violeta, e os outros, um véu branco sobre o violeta.
-- Cada superfície tem um botão principal: um na folha e, se houver item aberto, um no campo. A ação de linha mais usada fica à vista; as outras vão para as reticências (`ActionMenu`).
+- Cada superfície tem um botão principal: um na folha e, se houver item aberto, um no campo. A ação de linha mais usada fica à vista; as outras vão para as reticências (`ActionMenu`), que abrem para cima quando não cabem embaixo.
+- Quando a tela tem uma sequência, o botão em destaque é o próximo passo dela, e muda junto: no planejamento, salvar, marcar como aplicado, começar outro.
 
 ### Chips
 - **Style:** pílula de 12 px com peso 600, fundo suave e texto forte do mesmo tom. Estados `ok`, `warn` e `danger`.
 - **State:** o filtro (`.filter`) é uma pílula com borda; escolhido, perde a borda e ganha `primary-soft`, com `aria-pressed`.
+- **No celular:** os filtros da tela (`.filters.scroll`) e os atalhos de um campo (`.shortcuts`) ficam numa linha só, que rola de lado até a borda e se apaga nela, para se ver que continua.
 
 ### Cards / Containers
 - **Corner Style:** 16 px.
@@ -363,11 +369,12 @@ Firmes e baixos, sem relevo.
 ### Inputs / Fields
 - **Style:** fundo de folha, borda `line-strong`, 12 px de canto, 44 px de altura, rótulo de 13 px em cima.
 - **Focus:** borda violeta e anel de 3 px na mesma cor, a 26%.
-- **Error / Disabled:** borda vermelha e a mensagem embaixo, com ícone; desligado perde opacidade.
+- **Error / Disabled:** borda vermelha e a mensagem embaixo, com ícone; desligado perde opacidade. O aviso do que falta diz o quê e leva até lá.
+- **Paciente:** toda janela que pergunta de quem é usa `PatientField`: os abertos há pouco, a busca por nome, telefone ou CPF e, depois de escolher, o rosto com os pontos e "Trocar".
 
 ### Navigation
 - **Style:** item com ícone e nome, 44 px de altura, sobre a moldura. O atual ganha o fundo do campo, com canto de 12 px. Contador só onde algo pede ação, em vermelho.
-- **Mobile:** barra embaixo com o nome sob cada ícone; o atual ganha uma pílula atrás do ícone.
+- **Mobile:** barra embaixo com o nome sob cada ícone; o atual ganha uma pílula atrás do ícone. Na folha "Mais", toda ação tem nome, e "Fechar" fica onde estava o botão que a abriu.
 
 ### Lists and tables
 - Lista é linha com fio, sem caixa. Em cada linha: o número de longe, o rosto pequeno quando há mapa, o nome, o apoio embaixo e o estado à direita.
@@ -395,7 +402,7 @@ De 0,12 a 0,25 s, com uma curva só (`cubic-bezier(0.2, 0.7, 0.2, 1)`), para mos
 - **Use** as variáveis de `tokens.css` em toda cor, para os dois temas e o papel saírem certos.
 - **Mostre** na tela vazia o que vai aparecer ali e a ação que começa.
 - **Escreva** o botão com verbo claro e repita o verbo no aviso: "Salvar" gera "Salvo".
-- **Confira** cada tela em 390 px, no tema escuro e só com o teclado antes de entregar.
+- **Confira** cada tela em 390 × 664 (celular com as barras do navegador à vista), no tema escuro e só com o teclado antes de entregar.
 
 ### Don't:
 - **Não pinte** uma área de violeta sem o rosto, nem para dar destaque.

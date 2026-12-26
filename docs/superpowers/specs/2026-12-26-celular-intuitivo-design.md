@@ -69,7 +69,20 @@ Título com o nome; dia, hora, procedimento, situação e observação. Primeiro
 
 - "Agendar" com palavra em Hoje; "Novo paciente", "Novo orçamento" e a ação do estoque no polegar.
 - Pacientes: a lista começa mais alto. Folha "Mais": perfil, tema e sair com texto. Financeiro: filtros em uma linha que rola.
-- Entrar leva à tela pedida, e não sempre a Hoje.
+- Entrar leva à tela pedida, e não sempre a Hoje. Sessão vencida diz o que houve; sem conexão ao abrir, a conta continua e há "Tentar de novo".
+
+### O que o percurso completo mostrou depois
+
+Feito com uma conta nova, do cadastro ao orçamento, em 390 × 664:
+
+- **Planejamento:** os cinco tratamentos cabem à vista, sem rolar de lado. O botão em destaque é o próximo passo do plano: salvar, marcar como aplicado ou começar outro. Ao salvar, a tela diz quantos termos faltam assinar e leva até eles.
+- **Anamnese:** "Faltam 15 perguntas de saúde" vira botão e leva à primeira sem resposta, à descrição vazia ou à assinatura.
+- **Hoje e Retornos:** revisão e retorno são agendados na própria linha; valor em aberto abre o orçamento. Tocar numa tarefa do fim da fila não joga mais a página para o alto.
+- **Paciente numa janela:** agendamento e orçamento usam a mesma busca. O nome inteiro digitado já vale como escolha.
+- **Folha "Mais":** "Sair" ficava embaixo do dedo que abre a folha. No lugar dele há "Fechar".
+- **Menus de reticências:** um componente só, que abre para cima perto da barra de baixo.
+- **Protocolo de oclusão:** recarregar a página no meio da emergência não perde os sinais marcados nem o cronômetro. Fica só na aba do navegador e some ao sair.
+- **Conta nova:** um "Novo paciente" só, no primeiro dos primeiros passos.
 
 ## Fora daqui
 
