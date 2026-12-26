@@ -95,7 +95,7 @@ export default function AppointmentForm({ initial, now, onClose, onSaved }) {
     <Modal title={editing ? 'Mudar agendamento' : 'Novo agendamento'} className="agenda-window" closable onClose={onClose}>
       <form className="agenda-form" onSubmit={submit}>
         <ErrorList error={error} />
-        <PatientField value={who} onChange={setWho} patients={patients} canBeNew={canBeNew} autoFocus={mouse && !editing} />
+        <PatientField value={who} onChange={setWho} patients={patients} canBeNew={canBeNew} fixed={initial.hidden} autoFocus={mouse && !editing} />
 
         <div className="agenda-row when">
           <label className="field">

@@ -253,6 +253,7 @@ test('paciente arquivado ou com dados ocultos continua no agendamento ao mudar o
   }
   await move('Paula Arquivada', '16:00')
   await expect(form.getByText('Paula Arquivada')).toBeVisible()
+  await expect(form.getByRole('button', { name: 'Trocar' })).toBeVisible()
   await expect(form.getByText(/das 16:00 às 16:30/)).toBeVisible() // o fim acompanha o início
   await form.getByRole('button', { name: 'Salvar' }).click()
   await expect(block(page, 'Paula Arquivada')).toContainText('16:00')
@@ -260,6 +261,7 @@ test('paciente arquivado ou com dados ocultos continua no agendamento ao mudar o
   await move('Paciente com dados ocultos', '17:00')
   await expect(form.getByRole('button', { name: 'Observações' })).toHaveCount(0)
   await expect(form.getByLabel('Observações')).toHaveCount(0)
+  await expect(form.getByRole('button', { name: 'Trocar' }), 'a observação guardada iria para outra pessoa').toHaveCount(0)
   await form.getByRole('button', { name: 'Salvar' }).click()
   await expect(block(page, 'Paciente com dados ocultos')).toContainText('17:00')
   await api.post(`/patients/${hidden.id}/reveal`)

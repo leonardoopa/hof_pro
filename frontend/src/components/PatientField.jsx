@@ -100,8 +100,9 @@ function PatientSearch({ query, patients, canBeNew, autoFocus, onType, onPick })
 }
 
 /** De quem é o horário ou o orçamento. `value`: nulo ou { typed } enquanto falta escolher, { id, full_name, phone, map } de
-    quem tem ficha ou, com `canBeNew`, { full_name, phone } de quem ainda não tem. */
-export default function PatientField({ value, onChange, patients, canBeNew, autoFocus }) {
+    quem tem ficha ou, com `canBeNew`, { full_name, phone } de quem ainda não tem. `fixed`: já escolhido, e não se troca (com
+    os dados ocultos, a observação guardada iria para outra pessoa sem ninguém ver). */
+export default function PatientField({ value, onChange, patients, canBeNew, fixed, autoFocus }) {
   const [touched, setTouched] = useState(false) // só depois de uma escolha o foco segue de um campo para o outro
   const change = (next) => {
     setTouched(true)
@@ -119,9 +120,11 @@ export default function PatientField({ value, onChange, patients, canBeNew, auto
           <LineFace size="mini" points={faceMapPoints(value.map)} />
           <strong>{value.full_name}</strong>
           <span>{value.phone}</span>
-          <button type="button" className="btn small" autoFocus={touched} onClick={() => change(null)}>
-            Trocar
-          </button>
+          {!fixed && (
+            <button type="button" className="btn small" autoFocus={touched} onClick={() => change(null)}>
+              Trocar
+            </button>
+          )}
         </div>
       </div>
     )
