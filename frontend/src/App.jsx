@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect } from 'react'
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { useAuth } from './auth/AuthContext'
 import AppLayout from './components/AppLayout'
 import AuthPage from './pages/AuthPage'
@@ -40,16 +40,34 @@ const RecordPage = lazy(screens.RecordPage)
 const ReportsPage = lazy(screens.ReportsPage)
 const SafetyStep = lazy(screens.SafetyStep)
 
-function Protected({ children }) {
-  const { user, loading } = useAuth()
-  if (loading) return <div className="boot">Carregando…</div>
-  return user ? children : <Navigate to="/entrar" replace />
+/** O que há antes de saber de quem é a sessão: carregando ou, sem resposta do servidor, o aviso e outra tentativa. */
+function Boot() {
+  const { error, retry } = useAuth()
+  if (!error) return <div className="boot">Carregando…</div>
+  return (
+    <div className="boot" role="alert">
+      <p>{error.status ? 'O servidor não respondeu.' : error.message}</p>
+      <button type="button" className="btn primary" onClick={retry}>
+        Tentar de novo
+      </button>
+    </div>
+  )
 }
 
-function PublicOnly({ children }) {
-  const { user, loading } = useAuth()
-  if (loading) return <div className="boot">Carregando…</div>
-  return user ? <Navigate to="/hoje" replace /> : children
+/** Sem sessão, a entrada guarda o endereço pedido. Quem escolheu sair começa do início. */
+function Protected({ children }) {
+  const { user, loading, error, ended } = useAuth()
+  const { pathname, search } = useLocation()
+  if (loading || error) return <Boot />
+  return user ? children : <Navigate to="/entrar" replace state={ended === 'saiu' ? null : { from: pathname + search }} />
+}
+
+/** Entrar leva ao endereço pedido; conta nova (`fresh`) começa do início, porque o endereço era de outra pessoa. */
+function PublicOnly({ fresh, children }) {
+  const { user, loading, error } = useAuth()
+  const { state } = useLocation()
+  if (loading || error) return <Boot />
+  return user ? <Navigate to={(!fresh && state?.from) || '/hoje'} replace /> : children
 }
 
 export default function App() {
@@ -62,7 +80,7 @@ export default function App() {
   return (
     <Routes>
       <Route path="/entrar" element={<PublicOnly><AuthPage mode="login" /></PublicOnly>} />
-      <Route path="/cadastro" element={<PublicOnly><AuthPage mode="register" /></PublicOnly>} />
+      <Route path="/cadastro" element={<PublicOnly fresh><AuthPage mode="register" /></PublicOnly>} />
 
       <Route element={<Protected><AppLayout /></Protected>}>
         <Route path="/hoje" element={<TodayPage />} />

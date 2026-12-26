@@ -1,6 +1,6 @@
 import { Eye, EyeOff } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import ErrorList from '../components/ErrorList'
 import LineFace from '../components/LineFace'
@@ -26,9 +26,15 @@ const EXAMPLE = Object.entries({
 )
 
 export default function AuthPage({ mode }) {
-  const { login, register } = useAuth()
+  const { login, register, ended } = useAuth()
+  const { state } = useLocation() // o endereço pedido passa de uma tela para a outra
   const isRegister = mode === 'register'
   const title = isRegister ? 'Criar conta' : 'Entrar'
+  const lead = isRegister
+    ? 'Cadastre-se para guardar os prontuários dos seus pacientes.'
+    : ended === 'venceu'
+      ? 'Sua sessão terminou. Entre de novo para voltar de onde parou.'
+      : 'Acesse o painel com seu e-mail e senha.'
   const [form, setForm] = useState(EMPTY)
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
@@ -67,9 +73,7 @@ export default function AuthPage({ mode }) {
       <main className="auth-sheet">
         <form onSubmit={submit}>
           <h1>{title}</h1>
-          <p className="lead">
-            {isRegister ? 'Cadastre-se para guardar os prontuários dos seus pacientes.' : 'Acesse o painel com seu e-mail e senha.'}
-          </p>
+          <p className="lead">{lead}</p>
 
           <ErrorList error={error} />
 
@@ -134,14 +138,14 @@ export default function AuthPage({ mode }) {
             {isRegister ? (
               <>
                 Já tem conta?{' '}
-                <Link to="/entrar" onClick={clearError}>
+                <Link to="/entrar" state={state} onClick={clearError}>
                   Entrar
                 </Link>
               </>
             ) : (
               <>
                 Primeiro acesso?{' '}
-                <Link to="/cadastro" onClick={clearError}>
+                <Link to="/cadastro" state={state} onClick={clearError}>
                   Criar conta
                 </Link>
               </>
