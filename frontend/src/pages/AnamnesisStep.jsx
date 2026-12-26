@@ -105,7 +105,7 @@ function AnamnesisSignature({ patient, version, signature, declaration, dirty, o
     </button>
   )
   return (
-    <section className={`anamnesis-section anamnesis-signature ${signed ? 'signed' : ''}`.trim()} aria-label="Assinatura da anamnese">
+    <section id="assinatura" tabIndex={-1} className={`anamnesis-section anamnesis-signature ${signed ? 'signed' : ''}`.trim()} aria-label="Assinatura da anamnese">
       <header>
         <h2>{signed ? 'Assinada pelo paciente' : 'Assinatura do paciente'}</h2>
         {!waiting && <p>{signed ? `Vale para a versão ${version}. Mudar uma resposta pede assinatura nova.` : `O paciente assina a versão ${version}.`}</p>}
@@ -131,6 +131,14 @@ function AnamnesisSignature({ patient, version, signature, declaration, dirty, o
 
 const answersOf = (rows) => Object.fromEntries(rows.map((a) => [a.question_id, { answer: a.answer, detail: a.detail, choices: a.choices }]))
 const detailId = (question) => `descricao-${question.id}`
+const questionId = (question) => `pergunta-${question.id}`
+
+/** Traz para o meio da tela o que falta e deixa o foco lá: os controles que ficam presos embaixo não cobrem o meio. */
+function goTo(id, target) {
+  const place = document.getElementById(id)
+  place.scrollIntoView({ block: 'center' })
+  ;(target ? place.querySelector(target) : place).focus({ preventScroll: true })
+}
 
 export default function AnamnesisStep() {
   const { patient, refreshOverview } = useOutletContext()
@@ -187,11 +195,20 @@ export default function AnamnesisStep() {
   const describe = (id, detail) => edit(id, (prev) => ({ ...prev, detail }))
   const pick = (id, choices) => edit(id, (prev) => ({ ...prev, choices }))
 
-  async function save() {
+  /** O aviso do que falta leva até lá: a descrição vazia, a primeira pergunta sem resposta ou a assinatura. */
+  function showNext() {
+    const unanswered = health.find((q) => !answers[q.id])
     if (missing.length) {
       setShowMissing(true)
+      goTo(detailId(missing[0]))
+    } else if (unanswered) goTo(questionId(unanswered), '.yesno button')
+    else goTo('assinatura')
+  }
+
+  async function save() {
+    if (missing.length) {
       setError({ messages: ['Descreva a resposta de todas as perguntas marcadas como “Sim”.'] })
-      document.getElementById(detailId(missing[0]))?.focus()
+      showNext()
       return
     }
     setBusy(true)
@@ -230,7 +247,7 @@ export default function AnamnesisStep() {
     const current = answers[q.id]
     const invalid = Boolean(showMissing && current?.answer && !current.detail.trim())
     return (
-      <div className="question" key={q.id}>
+      <div className="question" id={questionId(q)} key={q.id}>
         <p>{q.text}</p>
         <div className="yesno" role="group" aria-label={q.text}>
           <button type="button" className="yes" aria-pressed={current?.answer === true} onClick={() => choose(q.id, true)}>
@@ -350,7 +367,11 @@ export default function AnamnesisStep() {
               {state.what}
               <span className="since">{state.since}</span>.
             </span>{' '}
-            {state.missing && <span className="missing">{state.missing}</span>}
+            {state.missing && (
+              <button type="button" className="missing" onClick={showNext} title="Ir até lá">
+                {state.missing}
+              </button>
+            )}
           </p>
           <button type="button" className={`btn ${changes || !version ? 'primary' : ''}`.trim()} onClick={save} disabled={busy}>
             {busy ? 'Salvando…' : 'Salvar anamnese'}
