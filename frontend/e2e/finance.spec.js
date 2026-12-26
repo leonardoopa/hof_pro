@@ -35,7 +35,7 @@ test('o mês em uma frase no alto, e ela acompanha um pagamento novo', async ({ 
   await open(page, vera).click()
   const dialog = page.getByRole('dialog', { name: `Orçamento nº ${vera.id}` })
   await dialog.getByRole('button', { name: 'Registrar pagamento' }).click() // o valor sugerido é o que falta
-  await expect(page.getByText('Pagamento registrado.')).toBeVisible()
+  await expect(page.getByText('Pagamento registrado.', { exact: true })).toBeVisible()
   await dialog.getByRole('button', { name: 'Fechar', exact: true }).click()
   await expect(row(page, 'Vera Dias')).toContainText('Quitado')
   await expect(page.getByText(`R$ 1.400,00 recebidos em ${thisMonth}, até hoje. Faltam R$ 600,00 em 1 orçamento aprovado.`)).toBeVisible()
