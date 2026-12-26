@@ -132,6 +132,7 @@ test.describe('com movimento reduzido', () => {
       expect(await scene.evaluate((el) => Number(getComputedStyle(el).getPropertyValue('--t')))).toBe(1)
       const { yaw, pitch } = await poseOf(page)
       expect([yaw, pitch]).toEqual([0, 0])
+      await expect(page.locator('.lp-tray')).toBeVisible({ visible: id === 'inicio' || id === 'plano' })
     }
   })
 })
