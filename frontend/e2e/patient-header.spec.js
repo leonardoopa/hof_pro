@@ -138,6 +138,21 @@ test.describe('celular', () => {
     await expect(page).toHaveURL(/\/historico$/)
   })
 
+  test('virar o celular de lado na entrada da ficha não leva a outra tela', async ({ page }) => {
+    const api = await signIn(page)
+    const patient = await createPatient(api, 'Vera Dias')
+    await page.goto(`/pacientes/${patient.id}`)
+    await expect(steps(page)).toBeVisible()
+    await page.setViewportSize({ width: 844, height: 390 })
+    await expect(page.locator('.patient-band.narrow')).toHaveCount(0)
+    await expect(page.getByRole('navigation', { name: 'O que falta em cada etapa' })).toBeVisible()
+    await expect(page.locator('.patient-facts'), 'uma vez só').toHaveCount(1)
+    await noSideScroll(page)
+    await page.setViewportSize({ width: 390, height: 664 })
+    await expect(steps(page)).toBeVisible()
+    await expect(page).toHaveURL(new RegExp(`/pacientes/${patient.id}$`))
+  })
+
   test('as ações do paciente ficam no menu "Mais opções"', async ({ page }) => {
     const api = await signIn(page)
     const patient = await createPatient(api)
