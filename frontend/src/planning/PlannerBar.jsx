@@ -6,7 +6,8 @@ import { GROUPS, REGIONS } from './regions'
     ou começar outro. Onde não cabe (`compact`), só ele fica à vista e o resto vai para o menu. */
 export default function PlannerBar({ compact, lead, plan, dirty, busy, hasNotes, sessions, sessionsOpen, sessionsRef, onRegion, onSessions, onNotes, onBudget, onApply, onNew, onSave }) {
   const applied = Boolean(plan?.applied_at)
-  const ready = Boolean(plan) && !applied && !dirty // guardado e sem mudança: o que falta é aplicar
+  // guardado, com alguma dose e sem mudança: o que falta é aplicar
+  const ready = !applied && !dirty && Boolean(plan?.points.some((p) => p.amount > 0))
   const quiet = compact ? 'btn ghost' : 'btn ghost small'
   const waitSave = dirty ? 'Salve o plano antes' : undefined
   const actions = (

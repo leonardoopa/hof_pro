@@ -151,6 +151,14 @@ test.describe('mexer no plano enquanto o servidor responde', () => {
   })
 })
 
+test('plano guardado sem nenhuma dose não convida a aplicar', async ({ page }) => {
+  const api = await signIn(page)
+  const patient = await createPatient(api, 'Vera Dias')
+  await createPlan(api, patient)
+  await page.goto(`/pacientes/${patient.id}/planejamento`)
+  await expect(main(page)).toHaveText('Salvar plano')
+})
+
 test('plano de antes, salvo e sem mudança, já abre com o próximo passo', async ({ page }) => {
   const api = await signIn(page)
   const patient = await createPatient(api, 'Vera Dias')
