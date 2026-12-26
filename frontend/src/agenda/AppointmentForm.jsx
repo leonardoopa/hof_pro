@@ -58,7 +58,10 @@ export default function AppointmentForm({ initial, now, onClose, onSaved }) {
   const booked = useBooked(day, initial.id)
 
   useEffect(() => {
-    api.patients.list().then(setPatients).catch(setError)
+    api.patients.list().then(setPatients, (err) => {
+      setError(err)
+      if (canBeNew) setPatients([]) // sem a lista, ainda dá para agendar quem não tem ficha
+    })
   }, [])
 
   const begins = day && from ? new Date(`${day}T${from}:00`) : null

@@ -193,6 +193,18 @@ test('CPF que ninguém tem não vira o telefone do paciente novo', async ({ page
   await expect(form.getByLabel('Telefone')).toHaveValue('(11) 98888-7777')
 })
 
+test('se a lista de pacientes não vem, ainda se agenda quem não tem ficha', async ({ page }) => {
+  await signIn(page)
+  await page.goto('/agenda')
+  await page.route('**/api/patients?*', (route) => route.fulfill({ status: 500, json: { detail: 'Falha simulada' } }))
+  await page.getByRole('button', { name: 'Agendar', exact: true }).click()
+  const form = newForm(page)
+  await expect(form.getByRole('alert')).toBeVisible()
+  await pick(form, 'Rita Nova', 'Paciente novo: Rita Nova')
+  await form.getByRole('button', { name: 'Agendar', exact: true }).click()
+  await expect(page.getByText(/^Agendado: Rita Nova,/)).toBeVisible()
+})
+
 test('confirmação pelo WhatsApp sem citar o procedimento; situação muda e dá para desfazer', async ({ page }) => {
   const api = await signIn(page)
   const at = await stopClock(page, api)
