@@ -35,6 +35,27 @@ test('a câmera para nas três frases da tela Hoje, uma de cada vez', async ({ p
   expect(errors).toEqual([])
 })
 
+for (const [width, height] of [[1440, 900], [820, 1180], [390, 664], [320, 568]]) {
+  test(`em ${width}×${height}, a etiqueta da alergia não passa da nitidez e o fim mostra a tela inteira`, async ({ page }) => {
+    await page.setViewportSize({ width, height })
+    await page.goto('/')
+    const day = page.locator('#dia')
+    await pin(day, 0.48)
+    await expect(day.getByText(BEATS[1])).toHaveCSS('opacity', '1')
+    const tag = await day.locator('.lp-today-piece.tag').boundingBox()
+    expect(tag.width / 220).toBeLessThan(0.7) // px de tela por px da captura; a etiqueta tem 220
+
+    await pin(day, 1)
+    const phone = day.getByRole('img', { name: /Agenda do dia no celular/ })
+    await expect(phone).toBeInViewport({ ratio: 1 })
+    await expect(day.locator('.lp-today-phone')).toHaveCSS('transform', /^matrix\(1, 0, 0, 1, 0, 0\)$/)
+    const agenda = await phone.boundingBox()
+    const today = await day.getByRole('img', { name: /^Tela Hoje/ }).boundingBox()
+    // A agenda só encosta na faixa de baixo ou no canto direito, onde a captura não tem nada escrito.
+    expect(agenda.y > today.y + today.height * 0.86 || agenda.x > today.x + today.width * 0.94).toBe(true)
+  })
+}
+
 test('o cronômetro da oclusão corre com a rolagem, igual no cartaz e no celular', async ({ page }) => {
   await page.goto('/')
   const section = page.getByRole('region', { name: 'Suspeita de oclusão? O protocolo abre com um toque.' })
@@ -63,6 +84,16 @@ for (const [name, viewport] of [['no computador', { width: 1440, height: 900 }],
     expect(await sideways(page)).toBeLessThanOrEqual(0)
   })
 }
+
+test('com o celular deitado, as seções não prendem e o cronômetro fica em 03:20', async ({ page }) => {
+  await page.setViewportSize({ width: 667, height: 375 })
+  await page.goto('/')
+  const clock = page.locator('.lp-occlusion-clock')
+  await clock.scrollIntoViewIfNeeded()
+  await expect(clock).toHaveText('03:20')
+  await expect(page.locator('.lp-today-stage')).toHaveCSS('position', 'relative')
+  expect(await sideways(page)).toBeLessThanOrEqual(0)
+})
 
 test.describe('no celular', () => {
   test.use(PHONE)

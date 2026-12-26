@@ -9,7 +9,7 @@
   top: 0;
   height: 100svh;
   overflow: hidden;
-  perspective: 1500px;
+  perspective: var(--perspective);
 }
 .lp .lp-today h2 {
   position: absolute;
@@ -77,7 +77,7 @@
 }
 .lp-today-piece.tag {
   --round: 40px;
-  transform: translateZ(calc(var(--on) * 120px)) scale(calc(1 + var(--on) * var(--pop, 0.12)));
+  transform: translateZ(calc(var(--on) * var(--tag-lift))) scale(calc(1 + var(--on) * var(--pop, 0)));
 }
 .lp-today-piece.tag::before {
   outline: 0;
@@ -151,15 +151,15 @@
     transform: translateY(calc((1 - var(--on)) * 24px));
   }
   .lp-today-piece.tag {
-    --pop: 0.45;
     transform-origin: 20% 50%;
   }
   .lp-today .lp-today-phone {
     z-index: 2;
+    top: var(--phone-top, 50%);
     right: 0;
-    bottom: 5svh;
+    bottom: auto;
     left: 0;
-    width: min(56vw, 32svh);
+    width: var(--phone-width, 40vw);
     margin: 0 auto;
   }
 }
@@ -211,7 +211,7 @@
     font-size: clamp(24px, 2.4vw, 34px);
   }
 }
-@media (prefers-reduced-motion: reduce) and (max-width: 700px) {
+@media (max-width: 700px) and (prefers-reduced-motion: reduce), (max-width: 700px) and (max-height: 480px) {
   .lp-today-stage,
   .lp-today-beats {
     grid-template-columns: minmax(0, 1fr);

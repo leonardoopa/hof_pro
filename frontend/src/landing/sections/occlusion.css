@@ -27,26 +27,29 @@
 }
 .lp-occlusion .phone.lp-occlusion-phone {
   container-type: size;
-  aspect-ratio: 640 / 1040;
+  aspect-ratio: 640 / 1057;
   justify-self: center;
   width: min(30vw, 50svh, 400px);
-  transform: translateY(calc((1 - var(--enter, 0)) * 14%)) rotateX(calc((1 - var(--enter, 0)) * 16deg)) rotateY(calc((1 - var(--enter, 0)) * -32deg));
+  background: var(--surface);
+  transform: translateY(calc((1 - var(--enter, 0)) * var(--drop, 14%))) rotateX(calc((1 - var(--enter, 0)) * var(--lean, 16deg))) rotateY(calc((1 - var(--enter, 0)) * -32deg));
 }
 .lp-occlusion h2 span {
   display: block;
 }
 .lp-occlusion p {
-  text-wrap: pretty;
+  text-wrap: balance;
 }
-/* Os 98% param antes do título que a captura corta ao meio. */
 .lp-occlusion-roll {
   position: relative;
-  transform: translateY(calc(var(--roll, 0) * (100cqh - 98%)));
+  transform: translateY(var(--roll, 0%));
 }
+/* Sem os 2% do fim, em que a captura corta um título ao meio. */
 .lp-occlusion-roll .lp-screen {
+  clip-path: inset(0 0 2%);
   border-radius: 0;
   box-shadow: none;
 }
+/* Lugar e tamanho medidos em cima do 00:00 de oclusao-*.webp: refazer a captura pede medir de novo. */
 .lp-occlusion-roll > .figure {
   position: absolute;
   top: 21%;
@@ -76,7 +79,7 @@
     grid-template-rows: minmax(0, 1fr) auto;
     align-items: start;
     height: 100%;
-    padding-top: calc(var(--top, 60px) + 14px);
+    padding-top: calc(var(--top, 60px) + 10px);
   }
   .lp-occlusion-text {
     position: relative;
@@ -85,12 +88,24 @@
     padding: 22px var(--gutter) max(20px, 4svh);
     background: var(--bg);
   }
+  /* Encobre o pé do aparelho e a sombra dele sem linha de corte. */
+  .lp-occlusion-text::before {
+    position: absolute;
+    right: 0;
+    bottom: 100%;
+    left: 0;
+    height: 36px;
+    background: linear-gradient(transparent, var(--bg));
+    content: '';
+  }
   .lp-occlusion .phone.lp-occlusion-phone {
+    --drop: 5%;
+    --lean: 6deg;
     aspect-ratio: 1 / 1.9;
     width: min(78vw, 400px);
     max-height: 100%;
     border-bottom: 0;
-    border-radius: 40px 40px 0 0;
+    border-radius: 28px 28px 0 0;
   }
 }
 
