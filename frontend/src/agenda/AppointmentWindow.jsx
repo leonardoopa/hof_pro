@@ -4,7 +4,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../api/client'
 import ErrorList from '../components/ErrorList'
 import Modal from '../components/Modal'
-import { onlyDigits, waLink } from '../returns/message'
+import { telLink, waLink } from '../returns/message'
 import { hhmm } from '../today/dates'
 import { askLink, nameOf, STATE_ICONS } from './AppointmentBlock'
 import { dayTitle, stateOf } from './grid'
@@ -24,6 +24,7 @@ export default function AppointmentWindow({ appointment: a, now, onClose, onEdit
   const Icon = STATE_ICONS[state.tone]
   const ask = askLink(a, now)
   const chat = !ask && waLink(a.phone)
+  const call = telLink(a.phone)
 
   const run = async (work) => {
     setBusy(true)
@@ -87,9 +88,9 @@ export default function AppointmentWindow({ appointment: a, now, onClose, onEdit
             </a>
           </li>
         )}
-        {a.phone && (
+        {call && (
           <li>
-            <a href={`tel:${onlyDigits(a.phone)}`}>
+            <a href={call}>
               <Phone size={19} strokeWidth={1.75} aria-hidden="true" /> Ligar para {a.phone}
             </a>
           </li>

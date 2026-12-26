@@ -18,6 +18,7 @@ export default function DayColumn({ day, hours, items, lanes, now, today, onNew,
   const onClick = (e) => {
     if (!e.detail) return onNew(firstFree(day, items, now)) // teclado
     const next = halfAt(e)
+    if (touch) e.currentTarget.focus({ preventScroll: true }) // o Safari não foca o botão tocado, e a marca só some quando ele perde o foco
     if (touch && next !== half) return setHalf(next)
     setHalf(null)
     onNew(slotAt(timeOf(next), items))

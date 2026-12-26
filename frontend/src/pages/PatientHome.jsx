@@ -1,4 +1,5 @@
 import { ChevronRight } from 'lucide-react'
+import { useState } from 'react'
 import { Link, Navigate, useOutletContext } from 'react-router-dom'
 import { NARROW, useMedia } from '../components/useMedia'
 import PatientFacts from './PatientFacts'
@@ -9,13 +10,15 @@ import { nextStep, stepNotes, STEPS, stepStates } from './patientSteps'
 export default function PatientHome() {
   const { patient, overview, onBook } = useOutletContext()
   const narrow = useMedia(NARROW)
-  if (!narrow) return <Navigate to="anamnese" replace />
+  const [entry] = useState(narrow) // vale a tela de quando a ficha abriu: virar o celular de lado não leva a outro lugar
+  if (!entry) return <Navigate to="anamnese" replace />
   const hidden = Boolean(patient.anonymized_at)
   const [states, notes, next] = [stepStates(overview), stepNotes(overview, hidden), nextStep(overview, hidden)]
   return (
     <>
-      <PatientFacts overview={overview} onBook={onBook} />
-      <nav className="step-rows" aria-label="Etapas do atendimento">
+      {narrow && <PatientFacts overview={overview} onBook={onBook} />}
+      {/* de lado, as abas do cabeçalho já são as "Etapas do atendimento" */}
+      <nav className="step-rows" aria-label={narrow ? 'Etapas do atendimento' : 'O que falta em cada etapa'}>
         {STEPS.map(({ to, label }) => (
           <Link key={to} to={to} className={to === next ? 'next' : undefined}>
             <strong>{label}</strong>{' '}

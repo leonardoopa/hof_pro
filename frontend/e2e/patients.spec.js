@@ -43,6 +43,16 @@ test('telefone que ninguém tem abre o cadastro com ele preenchido', async ({ pa
   await expect(dialog.getByLabel('Nome completo')).toHaveValue('')
 })
 
+test('CPF que ninguém tem abre o cadastro no campo do CPF, e não no telefone', async ({ page }) => {
+  await signIn(page).then((api) => createPatient(api, 'Ana Prado'))
+  await page.goto('/pacientes')
+  await search(page).fill('52998224725')
+  await page.getByRole('button', { name: 'Cadastrar 52998224725' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Novo paciente' })
+  await expect(dialog.getByLabel('CPF')).toHaveValue('529.982.247-25')
+  await expect(dialog.getByLabel('Telefone')).toHaveValue('')
+})
+
 test('sem ninguém entre os ativos, a mesma busca vale para os arquivados', async ({ page }) => {
   const api = await signIn(page)
   await createPatient(api, 'Ana Prado')

@@ -32,7 +32,8 @@ function askedDay(value, now) {
   return day && !Number.isNaN(+day) ? day : now
 }
 
-/** Agendamentos da semana. `items` é nulo enquanto os desta semana não chegam. */
+/** Agendamentos da semana. `items` é nulo enquanto os desta semana não chegam. `load` relê sempre a semana que está na
+    tela, mesmo chamada por algo que começou em outra (um "Desfazer" depois de trocar de semana). */
 function useWeek(from, to) {
   const [week, setWeek] = useState({})
   const [error, setError] = useState(null)
@@ -52,10 +53,13 @@ function useWeek(from, to) {
       )
     }, [from, to]),
   )
+  const latest = useRef(load)
   useEffect(() => {
+    latest.current = load
     load()
   }, [load])
-  return { items: week.from === from ? week.items : null, error, setError, load }
+  const reload = useCallback(() => latest.current(), [])
+  return { items: week.from === from ? week.items : null, error, setError, load: reload }
 }
 
 function DayLink({ day, now, to, current, count }) {
@@ -119,10 +123,16 @@ export default function AgendaPage() {
   const lanes = lanesOf(shown)
   const mark = days.some((d) => isSameDay(d, now)) ? nowOffset(now, hours) : null
 
-  // Abre com o agora à vista: no fim do dia a marca fica abaixo da dobra. Rola só o que falta para ela aparecer.
   const body = useRef(null)
   const ready = items !== null
   const from = iso(days[0])
+  // No celular, outro dia começa do alto: quem passa o dedo no fim de um dia cheio cairia no meio do seguinte.
+  const shownFrom = useRef(from)
+  useEffect(() => {
+    if (narrow && shownFrom.current !== from) window.scrollTo(0, 0)
+    shownFrom.current = from
+  }, [narrow, from])
+  // Abre com o agora à vista: no fim do dia a marca fica abaixo da dobra. Rola só o que falta para ela aparecer.
   useEffect(() => {
     const line = ready && body.current?.querySelector('.agenda-now, .queue-now')
     const below = line ? line.getBoundingClientRect().top - window.innerHeight * 0.72 : 0

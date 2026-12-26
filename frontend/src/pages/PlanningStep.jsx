@@ -95,6 +95,7 @@ export default function PlanningStep() {
   const [points, setPoints] = useState([])
   const [notes, setNotes] = useState('')
   const [dirty, setDirty] = useState(false)
+  const edits = useRef(0) // conta as mudanças: a que chega enquanto o servidor responde continua por salvar
   const [busy, setBusy] = useState(false)
   const [confirm, setConfirm] = useState(null) // { title, message, confirmLabel, onConfirm }
   const [lots, setLots] = useState([]) // lotes disponíveis (saldo > 0 e válidos) do estoque
@@ -212,9 +213,13 @@ export default function PlanningStep() {
   }, [zone?.region, zone?.side])
 
   // ---- edição de pontos ----
+  const changed = () => {
+    edits.current += 1
+    setDirty(true)
+  }
   const edit = (fn) => {
     setPoints(fn)
-    setDirty(true)
+    changed()
   }
   const patchPoint = (id, patch) => edit((ps) => ps.map((p) => (p.uid === id ? { ...p, ...patch } : p)))
 
@@ -337,6 +342,7 @@ export default function PlanningStep() {
     }
     setBusy(true)
     setError(null)
+    const sent = edits.current
     const body = {
       photo_id: null, // o plano é sempre sobre o rosto de referência
       title: plan?.title ?? '',
@@ -357,7 +363,7 @@ export default function PlanningStep() {
       const saved = plan ? await api.plans.update(plan.id, body) : await api.plans.create(patient.id, body)
       setPlan(saved)
       remember(saved)
-      setDirty(false)
+      if (edits.current === sent) setDirty(false)
       toast('Plano salvo')
       // Os termos dependem dos tratamentos do plano: salvo ele, a ficha já sabe quais faltam.
       refreshOverview().then((now) => {
@@ -373,12 +379,15 @@ export default function PlanningStep() {
 
   // Antes da baixa, os avisos de segurança (termo, intervalo de toxina, zona de risco, lote...). Avisam, não bloqueiam.
   async function askMarkApplied() {
+    const checked = edits.current
     let items = []
     try {
       items = (await api.plans.applyCheck(plan.id)).items
     } catch {
       items = [{ code: 'falha', level: 'info', message: 'Não foi possível checar os avisos agora.' }]
     }
+    // Aplica o plano guardado: com uma dose mudada nesse meio-tempo, a baixa sairia com a antiga.
+    if (edits.current !== checked) return toast('O plano mudou. Salve antes de marcar como aplicado.')
     setConfirm({
       title: 'Marcar como aplicado',
       message: (
@@ -439,7 +448,7 @@ export default function PlanningStep() {
   function startNewPlan() {
     setPlan(null)
     setPoints((ps) => ps.map((p) => ({ ...p, lot_id: null })))
-    setDirty(true)
+    changed()
   }
 
   if (patient.anonymized_at) {
@@ -791,7 +800,7 @@ export default function PlanningStep() {
             value={notes}
             onChange={(e) => {
               setNotes(e.target.value)
-              setDirty(true)
+              changed()
             }}
           />
           <div className="modal-actions">

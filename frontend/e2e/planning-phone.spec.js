@@ -1,6 +1,6 @@
 // Planejamento no celular, com as barras do navegador à vista: tudo do ponto na mesma tela que o rosto, e o próximo passo à mão.
 import { expect, test } from '@playwright/test'
-import { PHONE, collectPageErrors, createPatient, createPlan, saveAnamnesis, signIn } from './helpers.js'
+import { PHONE, collectPageErrors, createPatient, createPlan, holdRequests, saveAnamnesis, signIn } from './helpers.js'
 
 test.use(PHONE)
 
@@ -107,6 +107,56 @@ test('o botão da barra é sempre o próximo passo do plano', async ({ page }) =
   await expect(main(page)).toHaveText('Novo plano')
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
   expect(errors).toEqual([])
+})
+
+test.describe('mexer no plano enquanto o servidor responde', () => {
+  const plus = (page) => card(page).getByRole('button', { name: 'Aumentar o ponto selecionado' })
+  const status = (page) => page.locator('.planner-status')
+  const savedDose = async (api, patient) => {
+    const [{ id }] = await api.get(`/patients/${patient.id}/plans`)
+    return (await api.get(`/plans/${id}`)).points[0].amount
+  }
+
+  test('dose mudada durante o "Salvando…" continua por salvar', async ({ page }) => {
+    const { api, patient } = await firstPoint(page)
+    await card(page).getByRole('button', { name: /^Botox/ }).click()
+    const save = await holdRequests(page, 'POST', `**/api/patients/${patient.id}/plans`)
+    await main(page).click()
+    await expect(main(page)).toHaveText('Salvando…')
+    await plus(page).click()
+    save.release()
+    await expect(toast(page)).toContainText('Plano salvo')
+    await expect(main(page)).toHaveText('Salvar plano')
+    await expect(status(page)).toHaveText('Alterações não salvas')
+    const before = await savedDose(api, patient)
+
+    await main(page).click()
+    await expect(main(page)).toHaveText('Marcar como aplicado')
+    expect(await savedDose(api, patient)).toBeGreaterThan(before)
+  })
+
+  test('dose mudada enquanto os avisos carregam: não aplica a dose antiga, pede para salvar', async ({ page }) => {
+    await firstPoint(page)
+    await card(page).getByRole('button', { name: /^Botox/ }).click()
+    await main(page).click()
+    await expect(main(page)).toHaveText('Marcar como aplicado')
+    const check = await holdRequests(page, 'GET', '**/api/plans/*/apply-check')
+    await main(page).click()
+    await expect.poll(check.held).toBe(true)
+    await plus(page).click()
+    check.release()
+    await expect(toast(page)).toContainText('O plano mudou. Salve antes de marcar como aplicado.')
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(main(page)).toHaveText('Salvar plano')
+  })
+})
+
+test('plano guardado sem nenhuma dose não convida a aplicar', async ({ page }) => {
+  const api = await signIn(page)
+  const patient = await createPatient(api, 'Vera Dias')
+  await createPlan(api, patient)
+  await page.goto(`/pacientes/${patient.id}/planejamento`)
+  await expect(main(page)).toHaveText('Salvar plano')
 })
 
 test('plano de antes, salvo e sem mudança, já abre com o próximo passo', async ({ page }) => {

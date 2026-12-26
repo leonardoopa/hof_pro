@@ -2,9 +2,10 @@ import { X } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 
 const FOCUSABLE = 'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex="0"]'
-const open = [] // janelas abertas, a de cima por último: Esc e Tab só valem para ela
+const open = [] // janelas abertas ({ node, opener }), a de cima por último: Esc e Tab só valem para ela
 
-/** Janela sobre a tela. Recebe o foco ao abrir, prende o Tab, fecha com Esc e devolve o foco a quem a abriu.
+/** Janela sobre a tela. Recebe o foco ao abrir, prende o Tab, fecha com Esc e devolve o foco a quem a abriu. Trocada por outra
+    (de "ver" para "mudar"), a nova fica com ele e o devolve no fim ao mesmo lugar.
     `closable` põe um X ao lado do título, para a janela que não tem outro botão de sair. */
 export default function Modal({ title, onClose, className = '', closable = false, children }) {
   const box = useRef(null)
@@ -18,11 +19,12 @@ export default function Modal({ title, onClose, className = '', closable = false
 
   useEffect(() => {
     const node = box.current
-    open.push(node)
+    const mine = { node, opener }
+    open.push(mine)
     if (!node.contains(document.activeElement)) node.focus()
 
     const onKey = (e) => {
-      if (open.at(-1) !== node) return
+      if (open.at(-1) !== mine) return
       if (e.key === 'Escape') return close.current()
       if (e.key !== 'Tab') return
       const items = [...node.querySelectorAll(FOCUSABLE)].filter((el) => el.offsetParent !== null)
@@ -35,9 +37,12 @@ export default function Modal({ title, onClose, className = '', closable = false
     window.addEventListener('keydown', onKey)
     return () => {
       window.removeEventListener('keydown', onKey)
-      open.splice(open.indexOf(node), 1)
+      open.splice(open.indexOf(mine), 1)
       setTimeout(() => {
-        if (!node.isConnected) opener?.focus?.({ preventScroll: true })
+        if (node.isConnected) return
+        const next = open.find((other) => node.contains(other.opener)) // aberta de dentro desta
+        if (next) next.opener = mine.opener
+        else mine.opener?.focus?.({ preventScroll: true })
       })
     }
   }, [opener])

@@ -58,7 +58,10 @@ export default function AppointmentForm({ initial, now, onClose, onSaved }) {
   const booked = useBooked(day, initial.id)
 
   useEffect(() => {
-    api.patients.list().then(setPatients).catch(setError)
+    api.patients.list().then(setPatients, (err) => {
+      setError(err)
+      if (canBeNew) setPatients([]) // sem a lista, ainda dá para agendar quem não tem ficha
+    })
   }, [])
 
   const begins = day && from ? new Date(`${day}T${from}:00`) : null
@@ -95,7 +98,7 @@ export default function AppointmentForm({ initial, now, onClose, onSaved }) {
     <Modal title={editing ? 'Mudar agendamento' : 'Novo agendamento'} className="agenda-window" closable onClose={onClose}>
       <form className="agenda-form" onSubmit={submit}>
         <ErrorList error={error} />
-        <PatientField value={who} onChange={setWho} patients={patients} canBeNew={canBeNew} autoFocus={mouse && !editing} />
+        <PatientField value={who} onChange={setWho} patients={patients} canBeNew={canBeNew} fixed={initial.hidden} autoFocus={mouse && !editing} />
 
         <div className="agenda-row when">
           <label className="field">

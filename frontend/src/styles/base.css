@@ -1115,7 +1115,8 @@ textarea.input {
   .btn.small,
   .icon-btn,
   .filter,
-  .yesno button {
+  .yesno button,
+  .toast button {
     min-height: 44px;
   }
   .icon-btn {

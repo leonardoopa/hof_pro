@@ -1,6 +1,6 @@
 // Agenda: no computador, a semana numa grade de horas; no celular, o dia em lista, com o tempo livre como linha.
 import { expect, test } from '@playwright/test'
-import { book, collectPageErrors, createPatient, createPlan, signIn, stopClock } from './helpers.js'
+import { book, collectPageErrors, createPatient, createPlan, holdRequests, signIn, stopClock } from './helpers.js'
 
 test.use({ timezoneId: 'America/Sao_Paulo' })
 
@@ -176,6 +176,51 @@ test('Enter antes de a lista de pacientes chegar escolhe quando ela chega', asyn
   await expect(form.getByText('Clara Nunes')).toBeVisible()
 })
 
+test('CPF que ninguém tem não vira o telefone do paciente novo', async ({ page }) => {
+  await signIn(page).then((api) => createPatient(api, 'Clara Nunes'))
+  await page.goto('/agenda')
+  await page.getByRole('button', { name: 'Agendar', exact: true }).click()
+  const form = newForm(page)
+  const who = form.getByRole('combobox', { name: 'Paciente' })
+  await who.fill('529.982.247-25')
+  await form.getByRole('option', { name: 'Paciente novo', exact: true }).click()
+  await expect(form.getByLabel('Telefone')).toHaveValue('')
+  await expect(form.getByLabel('Nome')).toBeFocused()
+
+  await form.getByRole('button', { name: 'Buscar nos cadastrados' }).click()
+  await who.fill('(11) 98888-7777')
+  await form.getByRole('option', { name: 'Paciente novo: (11) 98888-7777' }).click()
+  await expect(form.getByLabel('Telefone')).toHaveValue('(11) 98888-7777')
+})
+
+test('se a lista de pacientes não vem, ainda se agenda quem não tem ficha', async ({ page }) => {
+  await signIn(page)
+  await page.goto('/agenda')
+  await page.route('**/api/patients?*', (route) => route.fulfill({ status: 500, json: { detail: 'Falha simulada' } }))
+  await page.getByRole('button', { name: 'Agendar', exact: true }).click()
+  const form = newForm(page)
+  await expect(form.getByRole('alert')).toBeVisible()
+  await pick(form, 'Rita Nova', 'Paciente novo: Rita Nova')
+  await form.getByRole('button', { name: 'Agendar', exact: true }).click()
+  await expect(page.getByText(/^Agendado: Rita Nova,/)).toBeVisible()
+})
+
+test('da janela para o formulário o foco vai junto; fechado, volta a quem abriu', async ({ page }) => {
+  const api = await signIn(page)
+  const at = await stopClock(page, api)
+  await book(api, at('11:00'), { patient_id: (await createPatient(api, 'Clara Nunes')).id })
+  await page.goto('/agenda?ver=dia')
+  const opener = block(page, 'Clara Nunes').getByRole('button')
+  await opener.press('Enter')
+  await appointment(page, 'Clara Nunes').getByRole('button', { name: 'Mudar horário ou dados' }).press('Enter')
+  await expect(editForm(page)).toBeVisible()
+  await page.waitForTimeout(100) // o foco volta a quem abriu depois que a janela sai
+  expect(await editForm(page).evaluate((el) => el.contains(document.activeElement)), 'foco dentro do formulário').toBe(true)
+  await page.keyboard.press('Escape')
+  await expect(editForm(page)).toHaveCount(0)
+  await expect(opener).toBeFocused()
+})
+
 test('confirmação pelo WhatsApp sem citar o procedimento; situação muda e dá para desfazer', async ({ page }) => {
   const api = await signIn(page)
   const at = await stopClock(page, api)
@@ -197,7 +242,7 @@ test('confirmação pelo WhatsApp sem citar o procedimento; situação muda e d�
   await expect(dialog).toContainText(new RegExp(`${longDay(at('11:00'))}, das 11:00 às 11:30`, 'i'))
   await expect(dialog.getByRole('textbox')).toHaveCount(0)
   await expect(dialog.getByRole('link', { name: 'Abrir ficha' })).toHaveAttribute('href', `/pacientes/${clara.id}`)
-  await expect(dialog.getByRole('link', { name: /Ligar/ })).toHaveAttribute('href', 'tel:11988887777')
+  await expect(dialog.getByRole('link', { name: /Ligar/ })).toHaveAttribute('href', 'tel:+5511988887777')
   await expect(dialog.getByRole('link', { name: 'Pedir confirmação' })).toBeVisible()
   await expect(dialog.getByRole('button', { name: 'Compareceu' })).toHaveCount(0) // ainda não começou
   await dialog.getByRole('button', { name: 'Já confirmou' }).click()
@@ -236,6 +281,7 @@ test('paciente arquivado ou com dados ocultos continua no agendamento ao mudar o
   }
   await move('Paula Arquivada', '16:00')
   await expect(form.getByText('Paula Arquivada')).toBeVisible()
+  await expect(form.getByRole('button', { name: 'Trocar' })).toBeVisible()
   await expect(form.getByText(/das 16:00 às 16:30/)).toBeVisible() // o fim acompanha o início
   await form.getByRole('button', { name: 'Salvar' }).click()
   await expect(block(page, 'Paula Arquivada')).toContainText('16:00')
@@ -243,6 +289,7 @@ test('paciente arquivado ou com dados ocultos continua no agendamento ao mudar o
   await move('Paciente com dados ocultos', '17:00')
   await expect(form.getByRole('button', { name: 'Observações' })).toHaveCount(0)
   await expect(form.getByLabel('Observações')).toHaveCount(0)
+  await expect(form.getByRole('button', { name: 'Trocar' }), 'a observação guardada iria para outra pessoa').toHaveCount(0)
   await form.getByRole('button', { name: 'Salvar' }).click()
   await expect(block(page, 'Paciente com dados ocultos')).toContainText('17:00')
   await api.post(`/patients/${hidden.id}/reveal`)
@@ -268,6 +315,22 @@ test.describe('tela de toque larga', () => {
     await expect(newForm(page)).toHaveCount(0)
     await tap(10.5)
     await expect(newForm(page).getByLabel('Início')).toHaveValue('10:30')
+  })
+
+  test('só um horário fica marcado, mesmo onde o botão tocado não recebe o foco (Safari)', async ({ page }) => {
+    await page.addInitScript(() => addEventListener('mousedown', (e) => e.preventDefault(), true))
+    const api = await signIn(page)
+    await stopClock(page, api)
+    await page.goto('/agenda?ver=semana')
+    const tap = async (column) => {
+      const box = await columns(page).nth(column).boundingBox()
+      await page.touchscreen.tap(box.x + box.width / 2, box.y + ((9 - 7 + 0.1) / 14) * box.height)
+    }
+    await tap(1)
+    await expect(columns(page).nth(1).getByText('Agendar 09:00')).toBeVisible()
+    await tap(4)
+    await expect(columns(page).nth(4).getByText('Agendar 09:00')).toBeVisible()
+    await expect(columns(page).getByText('Agendar 09:00')).toHaveCount(1)
   })
 })
 
@@ -316,9 +379,54 @@ test.describe('celular', () => {
     // o que passou se registra na própria linha
     await list(page).getByRole('button', { name: 'Clara Nunes de Albuquerque Sampaio compareceu' }).click()
     await expect(block(page, 'Clara Nunes')).toContainText('Realizado')
-    await page.getByRole('button', { name: 'Desfazer' }).click()
+    const undo = page.getByRole('button', { name: 'Desfazer' })
+    expect((await undo.boundingBox()).height).toBeGreaterThanOrEqual(44)
+    await undo.click()
     await expect(block(page, 'Clara Nunes')).toContainText('Falta registrar')
     expect(errors).toEqual([])
+  })
+
+  test('registrar ou desfazer com outra semana já na tela não a deixa em “Carregando…”', async ({ page }) => {
+    const api = await signIn(page)
+    const at = await stopClock(page, api)
+    await book(api, at('09:00'), { patient_id: (await createPatient(api, 'Clara Nunes')).id })
+    await book(api, at('09:00', 7), { patient_id: (await createPatient(api, 'Vera Dias')).id })
+    await page.goto('/agenda')
+    /** Faz `act` e espera a agenda ser relida e desenhada. */
+    const reread = async (act) => {
+      const read = page.waitForResponse(/\/api\/appointments\?/)
+      await act()
+      await (await read).finished()
+      await page.waitForTimeout(100)
+    }
+    const setStatus = await holdRequests(page, 'POST', '**/api/appointments/*/status')
+    await list(page).getByRole('button', { name: 'Clara Nunes compareceu' }).click()
+    await page.getByRole('link', { name: 'Próxima semana' }).click()
+    await expect(block(page, 'Vera Dias')).toBeVisible()
+    await reread(async () => setStatus.release())
+    expect(await block(page, 'Vera Dias').count(), 'depois de registrar').toBe(1)
+    await reread(() => page.getByRole('button', { name: 'Desfazer' }).click())
+    expect(await block(page, 'Vera Dias').count(), 'depois de desfazer').toBe(1)
+    await page.getByRole('link', { name: 'Semana anterior' }).click()
+    await expect(block(page, 'Clara Nunes')).toContainText('Falta registrar')
+  })
+
+  test('dia cheio: abre com o agora à vista, e o dia seguinte começa do alto', async ({ page }) => {
+    const api = await signIn(page)
+    const at = await stopClock(page, api)
+    const { id: patient_id } = await createPatient(api, 'Clara Nunes')
+    for (const days of [0, 1]) {
+      for (let half = 0; half < 20; half++) await book(api, new Date(+at('08:00', days) + half * 1_800_000), { patient_id })
+    }
+    await page.clock.setFixedTime(at('17:40'))
+    await page.goto('/agenda')
+    const now = page.locator('.queue-now')
+    await expect(now).toBeInViewport({ ratio: 1 })
+    expect(await page.evaluate(() => scrollY)).toBeGreaterThan(300)
+    await swipe(page, now, -180)
+    await expect(page.getByRole('list', { name: `Dia: ${longDay(at('12:00', 1))}` })).toBeVisible()
+    await expect(list(page).getByRole('listitem').first()).toBeInViewport({ ratio: 1 })
+    await expect(page.getByRole('heading', { name: 'Agenda', level: 1 })).toBeInViewport()
   })
 
   test('"Agendar" fica no polegar e, salvo em outro dia, a agenda vai até ele', async ({ page }) => {
