@@ -63,4 +63,34 @@ test.describe('celular', () => {
     await expect(page).toHaveURL(/\/financeiro$/)
     await expect(sheet).toHaveCount(0)
   })
+
+  test('tocar duas vezes em "Mais" abre e fecha: nada da folha fica embaixo do dedo', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 664 })
+    await signIn(page)
+    await page.goto('/pacientes')
+    const { x, y, width, height } = await mainNav(page).getByRole('button', { name: 'Mais' }).boundingBox()
+    const sheet = page.getByRole('dialog', { name: 'Mais' })
+    await page.touchscreen.tap(x + width / 2, y + height / 2)
+    await expect(sheet.getByRole('button', { name: 'Fechar' })).toBeInViewport({ ratio: 1 })
+    await page.waitForTimeout(400) // a folha sobe
+    await page.touchscreen.tap(x + width / 2, y + height / 2)
+    await expect(sheet).toHaveCount(0)
+    await expect(page).toHaveURL(/\/pacientes$/)
+    await expect(page.getByRole('heading', { name: 'Pacientes' })).toBeVisible()
+  })
+
+  test('na folha "Mais", perfil, tema e sair têm nome escrito', async ({ page }) => {
+    await signIn(page)
+    await page.goto('/pacientes')
+    await mainNav(page).getByRole('button', { name: 'Mais' }).click()
+    const sheet = page.getByRole('dialog', { name: 'Mais' })
+    for (const name of ['Meu perfil', 'Usar tema escuro', 'Sair']) {
+      await expect(sheet.getByText(name, { exact: true })).toBeVisible()
+      expect((await sheet.getByRole('button', { name }).boundingBox()).height).toBeGreaterThanOrEqual(44)
+    }
+    await sheet.getByRole('button', { name: 'Usar tema escuro' }).click()
+    await expect(sheet.getByRole('button', { name: 'Usar tema claro' })).toBeVisible()
+    await sheet.getByRole('button', { name: 'Sair' }).click()
+    await expect(page.getByRole('heading', { name: 'Entrar' })).toBeVisible()
+  })
 })

@@ -89,19 +89,22 @@
 .nav-group + .nav-group {
   margin-top: 18px;
 }
-.nav a {
+.nav :is(a, button) {
   display: flex;
   align-items: center;
   gap: 12px;
   min-height: 44px;
   padding: 8px 12px;
+  border: 0;
   border-radius: var(--radius-sm);
+  background: none;
   color: var(--frame-muted);
   font-weight: var(--weight-medium);
+  text-align: left;
   text-decoration: none;
   transition: background-color var(--dur), color var(--dur);
 }
-.nav a:hover {
+.nav :is(a, button):hover {
   background: color-mix(in srgb, var(--field) 11%, transparent);
   color: var(--text);
 }
@@ -140,7 +143,7 @@
   font-size: var(--text-sm);
   overflow-wrap: anywhere;
 }
-.account-actions {
+.account-actions:not(.nav) {
   display: flex;
   gap: 8px;
   margin: 12px 0 0 -4px;
@@ -249,12 +252,15 @@
   }
 }
 
-.more-sheet .nav a:not(.active) {
+.more-sheet .nav :is(a:not(.active), button) {
   color: var(--text);
 }
+.more-sheet > .btn {
+  margin-top: 12px;
+}
 .more-sheet .account {
-  margin-top: var(--space-4);
-  padding-top: var(--space-4);
+  margin: 14px 0 6px;
+  padding-top: 16px;
   border-top: 1px solid var(--line);
 }
 

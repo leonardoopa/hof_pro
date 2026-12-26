@@ -37,8 +37,12 @@ export default function TabBar({ counts }) {
           <div className="account">
             <strong>{user.full_name}</strong>
             <span>{user.professional_title || user.email}</span>
-            <AccountActions />
           </div>
+          <AccountActions named />
+          {/* fica onde estava "Mais": o segundo toque no mesmo lugar fecha, em vez de cair em "Sair" */}
+          <button type="button" className="btn wide" onClick={close}>
+            Fechar
+          </button>
         </Modal>
       )}
     </>
