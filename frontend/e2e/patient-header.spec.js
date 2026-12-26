@@ -61,6 +61,26 @@ test('próximo horário e última aplicação aparecem no alto da ficha', async 
   await expect(page.locator('.patient-head').getByRole('img', { name: /Rosto com os pontos/ })).toBeVisible()
 })
 
+test('da ficha se marca o próximo horário, já com o paciente escolhido', async ({ page }) => {
+  const api = await signIn(page)
+  const patient = await createPatient(api, 'Vera Dias')
+  await page.goto(`/pacientes/${patient.id}/historico`)
+  const facts = page.locator('.patient-facts')
+  await expect(facts).toContainText('Sem horário marcado')
+  await facts.getByRole('button', { name: 'Agendar' }).click()
+  const form = page.getByRole('dialog', { name: 'Novo agendamento' })
+  await expect(form.getByText('Vera Dias')).toBeVisible()
+  await expect(form.getByRole('combobox', { name: 'Paciente' })).toHaveCount(0)
+  await form.getByLabel('Dia').fill('2027-03-10')
+  await form.getByLabel('Início').fill('09:30')
+  await form.getByRole('button', { name: 'Agendar', exact: true }).click()
+  await expect(facts).toContainText('10/03, 09:30')
+  await expect(page).toHaveURL(/\/historico$/)
+  // o horário leva ao dia dele na agenda
+  await facts.getByRole('link', { name: /10\/03, 09:30/ }).click()
+  await expect(page).toHaveURL(/\/agenda\?ver=dia&dia=2027-03-10$/)
+})
+
 test.describe('celular', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
 

@@ -1,10 +1,13 @@
 import { Suspense, useCallback, useEffect, useState } from 'react'
 import { Outlet, useLocation, useNavigate, useParams } from 'react-router-dom'
+import AppointmentForm from '../agenda/AppointmentForm'
+import { nextSlot } from '../agenda/schedule'
 import { api } from '../api/client'
 import ConfirmModal from '../components/ConfirmModal'
 import ErrorList from '../components/ErrorList'
 import { rememberPatient } from '../components/quickFind'
 import Skeleton from '../components/Skeleton'
+import { useToast } from '../components/Toast'
 import PatientDataModal from './PatientDataModal'
 import PatientHeader from './PatientHeader'
 
@@ -34,6 +37,8 @@ export default function PatientWorkspace() {
   const [confirm, setConfirm] = useState(null) // 'archive' | 'anonymize'
   const [editing, setEditing] = useState(false)
   const [notice, setNotice] = useState(null) // avisos da API (ex.: CPF que voltou vazio ao mostrar dados)
+  const [booking, setBooking] = useState(null) // { now, initial }: marcar um horário para este paciente
+  const [toast, toastNode] = useToast()
   const [overview, refreshOverview] = useOverview(patientId, pathname, patient?.anonymized_at)
 
   useEffect(() => {
@@ -79,11 +84,19 @@ export default function PatientWorkspace() {
     )
   }
 
+  const { id, full_name: name, phone, anonymized_at: hidden, archived_at: archived } = patient
+  const book = () => {
+    const now = new Date()
+    setBooking({ now, initial: { ...nextSlot(now, id), patient_name: name, phone, map: overview?.plan } })
+  }
+  const onBook = hidden || archived ? undefined : book
+
   return (
     <>
       <PatientHeader
         patient={patient}
         overview={overview}
+        onBook={onBook}
         onEdit={() => setEditing(true)}
         onHide={() => setConfirm('anonymize')}
         onReveal={() => change(api.patients.reveal)}
@@ -97,6 +110,19 @@ export default function PatientWorkspace() {
       <Suspense fallback={<Skeleton />}>
         <Outlet context={{ patient, overview, refreshOverview }} />
       </Suspense>
+
+      {booking && (
+        <AppointmentForm
+          {...booking}
+          onClose={() => setBooking(null)}
+          onSaved={({ text }) => {
+            setBooking(null)
+            refreshOverview()
+            toast(text)
+          }}
+        />
+      )}
+      {toastNode}
 
       {editing && (
         <PatientDataModal

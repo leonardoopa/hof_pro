@@ -121,6 +121,13 @@
 .patient-facts .figure {
   font-size: 28px;
 }
+.patient-facts a {
+  color: inherit;
+  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+}
+.patient-facts a:hover {
+  text-decoration-color: currentColor;
+}
 /* o queixo encosta na borda de baixo; o pescoço fica atrás das abas */
 .patient-head .patient-face {
   grid-row: 1 / 6;
