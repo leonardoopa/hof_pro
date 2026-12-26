@@ -1,6 +1,6 @@
 // Agenda: no computador, a semana numa grade de horas; no celular, o dia em lista, com o tempo livre como linha.
 import { expect, test } from '@playwright/test'
-import { book, collectPageErrors, createPatient, createPlan, signIn, stopClock } from './helpers.js'
+import { book, collectPageErrors, createPatient, createPlan, holdRequests, signIn, stopClock } from './helpers.js'
 
 test.use({ timezoneId: 'America/Sao_Paulo' })
 
@@ -319,6 +319,31 @@ test.describe('celular', () => {
     await page.getByRole('button', { name: 'Desfazer' }).click()
     await expect(block(page, 'Clara Nunes')).toContainText('Falta registrar')
     expect(errors).toEqual([])
+  })
+
+  test('registrar ou desfazer com outra semana já na tela não a deixa em “Carregando…”', async ({ page }) => {
+    const api = await signIn(page)
+    const at = await stopClock(page, api)
+    await book(api, at('09:00'), { patient_id: (await createPatient(api, 'Clara Nunes')).id })
+    await book(api, at('09:00', 7), { patient_id: (await createPatient(api, 'Vera Dias')).id })
+    await page.goto('/agenda')
+    /** Faz `act` e espera a agenda ser relida e desenhada. */
+    const reread = async (act) => {
+      const read = page.waitForResponse(/\/api\/appointments\?/)
+      await act()
+      await (await read).finished()
+      await page.waitForTimeout(100)
+    }
+    const setStatus = await holdRequests(page, 'POST', '**/api/appointments/*/status')
+    await list(page).getByRole('button', { name: 'Clara Nunes compareceu' }).click()
+    await page.getByRole('link', { name: 'Próxima semana' }).click()
+    await expect(block(page, 'Vera Dias')).toBeVisible()
+    await reread(async () => setStatus.release())
+    expect(await block(page, 'Vera Dias').count(), 'depois de registrar').toBe(1)
+    await reread(() => page.getByRole('button', { name: 'Desfazer' }).click())
+    expect(await block(page, 'Vera Dias').count(), 'depois de desfazer').toBe(1)
+    await page.getByRole('link', { name: 'Semana anterior' }).click()
+    await expect(block(page, 'Clara Nunes')).toContainText('Falta registrar')
   })
 
   test('"Agendar" fica no polegar e, salvo em outro dia, a agenda vai até ele', async ({ page }) => {

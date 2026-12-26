@@ -32,7 +32,8 @@ function askedDay(value, now) {
   return day && !Number.isNaN(+day) ? day : now
 }
 
-/** Agendamentos da semana. `items` é nulo enquanto os desta semana não chegam. */
+/** Agendamentos da semana. `items` é nulo enquanto os desta semana não chegam. `load` relê sempre a semana que está na
+    tela, mesmo chamada por algo que começou em outra (um "Desfazer" depois de trocar de semana). */
 function useWeek(from, to) {
   const [week, setWeek] = useState({})
   const [error, setError] = useState(null)
@@ -52,10 +53,13 @@ function useWeek(from, to) {
       )
     }, [from, to]),
   )
+  const latest = useRef(load)
   useEffect(() => {
+    latest.current = load
     load()
   }, [load])
-  return { items: week.from === from ? week.items : null, error, setError, load }
+  const reload = useCallback(() => latest.current(), [])
+  return { items: week.from === from ? week.items : null, error, setError, load: reload }
 }
 
 function DayLink({ day, now, to, current, count }) {
