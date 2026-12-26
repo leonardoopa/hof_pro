@@ -1,4 +1,4 @@
-import './Safety.css'
+import './safety.css'
 
 const FACTS = [
   ['Alerta sempre à vista', 'Alergia, gestação e anticoagulante aparecem em qualquer etapa da ficha, sem você procurar.'],

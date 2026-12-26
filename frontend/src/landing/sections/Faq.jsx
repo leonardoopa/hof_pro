@@ -1,4 +1,4 @@
-import './Faq.css'
+import './faq.css'
 
 const QUESTIONS = [
   ['Já posso usar?', 'Sim. O HOF PRO está em fase de testes, e o uso é grátis nesse período. Os preços desta página valem depois dela.'],

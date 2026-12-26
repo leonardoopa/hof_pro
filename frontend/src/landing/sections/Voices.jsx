@@ -1,5 +1,5 @@
 import { ARE_EXAMPLES, TESTIMONIALS } from '../testimonials'
-import './Voices.css'
+import './voices.css'
 
 /** Sem rosto ao lado do nome: a foto da modelo não pode parecer a de quem fala. */
 export default function Voices() {

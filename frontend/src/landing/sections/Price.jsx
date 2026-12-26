@@ -1,7 +1,7 @@
 import { Check } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { formatBRL } from '../../finance/money'
-import './Price.css'
+import './price.css'
 
 const MONTHLY = 3990
 const YEARLY = 39999

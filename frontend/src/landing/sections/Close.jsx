@@ -4,9 +4,9 @@ import Portrait from '../portrait/Portrait'
 import { project } from '../portrait/geometry'
 import { ease, mix, span } from '../stage/timeline'
 import { useStage } from '../stage/useStage'
-import './Close.css'
+import './close.css'
 
-const TALL = '(orientation: portrait)' // tela em pé: título em cima, rosto embaixo, como em Close.css
+const TALL = '(orientation: portrait)' // tela em pé: título em cima, rosto embaixo, como em close.css
 const CROWN = 0.078 // onde a cabeça começa, em fração da foto
 const DAWN = [-0.9, 0.3, 0.4] // luz baixa, de lado
 const DAY = [-0.4, -0.5, 1] // a mesma da abertura
@@ -26,7 +26,7 @@ function useNear(ref) {
   return near
 }
 
-/** O tamanho da foto no palco. Os números da tela deitada são os mesmos de `--face`, em Close.css. */
+/** O tamanho da foto no palco. Os números da tela deitada são os mesmos de `--face`, em close.css. */
 function sizeOf(width, height, title) {
   if (!matchMedia(TALL).matches) return { y: 0.95, size: Math.min(0.89, (0.7 * width) / height) }
   const room = 0.91 * height - (title.offsetTop + title.offsetHeight + 0.03 * height)
