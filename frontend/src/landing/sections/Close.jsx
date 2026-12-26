@@ -6,9 +6,9 @@ import { ease, mix, span } from '../stage/timeline'
 import { useStage } from '../stage/useStage'
 import './close.css'
 
-const TALL = '(orientation: portrait)' // tela em pé: título em cima, rosto embaixo, como em close.css
 const CROWN = 0.078 // onde a cabeça começa, em fração da foto
-const DAWN = [-0.9, 0.3, 0.4] // luz baixa, de lado
+const TURN = 0.16 // com mais giro e luz de lado, o contorno do queixo e do pescoço aparece recortado
+const DAWN = [-0.6, -0.1, 0.9] // luz mais baixa e de lado
 const DAY = [-0.4, -0.5, 1] // a mesma da abertura
 
 /** O segundo WebGL só nasce quando a seção está a uma tela de distância. */
@@ -26,16 +26,15 @@ function useNear(ref) {
   return near
 }
 
-/** O tamanho da foto no palco. Os números da tela deitada são os mesmos de `--face`, em close.css. */
-function sizeOf(width, height, title) {
-  if (!matchMedia(TALL).matches) return { y: 0.95, size: Math.min(0.89, (0.7 * width) / height) }
-  const room = 0.91 * height - (title.offsetTop + title.offsetHeight + 0.03 * height)
-  return { y: 0.91, size: Math.min(room / (1 - CROWN), 1.45 * width) / height }
+/** Onde a foto cabe: `.lp-finale-face`, em close.css, vai do alto da cabeça à base da foto. */
+function frameOf(box, width, height) {
+  const size = Math.min(box.offsetHeight / (1 - CROWN), 1.45 * width) / height
+  return { y: (box.offsetTop + box.offsetHeight) / height, size }
 }
 
 export default function Close({ points }) {
   const section = useRef(null)
-  const title = useRef(null)
+  const face = useRef(null)
   const portrait = useRef(null)
   const dots = useRef(null)
   const near = useNear(section)
@@ -43,9 +42,9 @@ export default function Close({ points }) {
   function draw({ p, still, width, height }) {
     if (!portrait.current) return
     const k = still ? 1 : ease(span(p, 0, 0.8))
-    const pose = { fx: 0.496, fy: 1, x: 0.5, ...sizeOf(width, height, title.current), yaw: mix(0.3, 0, k), pitch: mix(0.05, 0, k) }
+    const pose = { fx: 0.496, fy: 1, x: 0.5, ...frameOf(face.current, width, height), yaw: mix(TURN, 0, k), pitch: mix(0.03, 0, k) }
     const light = DAWN.map((from, i) => mix(from, DAY[i], k))
-    portrait.current.render({ pose, light, lit: mix(0.85, 0.6, k), mesh: { alpha: 0, from: 0, to: 0 }, width, height })
+    portrait.current.render({ pose, light, lit: 0.6, mesh: { alpha: 0, from: 0, to: 0 }, width, height })
     points.forEach((point, i) => {
       const { x, y } = project(point.x, point.y, pose, { width, height }, portrait.current.flat)
       const from = 0.4 + (0.35 * i) / points.length
@@ -57,6 +56,9 @@ export default function Close({ points }) {
 
   const { refresh } = useStage(section, draw)
   useLayoutEffect(refresh, [refresh, near, points])
+  useEffect(() => {
+    document.fonts.ready.then(refresh) // na tela em pé, a altura do título muda o tamanho do rosto
+  }, [refresh])
 
   return (
     <section className="lp-finale violet" data-tone="field" aria-labelledby="fecho-titulo" ref={section}>
@@ -67,9 +69,10 @@ export default function Close({ points }) {
             <i key={id} style={{ background: `var(--t-${treatment})` }} />
           ))}
         </div>
-        <h2 id="fecho-titulo" ref={title}>
+        <h2 id="fecho-titulo">
           <span>Comece pelo</span> <span>próximo paciente.</span>
         </h2>
+        <div className="lp-finale-face" ref={face} />
         <Link to="/cadastro" className="btn primary">
           Criar conta
         </Link>

@@ -4,12 +4,22 @@
   height: 160svh;
 }
 .lp-finale-stage {
-  --face: min(89svh, 70vw); /* altura da foto; o mesmo número está em sizeOf */
+  --face: min(82svh, 64vw); /* do alto da cabeça à base da foto */
   position: sticky;
   top: 0;
   height: 100vh;
   height: 100svh;
   overflow: clip;
+}
+/* Vazio: só reserva o lugar do retrato, que Close.jsx mede. */
+.lp-finale-face {
+  position: absolute;
+  bottom: 5svh;
+  height: var(--face);
+}
+.lp-finale-dots {
+  position: absolute;
+  inset: 0;
 }
 .lp-finale-dots i {
   --dot: clamp(14px, 1.9svh, 22px);
@@ -25,12 +35,12 @@
 .lp .lp-finale h2 {
   position: absolute;
   right: var(--gutter);
-  bottom: calc(5svh + var(--face) * 0.51);
+  bottom: calc(5svh + var(--face) * 0.553); /* os olhos */
   left: var(--gutter);
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   align-items: center;
-  gap: calc(var(--face) * 0.56 + clamp(32px, 5vw, 88px));
+  gap: calc(var(--face) * 0.607 + clamp(32px, 5vw, 88px));
   font-size: clamp(38px, 5.4vw, 98px);
   letter-spacing: -0.02em;
   line-height: 1.02;
@@ -49,10 +59,21 @@
   left: 50%;
   translate: -50% 0;
 }
+/* tela em pé: título em cima, rosto no que sobra */
 @media (orientation: portrait) {
+  .lp-finale-stage {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    padding: calc(84px + env(safe-area-inset-top)) var(--gutter) 9svh;
+  }
+  .lp-finale-face {
+    position: static;
+    height: auto;
+    margin-top: 3svh;
+  }
   .lp .lp-finale h2 {
-    top: calc(84px + env(safe-area-inset-top));
-    bottom: auto;
+    position: relative;
+    inset: auto;
     display: block;
     font-size: clamp(33px, 9.6vw, 72px);
     line-height: 1.06;
