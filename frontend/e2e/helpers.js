@@ -37,6 +37,20 @@ export const createPatient = (api, full_name = 'Paciente E2E') => api.post('/pat
 export const blockFaceDetection = (page) =>
   page.route(/cdn\.jsdelivr\.net\/npm\/@mediapipe|storage\.googleapis\.com\/mediapipe-models/, (route) => route.abort())
 
+/** Segura os pedidos deste método a `url` até release(): o que a pessoa faz enquanto espera. held() diz se já há um esperando. */
+export async function holdRequests(page, method, url) {
+  let release
+  let waiting = false
+  const released = new Promise((done) => (release = done))
+  await page.route(url, async (route) => {
+    if (route.request().method() !== method) return route.fallback()
+    waiting = true
+    await released
+    await route.continue()
+  })
+  return { held: () => waiting, release }
+}
+
 /** Coleta erros de console e exceções da página. Use com expect(errors).toEqual([]) no fim do teste. */
 export function collectPageErrors(page) {
   const errors = []
