@@ -316,6 +316,22 @@ test.describe('tela de toque larga', () => {
     await tap(10.5)
     await expect(newForm(page).getByLabel('Início')).toHaveValue('10:30')
   })
+
+  test('só um horário fica marcado, mesmo onde o botão tocado não recebe o foco (Safari)', async ({ page }) => {
+    await page.addInitScript(() => addEventListener('mousedown', (e) => e.preventDefault(), true))
+    const api = await signIn(page)
+    await stopClock(page, api)
+    await page.goto('/agenda?ver=semana')
+    const tap = async (column) => {
+      const box = await columns(page).nth(column).boundingBox()
+      await page.touchscreen.tap(box.x + box.width / 2, box.y + ((9 - 7 + 0.1) / 14) * box.height)
+    }
+    await tap(1)
+    await expect(columns(page).nth(1).getByText('Agendar 09:00')).toBeVisible()
+    await tap(4)
+    await expect(columns(page).nth(4).getByText('Agendar 09:00')).toBeVisible()
+    await expect(columns(page).getByText('Agendar 09:00')).toHaveCount(1)
+  })
 })
 
 test.describe('celular', () => {
