@@ -747,13 +747,24 @@ textarea.input {
   flex: none;
   font-variant-numeric: tabular-nums;
 }
+/* No celular os filtros da tela e os atalhos do campo ficam numa linha que rola de lado, até a borda da folha ou da janela;
+   o que passa da borda se apaga nela, para se ver que continua. */
 @media (max-width: 700px) {
+  .filters.scroll,
   .shortcuts {
+    --edge: var(--modal-x, 0px);
     flex-wrap: nowrap;
-    margin-inline: calc(-1 * var(--modal-x, 0px));
-    padding-inline: var(--modal-x, 0px);
+    margin: -5px calc(-1 * var(--edge));
+    padding: 5px var(--edge); /* folga para o contorno do foco, que a rolagem cortaria */
     overflow-x: auto;
     scrollbar-width: none;
+    mask-image: linear-gradient(to right, transparent, #000 var(--edge), #000 calc(100% - var(--edge)), transparent);
+  }
+  .filters.scroll {
+    --edge: var(--main-x);
+  }
+  .filters.scroll > * {
+    flex: none;
   }
 }
 
@@ -1003,6 +1014,12 @@ textarea.input {
   }
 }
 
+/* o que o formulário pede, dito antes do primeiro campo */
+.form-lead {
+  margin: -4px 0 var(--space-4);
+  color: var(--muted);
+}
+
 /* No celular a ação principal da tela fica no polegar, acima da barra de baixo, em qualquer tela. */
 @media screen and (max-width: 700px) {
   .btn.thumb {
@@ -1016,12 +1033,6 @@ textarea.input {
     border-radius: var(--radius-pill);
     box-shadow: 0 0 0 3px var(--bg), var(--shadow); /* o fio da folha o separa do campo violeta que passa por baixo */
   }
-/* o que o formulário pede, dito antes do primeiro campo */
-.form-lead {
-  margin: -4px 0 var(--space-4);
-  color: var(--muted);
-}
-
   .main:has(.thumb) {
     --main-bottom: calc(152px + env(safe-area-inset-bottom)); /* a última linha não fica atrás dele */
   }

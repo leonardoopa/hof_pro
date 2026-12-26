@@ -1,6 +1,6 @@
 // Financeiro: o mês em uma frase, as abas no endereço, a lista que abre pela linha toda e o orçamento no celular.
 import { expect, test } from '@playwright/test'
-import { blockFaceDetection, collectPageErrors, createPatient, createPlan, signIn } from './helpers.js'
+import { PHONE, blockFaceDetection, collectPageErrors, createPatient, createPlan, expectAtThumb, signIn } from './helpers.js'
 
 test.use({ timezoneId: 'America/Sao_Paulo' })
 
@@ -303,5 +303,26 @@ test.describe('celular', () => {
     await expect(dialog.getByRole('button', { name: 'Fechar', exact: true })).toBeInViewport({ ratio: 1 })
     expect(await fits(dialog)).toBeLessThanOrEqual(0)
     expect(await tooSmall(dialog)).toEqual([])
+  })
+})
+
+test.describe('celular, com as barras do navegador à vista', () => {
+  test.use(PHONE)
+
+  test('orçamento e preço novos no polegar, e os filtros numa linha que rola', async ({ page }) => {
+    const api = await signIn(page)
+    await makeBudget(api, 'Clara Nunes')
+    await page.goto('/financeiro')
+    await expectAtThumb(page, page.getByRole('button', { name: 'Novo orçamento' }))
+    const filters = page.getByRole('group', { name: 'Filtrar por situação' })
+    const tops = await filters.getByRole('button').evaluateAll((all) => all.map((el) => Math.round(el.getBoundingClientRect().top)))
+    expect(tops).toHaveLength(5)
+    expect(new Set(tops).size, 'linhas de filtro').toBe(1)
+    await filters.getByRole('button', { name: 'Cancelados' }).click()
+    await expect(filters.getByRole('button', { name: 'Cancelados' })).toBeInViewport({ ratio: 1 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
+
+    await page.getByRole('tab', { name: 'Preços' }).click()
+    await expectAtThumb(page, page.getByRole('button', { name: 'Novo preço' }).first())
   })
 })

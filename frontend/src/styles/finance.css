@@ -44,6 +44,11 @@
 .finance .filters {
   margin-bottom: 14px;
 }
+@media (max-width: 700px) {
+  .finance .filters {
+    margin-bottom: 4px;
+  }
+}
 .budget-list {
   margin: 0;
   padding: 0;

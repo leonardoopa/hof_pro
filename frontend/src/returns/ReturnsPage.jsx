@@ -157,7 +157,7 @@ export default function ReturnsPage() {
       {!data && !error && <Skeleton rows={4} />}
 
       {mixed && (
-        <div className="filters" role="group" aria-label="Filtrar retornos">
+        <div className="filters scroll" role="group" aria-label="Filtrar retornos">
           {FILTERS.map(([key, label]) => (
             <button key={key} type="button" className="filter" aria-pressed={filter === key} onClick={() => setFilter(key)}>
               {label}

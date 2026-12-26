@@ -95,12 +95,12 @@ export default function FinancePage() {
           <p className={tab === 'resumo' ? undefined : 'page-says'}>{lead}</p>
         </div>
         {tab === 'orcamentos' && (
-          <button type="button" className="btn primary" onClick={() => setNewBudget(true)}>
+          <button type="button" className="btn primary thumb" onClick={() => setNewBudget(true)}>
             <Plus size={17} aria-hidden="true" /> Novo orçamento
           </button>
         )}
         {tab === 'precos' && (
-          <button type="button" className="btn primary" onClick={() => setNewPrice(true)}>
+          <button type="button" className="btn primary thumb" onClick={() => setNewPrice(true)}>
             <Plus size={17} aria-hidden="true" /> Novo preço
           </button>
         )}

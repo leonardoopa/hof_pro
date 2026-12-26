@@ -71,11 +71,11 @@ export default function InventoryPage() {
         </p>
         {groups.length > 0 && (
           <div className="stock-new">
-            <button type="button" className={`btn ${active.length ? '' : 'primary'}`.trim()} onClick={() => openWindow('product')}>
+            <button type="button" className={`btn ${active.length ? '' : 'primary thumb'}`.trim()} onClick={() => openWindow('product')}>
               <Plus size={16} aria-hidden="true" /> Novo produto
             </button>
             {active.length > 0 && (
-              <button type="button" className="btn primary" onClick={() => openWindow('lot')}>
+              <button type="button" className="btn primary thumb" onClick={() => openWindow('lot')}>
                 <Plus size={16} aria-hidden="true" /> Entrada de lote
               </button>
             )}
