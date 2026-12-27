@@ -28,6 +28,7 @@ class RegisterIn(BaseModel):
     password: str = Field(min_length=8, max_length=128)
     professional_title: str = Field(default="", max_length=80)
     license_number: str = Field(default="", max_length=40)
+    invite: str = Field(default="", max_length=64)
 
 
 class LoginIn(BaseModel):
