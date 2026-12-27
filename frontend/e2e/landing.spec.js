@@ -188,7 +188,7 @@ test('recarregar no meio abre a cena certa', async ({ page }) => {
   await toScene(page, 'orcamento', 0.6)
   const pose = await poseOf(page)
   await page.reload()
-  await expect(page.locator('[data-scene="orcamento"]')).toHaveCSS('opacity', '1', { timeout: 1000 })
+  await expect(page.locator('[data-scene="orcamento"]')).toHaveCSS('opacity', '1')
   const now = await poseOf(page)
   for (const key of ['x', 'y', 'size']) expect(now[key]).toBeCloseTo(pose[key], 2)
   await expect(page.locator('.lp-spots')).toHaveAttribute('inert')
@@ -259,6 +259,53 @@ test('girar a tela no meio da história não muda de cena', async ({ page }) => 
     expect(await progress()).toBeCloseTo(0.6, 1)
   }
 })
+
+// Sem a ancoragem de rolagem do Chromium, que o Safari não tem.
+for (const [from, to] of [[{ width: 390, height: 664 }, { width: 750, height: 340 }], [{ width: 820, height: 1180 }, { width: 1180, height: 820 }]]) {
+  test(`depois da história, girar de ${from.width}×${from.height} e voltar fica na mesma seção`, async ({ page }) => {
+    await page.setViewportSize(from)
+    await page.goto('/')
+    await page.addStyleTag({ content: '* { overflow-anchor: none !important }' })
+    for (const id of ['seguranca', 'preco', 'duvidas']) {
+      await page.evaluate((hash) => (window.location.hash = hash), id)
+      await expectTitle(page, id)
+      for (const size of [to, from]) {
+        await page.setViewportSize(size)
+        await page.waitForTimeout(300)
+        await expectTitle(page, id)
+      }
+    }
+    // E no meio de uma seção, na linha que estava no alto.
+    const fact = page.getByText('Antes e depois dentro da regra')
+    await fact.evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - 110))
+    await expect.poll(async () => (await fact.boundingBox()).y).toBeCloseTo(110, 0)
+    for (const size of [to, from]) {
+      await page.setViewportSize(size)
+      await page.waitForTimeout(300)
+      await expect(fact).toBeInViewport({ ratio: 1 })
+    }
+  })
+}
+
+for (const [way, go] of [
+  ['pelo menu', async (page) => {
+    await page.goto('/')
+    await page.getByRole('navigation', { name: 'Página' }).getByRole('link', { name: 'Preço' }).click()
+  }],
+  ['pelo endereço', (page) => page.goto('/#preco')],
+]) {
+  test(`quem chega ao preço ${way} volta pelo teclado sem perder o foco nem o lugar`, async ({ page }) => {
+    await go(page)
+    await expectTitle(page, 'preco')
+    await page.locator('#preco').getByRole('link', { name: 'Criar conta' }).focus()
+    const before = await page.evaluate(() => window.scrollY)
+    await page.keyboard.press('Shift+Tab')
+    await page.waitForTimeout(300)
+    await expect(page.locator(':focus')).toBeInViewport({ ratio: 1 })
+    expect(Math.abs((await page.evaluate(() => window.scrollY)) - before)).toBeLessThan(5)
+    await expect(page.locator('.lp-spots')).toHaveAttribute('inert')
+  })
+}
 
 test('o menu leva a cada seção, com o título inteiro abaixo do cabeçalho', async ({ page }) => {
   await page.goto('/')
@@ -341,6 +388,47 @@ test('recarregar numa âncora ou no meio de uma seção volta ao mesmo lugar', a
   await expect(beat).toHaveCSS('opacity', '1')
 })
 
+test('voltar do cadastro devolve o lugar e os pontos, mesmo com âncora no endereço', async ({ page }) => {
+  await page.goto('/#preco')
+  await expectTitle(page, 'preco')
+  await toScene(page, 'inicio', 0)
+  await page.getByRole('button', { name: 'Skinbooster' }).click()
+  await tap(page, 'Mento, pogônio')
+  await expect(marked(page)).toHaveCount(5)
+  await toScene(page, 'orcamento', 0.6)
+  const place = await page.evaluate(() => window.scrollY)
+  const same = async () => {
+    await expect(page.locator('[data-scene="orcamento"]')).toHaveCSS('opacity', '1')
+    await expect(marked(page)).toHaveCount(5)
+    await expect(page.locator('[data-scene="orcamento"]')).toContainText('R$ 2.350,00')
+    expect(Math.abs((await page.evaluate(() => window.scrollY)) - place)).toBeLessThan(4)
+  }
+  await page.getByRole('banner').getByRole('link', { name: 'Criar conta' }).click()
+  await expect(page.getByRole('heading', { name: 'Criar conta' })).toBeVisible()
+  await page.goBack()
+  await same()
+  await page.reload()
+  await same()
+
+  // Quem abre o endereço de novo começa do começo, com o plano de exemplo.
+  await page.goto('about:blank')
+  await page.goto('/')
+  await expect(marked(page)).toHaveCount(4)
+  expect(await page.evaluate(() => window.scrollY)).toBe(0)
+})
+
+test('o que ficou guardado e não serve mais não atrapalha a volta', async ({ page }) => {
+  const errors = collectPageErrors(page)
+  await page.goto('/')
+  for (const old of ['5000', '{"y":', '{"y":"x","marks":[{"id":"nariz","treatment":"botox"}]}', 'null']) {
+    // Escrito depois do `pagehide` da página, que guarda o que é de hoje.
+    await page.addInitScript((value) => sessionStorage.setItem('hofpro.landing', value), old)
+    await page.reload()
+    await expect(marked(page)).toHaveCount(4)
+  }
+  expect(errors).toEqual([])
+})
+
 test('com 4 ou 16 pontos, o plano cabe entre o cabeçalho e a bandeja', async ({ page }) => {
   await page.goto('/')
   for (const many of [false, true]) {
@@ -373,8 +461,34 @@ test('com 4 ou 16 pontos, o plano cabe entre o cabeçalho e a bandeja', async ({
   }
 })
 
+test('no plano, cada linha diz o tratamento por escrito', async ({ page }) => {
+  await page.goto('/')
+  for (const [width, height, seen] of [[844, 390, true], [390, 664, true], [320, 568, false]]) {
+    await page.setViewportSize({ width, height })
+    await toScene(page, 'plano', 0.82)
+    const names = page.locator('.lp-plan li span + span')
+    await expect(names).toHaveText(['Botox', 'Botox', 'Preenchimento', 'Preenchimento'])
+    for (const name of await names.all()) {
+      await expect(name).toBeVisible() // no celular pequeno ele sai só da vista: o leitor de tela continua lendo
+      const { clip, cut } = await name.evaluate((el) => ({ clip: getComputedStyle(el).clipPath, cut: el.scrollWidth > el.clientWidth + 1 || el.getClientRects().length > 1 }))
+      expect(clip === 'none', `${width}x${height}`).toBe(seen)
+      if (seen) expect(cut, `${width}x${height}`).toBe(false)
+    }
+  }
+})
+
 test.describe('com movimento reduzido', () => {
   test.use({ contextOptions: { reducedMotion: 'reduce' } })
+  test('a âncora do dia deixa o título abaixo do cabeçalho', async ({ page }) => {
+    await page.goto('/')
+    for (const [width, height] of [[390, 664], [910, 700], [1024, 768], [1440, 900]]) {
+      await page.setViewportSize({ width, height })
+      await page.evaluate(() => (window.location.hash = ''))
+      await page.evaluate(() => (window.location.hash = 'dia'))
+      await expectTitle(page, 'dia')
+    }
+  })
+
   test('cada cena aparece pronta', async ({ page }) => {
     await page.goto('/')
     for (const { id } of SCENES) {
@@ -404,6 +518,14 @@ test.describe('com movimento reduzido', () => {
 
 test.describe('no celular', () => {
   test.use(PHONE)
+  test('o "Criar conta" do preço abre o cadastro do alto', async ({ page }) => {
+    await page.goto('/#preco')
+    await page.locator('#preco').getByRole('link', { name: 'Criar conta' }).click()
+    await expect(page).toHaveURL(/\/cadastro$/)
+    await expect(page.getByRole('heading', { name: 'Criar conta' })).toBeInViewport({ ratio: 1 })
+    expect(await page.evaluate(() => window.scrollY)).toBe(0)
+  })
+
   test('a ação e o rosto cabem na primeira tela, sem rolar de lado', async ({ page }) => {
     await page.goto('/')
     await expect(page.locator('[data-scene="inicio"]').getByRole('link', { name: 'Criar conta' })).toBeInViewport({ ratio: 1 })

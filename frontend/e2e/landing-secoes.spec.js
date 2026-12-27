@@ -70,6 +70,21 @@ test('o cronômetro da oclusão corre com a rolagem, igual no cartaz e no celula
   expect(await inkWidth(clocks.first())).toBeCloseTo(width, 1)
 })
 
+test('em notebook baixo, o celular da oclusão para abaixo do cabeçalho', async ({ page }) => {
+  await page.goto('/')
+  for (const [width, height] of [[1440, 900], [1366, 768], [1280, 720], [1024, 620]]) {
+    await page.setViewportSize({ width, height })
+    const section = page.locator('.lp-occlusion')
+    await pin(section, 0.7)
+    const phone = section.locator('.lp-occlusion-phone')
+    await expect(phone).toHaveCSS('transform', /^matrix\(1, 0, 0, 1, 0, 0\)$/)
+    const box = await phone.boundingBox()
+    const panel = await page.locator('.lp-top').evaluate((el) => el.offsetHeight - parseFloat(getComputedStyle(el, '::before').bottom))
+    expect(box.y, `${width}x${height}`).toBeGreaterThan(panel + 8)
+    expect(box.y + box.height, `${width}x${height}`).toBeLessThan(height)
+  }
+})
+
 for (const [name, viewport] of [['no computador', { width: 1440, height: 900 }], ['no celular', PHONE.viewport]]) {
   test(`com movimento reduzido, as seções são comuns ${name}`, async ({ page }) => {
     await page.setViewportSize(viewport)

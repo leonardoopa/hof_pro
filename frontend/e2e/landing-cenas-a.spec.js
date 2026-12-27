@@ -105,6 +105,29 @@ test('num salto direto, cada etiqueta sai do seu ponto e o fio termina nela', as
   }
 })
 
+test('na saída do estoque os fios somem antes das etiquetas', async ({ page }) => {
+  await page.goto('/')
+  const threads = () => page.locator('.lp-face path').evaluateAll((all) => all.map((path) => Number(getComputedStyle(path).opacity)))
+  const labels = () => scene(page, 'estoque').evaluate((el) => Number(getComputedStyle(el).opacity))
+  await toScene(page, 'estoque', 0.7)
+  expect(await threads()).toEqual([1, 1, 0, 0])
+  for (const t of [0.9, 0.93, 0.96]) {
+    await toScene(page, 'estoque', t)
+    expect(await threads(), `t ${t}`).toEqual([0, 0, 0, 0])
+    expect(await labels(), `t ${t}`).toBeGreaterThan(0.3)
+  }
+})
+
+test('no tema escuro, o ponto da etiqueta tem a cor do ponto no rosto', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await page.goto('/')
+  await toScene(page, 'estoque', 0.7)
+  const colors = (locator) => locator.evaluateAll((all) => [...new Set(all.map((el) => getComputedStyle(el).backgroundColor))])
+  const face = await page.locator('.lp-spots [aria-pressed="true"] i').evaluateAll((all) => [...new Set(all.map((el) => getComputedStyle(el).color))])
+  expect(face).toHaveLength(2)
+  expect(await colors(scene(page, 'estoque').locator('.product i'))).toEqual(face)
+})
+
 test('até 900 px, o título e o texto do termo estão no lugar desde o começo, e a folha não passa por eles', async ({ page }) => {
   await page.goto('/')
   for (const [width, height] of [[390, 664], [820, 1180]]) {
