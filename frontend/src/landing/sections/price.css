@@ -1,0 +1,92 @@
+/* O preço é o cartaz: o maior texto da página, sozinho na sua linha. */
+.lp-pricing {
+  padding: clamp(88px, 11vw, 168px) 0 clamp(48px, 5vw, 80px);
+}
+.lp .lp-pricing-month {
+  display: flex;
+  flex-wrap: wrap; /* em 320 px, "por mês" desce */
+  align-items: baseline;
+  gap: 0 0.12em;
+  max-width: none;
+  margin: clamp(20px, 3vw, 44px) 0 0 -0.07em; /* a haste do R encosta na margem */
+  color: var(--text);
+  font-family: var(--display);
+  font-size: clamp(84px, 17vw, 264px);
+  font-weight: var(--weight-light);
+  line-height: 1;
+  white-space: nowrap;
+}
+.lp-pricing-month b {
+  font-weight: inherit;
+  letter-spacing: -0.035em;
+  word-spacing: -0.06em;
+}
+.lp-pricing-month small {
+  font-size: 1em;
+}
+.lp-pricing-month span {
+  font-size: clamp(22px, 3.4vw, 50px);
+}
+.lp-pricing-rest {
+  display: grid;
+  grid-template: 'year list' auto 'act list' 1fr / minmax(0, 1fr) minmax(0, 1fr);
+  gap: clamp(32px, 3.4vw, 52px) clamp(32px, 5vw, 80px);
+  margin-top: clamp(28px, 3.4vw, 52px);
+  padding-top: clamp(28px, 3vw, 44px);
+  border-top: 1px solid var(--line-strong);
+}
+.lp-pricing-year {
+  grid-area: year;
+}
+.lp-pricing-year b {
+  display: block;
+  font-family: var(--display);
+  font-size: clamp(30px, 3.4vw, 50px);
+  font-weight: var(--weight-light);
+  letter-spacing: -0.012em;
+  line-height: 1.1;
+}
+.lp-pricing-year span {
+  display: block;
+  margin-top: 12px;
+  color: var(--muted);
+}
+.lp-pricing ul {
+  display: grid;
+  grid-area: list;
+  align-content: start;
+  gap: 14px;
+  margin: 0;
+  padding: 8px 0 0;
+  list-style: none;
+}
+.lp-pricing li {
+  display: flex;
+  gap: 12px;
+}
+.lp-pricing li svg {
+  flex: none;
+  margin-top: 4px;
+  color: var(--ok);
+}
+.lp-pricing .lp-act {
+  grid-area: act;
+  align-self: start;
+}
+@media (max-width: 700px) {
+  .lp-pricing-rest {
+    grid-template: 'year' 'list' 'act' / minmax(0, 1fr);
+  }
+}
+/* No celular o cifrão sobe e encolhe, para o valor não encolher. */
+@media (max-width: 560px) {
+  .lp .lp-pricing-month {
+    margin-left: -0.03em;
+    font-size: clamp(84px, 24vw, 132px);
+  }
+  .lp-pricing-month small {
+    margin-right: -0.3em;
+    font-size: 0.4em;
+    vertical-align: 1.02em;
+  }
+}

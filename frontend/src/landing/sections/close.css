@@ -1,0 +1,97 @@
+/* O fecho repete a abertura: o rosto no eixo, de frente, com o título repartido na altura dos olhos. */
+.lp-finale {
+  height: 160vh;
+  height: 160svh;
+}
+.lp-finale-stage {
+  --face: min(82svh, 64vw); /* do alto da cabeça à base da foto */
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100svh;
+  overflow: clip;
+}
+/* Vazio: só reserva o lugar do retrato, que Close.jsx mede. */
+.lp-finale-face {
+  position: absolute;
+  bottom: 5svh;
+  height: var(--face);
+}
+.lp-finale-dots {
+  position: absolute;
+  inset: 0;
+}
+.lp-finale-dots i {
+  --dot: clamp(14px, 1.9svh, 22px);
+  position: absolute;
+  top: calc(var(--dot) / -2);
+  left: calc(var(--dot) / -2);
+  width: var(--dot);
+  height: var(--dot);
+  border: 2px solid var(--dot-ring);
+  border-radius: 50%;
+  opacity: 0;
+}
+.lp .lp-finale h2 {
+  position: absolute;
+  right: var(--gutter);
+  bottom: calc(5svh + var(--face) * 0.553); /* os olhos */
+  left: var(--gutter);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: calc(var(--face) * 0.607 + clamp(32px, 5vw, 88px));
+  font-size: clamp(38px, 5.4vw, 98px);
+  letter-spacing: -0.02em;
+  line-height: 1.02;
+  translate: 0 50%;
+}
+.lp-finale h2 span {
+  width: min-content; /* duas linhas de cada lado */
+}
+.lp-finale h2 span:first-child {
+  justify-self: end;
+  text-align: right;
+}
+.lp-finale .btn {
+  position: absolute;
+  bottom: clamp(20px, 4svh, 40px);
+  left: 50%;
+  translate: -50% 0;
+}
+/* tela em pé: título em cima, rosto no que sobra */
+@media (orientation: portrait) {
+  .lp-finale-stage {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    padding: calc(84px + env(safe-area-inset-top)) var(--gutter) 9svh;
+  }
+  .lp-finale-face {
+    position: static;
+    height: auto;
+    margin-top: 3svh;
+  }
+  .lp .lp-finale h2 {
+    position: relative;
+    inset: auto;
+    display: block;
+    font-size: clamp(33px, 9.6vw, 72px);
+    line-height: 1.06;
+    text-align: center;
+    translate: none;
+  }
+  .lp .lp-finale h2 span {
+    display: block;
+    justify-self: auto;
+    width: auto;
+    text-align: center;
+  }
+}
+/* celular deitado: o botão não cobre o queixo */
+@media (max-height: 500px) {
+  .lp .lp-finale .btn {
+    bottom: 10px;
+    min-height: 44px;
+    padding-block: 8px;
+  }
+}

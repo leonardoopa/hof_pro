@@ -244,7 +244,7 @@ Os dois temas têm o mesmo peso, e o papel sai sempre em cores claras.
 
 **Key Characteristics:**
 - Moldura lavanda cheia em volta de uma folha branca de canto arredondado.
-- Campo violeta só com o rosto em traço dentro.
+- Campo violeta só com o rosto dentro: em traço no sistema, em retrato na página pública.
 - Letra do logotipo, fina e grande, em títulos, nomes e números lidos de longe; Figtree no resto.
 - Frase com o número dentro no lugar de bloco de número.
 - Folha plana: sombra só no que flutua.
@@ -265,6 +265,7 @@ Uma família só, da lavanda à ameixa, com as cores vivas reservadas aos tratam
 - **Ameixa** (`text`, #2a2236) e **Ameixa de apoio** (`muted`, #645a77): texto principal e texto que explica.
 - **Fios** (`line`, #e6e0ef, e `line-strong`, #cfc4e0): o primeiro separa linhas e seções; o segundo contorna botão e campo.
 - **Estúdio** (`studio`, #f8f5fd, e `studio-low`, #ebe4f7): fundo atrás do retrato no planejamento.
+- **Papel** (`paper` e os `paper-*`): o que continua branco no tema escuro, com os mesmos valores do claro. Na página pública, a bandeja dos tratamentos, a etiqueta do lote, o termo e as peças da ficha.
 
 ### Tratamentos
 - **Botox** (`t-botox`, #7a55b8), **Preenchimento** (`t-preenchimento`, #c9446a), **Bioestimulador** (`t-bioestimulador`, #96670f), **Skinbooster** (`t-skinbooster`, #00826a) e **Outro** (`t-outro`, #77717f): o ponto no rosto e a bolinha da legenda. Número escrito sobre a cor usa `on-t`. No campo violeta e sobre a foto, o ponto leva aro branco e as cores são sempre as do tema claro.
@@ -273,11 +274,11 @@ Uma família só, da lavanda à ameixa, com as cores vivas reservadas aos tratam
 - **Certo** (`ok`, #3a6b43), **Atenção** (`warn`, #80570c) e **Perigo** (`danger`, #a83742): texto na cor forte sobre o fundo `-soft` do mesmo estado.
 
 ### Named Rules
-**Regra do campo do rosto.** A área violeta existe para o rosto em traço e só aparece com ele dentro: o atendimento aberto em Hoje, o alto da ficha, as sessões anteriores, a intercorrência com a região marcada, o mês em Relatórios, a prévia da busca rápida e a tela de entrada. Não serve de fundo para aviso, destaque ou cabeçalho comum. Há duas exceções: no planejamento a faixa da ficha encolhe sem o rosto, porque o retrato grande está logo abaixo; e a arte de antes e depois pode sair com fundo violeta, porque ali o rosto é a foto. A mesma cor em marca pequena quer dizer "você está aqui": item atual do menu, linha escolhida que comanda o campo.
+**Regra do campo do rosto.** A área violeta existe para o rosto em traço e só aparece com ele dentro: o atendimento aberto em Hoje, o alto da ficha, as sessões anteriores, a intercorrência com a região marcada, o mês em Relatórios, a prévia da busca rápida e a tela de entrada. Não serve de fundo para aviso, destaque ou cabeçalho comum. Na página pública (`/`), quem ocupa o campo é o retrato, na abertura, na ficha completa e no fecho; entre elas o campo se apaga, porque ali a cena é de trabalho. Dentro do sistema continua sendo o traço. Há duas exceções: no planejamento a faixa da ficha encolhe sem o rosto, porque o retrato grande está logo abaixo; e a arte de antes e depois pode sair com fundo violeta, porque ali o rosto é a foto. A mesma cor em marca pequena quer dizer "você está aqui": item atual do menu, linha escolhida que comanda o campo.
 
 **Regra da cor de tratamento.** As cores `t-` dizem qual é o tratamento e mais nada: não viram estado, botão nem enfeite, e vêm com o nome do tratamento por perto.
 
-**Regra da variável.** Componente não traz cor escrita à mão: usa a variável de `tokens.css`. É isso que faz o tema escuro e a impressão saírem certos. Os dois blocos escuros, o da escolha da pessoa e o do sistema, têm de ser iguais. `npm test` confere essa igualdade, o contraste mínimo de 4,5:1 nos dois temas e a letra mínima de 12 px.
+**Regra da variável.** Componente não traz cor escrita à mão: usa a variável de `tokens.css`. É isso que faz o tema escuro e a impressão saírem certos. Os dois blocos escuros, o da escolha da pessoa e o do sistema, têm de ser iguais. `npm test` confere essa igualdade, a dos tokens de papel com o tema claro, o contraste mínimo de 4,5:1 nos dois temas e a letra mínima de 12 px.
 
 ## Typography
 
@@ -383,6 +384,9 @@ Firmes e baixos, sem relevo.
 ### Rosto em traço
 A assinatura do sistema (`LineFace`). É o retrato de referência desenhado em linha, no mesmo sistema de coordenadas do planejamento, então o ponto cai no lugar exato em qualquer tamanho. Tem quatro tamanhos; nos dois menores entram só as linhas principais, com traço mais grosso. Trocar de paciente move os pontos sobre o mesmo rosto. Com `title`, é uma imagem com nome para o leitor de tela; sem ele, é decoração.
 
+### Retrato da página pública
+O mesmo retrato do planejamento, em relevo (`frontend/src/landing/portrait/`): vira até 20 graus para os lados e 8 para cima ou para baixo, recebe luz e mostra a malha. A foto não é retocada; só mudam ângulo, luz e enquadramento. Na história, o ponto é um botão de 44 px que acompanha o lugar no rosto em qualquer ângulo. Sem WebGL aparece a própria foto, de frente, no mesmo enquadramento.
+
 ### O que falta
 Lista curta (`Checklist`) com o que já está certo e o que falta, cada falta com o caminho ao lado, em texto sublinhado. Aparece antes de começar um atendimento.
 
@@ -390,13 +394,21 @@ Lista curta (`Checklist`) com o que já está certo e o que falta, cada falta co
 Uma tarefa curta por vez, 520 px de largura, canto de 20 px, sombra alta. Fecha com Esc e devolve o foco a quem a abriu.
 
 ### Movimento
-De 0,12 a 0,25 s, com uma curva só (`cubic-bezier(0.2, 0.7, 0.2, 1)`), para mostrar que algo mudou de estado. A exceção é a tela de entrada, em que o rosto se desenha uma vez. Quem pede menos movimento no aparelho não vê animação nenhuma.
+De 0,12 a 0,25 s, com uma curva só (`cubic-bezier(0.2, 0.7, 0.2, 1)`), para mostrar que algo mudou de estado. As exceções são a tela de entrada, em que o rosto se desenha uma vez, e a página pública. Quem pede menos movimento no aparelho não vê animação nenhuma dentro do sistema.
+
+Na página pública, a rolagem conta a história e o movimento é parte do conteúdo:
+- **A rolagem manda.** Ela é a do navegador, com o palco preso por `position: sticky`. Câmera, luz, peças e números são função do lugar na página, então voltar desfaz. Com mouse, o retrato ainda acompanha o cursor de leve. Nada prende a roda do mouse nem o teclado.
+- **Nada se mexe sozinho,** a não ser a chegada: a luz sobe e a malha passa uma vez pelo rosto, em 2,4 s. Quem abre no meio da página não vê a chegada. Não há laço, vídeo nem som.
+- **Cada movimento mostra uma ligação:** a peça sai do ponto que a gerou, a câmera vai até o ponto de que a cena fala. O que não liga nada fica parado.
+- **O texto espera a câmera** e fica parado enquanto se lê. Cena escondida não recebe toque nem foco.
+- **Com menos movimento,** as mesmas cenas aparecem prontas e trocam por opacidade em 0,3 s, sem giro, malha nem peça voando.
+- **Só se desenha** quando algo mudou e o palco está à vista.
 
 ## Do's and Don'ts
 
 ### Do:
 - **Abra** a tela de resumo com uma frase que traz o número dentro.
-- **Use** `.violet` somente com um `LineFace` dentro.
+- **Use** `.violet` somente com um `LineFace` dentro ou, na página pública, com o retrato.
 - **Escreva** o estado com palavra ou ícone; a cor só reforça.
 - **Separe** os dados de uma linha com espaço, vírgula ou frase.
 - **Use** as variáveis de `tokens.css` em toda cor, para os dois temas e o papel saírem certos.

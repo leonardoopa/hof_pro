@@ -1,0 +1,271 @@
+/* Página pública (/): o que as cenas (story/*.css) e as seções (sections/*.css) têm em comum, o cabeçalho e o rodapé. */
+.lp {
+  --gutter: clamp(20px, 5vw, 80px);
+  --top: 84px; /* altura do cabeçalho preso */
+  --lp-h2: clamp(32px, 3.5vw, 54px);
+  position: relative;
+  background: var(--bg);
+  font-size: var(--text-lg);
+}
+.lp h2 {
+  font-family: var(--display);
+  font-size: var(--lp-h2);
+  font-weight: var(--weight-light);
+  letter-spacing: -0.012em;
+  line-height: 1.1;
+  text-wrap: balance;
+}
+.lp h2 + p {
+  max-width: 56ch;
+  margin-top: 18px;
+  color: var(--muted);
+}
+/* O cabeçalho é preso: âncora e foco param abaixo dele. */
+:root:has(.lp) {
+  --clear: 94px;
+  scroll-padding-top: var(--clear);
+}
+/* Estas encostam no alto da janela: o respiro delas já põe o título abaixo do cabeçalho, e a primeira é um palco preso. */
+:is(#dia, #seguranca, #preco) {
+  scroll-margin-top: calc(-1 * var(--clear, 0px));
+}
+/* Sem palco preso (day.css), o respiro do dia não basta. */
+@media (prefers-reduced-motion: reduce), (max-height: 480px) {
+  #dia {
+    scroll-margin-top: 0;
+  }
+}
+.lp-wrap {
+  width: min(1440px, 100%);
+  margin: 0 auto;
+  padding: 0 var(--gutter);
+}
+.lp .btn {
+  min-height: 54px;
+  padding: 12px 28px;
+  font-size: var(--text-lg);
+}
+.lp .violet .btn.primary {
+  border-color: var(--field-text);
+  background: var(--field-text);
+  color: var(--field);
+}
+.lp .violet .btn.primary:hover {
+  border-color: var(--field-muted);
+  background: var(--field-muted);
+}
+@media screen {
+  :root[data-theme='dark'] .lp .violet .btn.primary {
+    color: var(--on-primary);
+  }
+}
+.lp-act {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 22px;
+}
+.lp-act span {
+  max-width: 28ch;
+  color: var(--muted);
+  font-size: var(--text-base);
+  line-height: 1.4;
+}
+.lp-note {
+  margin-top: 14px;
+  color: var(--muted);
+  font-size: var(--text-md);
+}
+
+.lp-skip {
+  position: absolute;
+  z-index: 6; /* por cima do cabeçalho */
+  top: 12px;
+  left: 12px;
+  padding: 12px 18px;
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  translate: 0 -200%;
+}
+.lp-skip:focus {
+  translate: none;
+}
+#conteudo:focus {
+  outline: none;
+}
+
+/* ---------- cabeçalho: texto sobre o violeta na abertura (.violet) e, dali em diante, um painel solto como a bandeja ---------- */
+.lp-top {
+  position: fixed;
+  z-index: 5;
+  top: 0;
+  right: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: var(--top);
+  padding: env(safe-area-inset-top) var(--gutter) 0;
+  background: none;
+  color: var(--text);
+  pointer-events: none;
+}
+.lp-top > * {
+  pointer-events: auto;
+}
+.lp-top::before {
+  position: absolute;
+  z-index: -1;
+  inset: calc(10px + env(safe-area-inset-top)) calc(var(--gutter) - 20px) 10px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  content: '';
+  pointer-events: auto;
+  transition: opacity var(--dur);
+}
+.lp-top.violet::before {
+  opacity: 0;
+  pointer-events: none;
+}
+.lp-top nav {
+  display: flex;
+  margin: 0 auto 0 22px;
+}
+.lp-top a:not(.btn) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font-size: var(--text-base);
+  font-weight: var(--weight-medium);
+  text-decoration: none;
+  transition: background-color var(--dur);
+}
+.lp-top a:not(.btn):hover {
+  background: color-mix(in srgb, var(--text) 12%, transparent);
+}
+.lp-top.violet .btn {
+  visibility: hidden;
+}
+.lp-top .lp-enter {
+  border: 1px solid var(--line-strong);
+}
+.lp .lp-top .btn {
+  min-height: 44px;
+  padding: 8px 18px;
+  font-size: var(--text-base);
+  white-space: nowrap;
+}
+
+/* ---------- capturas do sistema, nos dois temas ---------- */
+.lp-screen {
+  display: block;
+  overflow: hidden;
+  border-radius: 20px;
+  background: var(--bg);
+  box-shadow: var(--shadow-lg);
+}
+.lp-screen img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.lp-screen .dark {
+  display: none;
+}
+.lp-screen.phone {
+  border: 7px solid var(--text);
+  border-radius: 40px;
+}
+@media screen {
+  :root[data-theme='dark'] .lp-screen.phone {
+    border-color: var(--line-strong);
+  }
+  :root[data-theme='dark'] .lp-screen .light {
+    display: none;
+  }
+  :root[data-theme='dark'] .lp-screen .dark {
+    display: block;
+  }
+}
+@media screen and (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .lp-screen.phone {
+    border-color: var(--line-strong);
+  }
+  :root:not([data-theme='light']) .lp-screen .light {
+    display: none;
+  }
+  :root:not([data-theme='light']) .lp-screen .dark {
+    display: block;
+  }
+  :root:not([data-theme='light']) .lp .violet .btn.primary {
+    color: var(--on-primary);
+  }
+}
+
+/* base.css deixa toda transição em 0,01 ms, e a altura e o lugar dos elementos chegam um quadro atrasados a quem os mede
+   quando a janela muda. Aqui não há transição nenhuma, fora a troca de cenas (story.css). */
+@media (prefers-reduced-motion: reduce) {
+  .lp *,
+  .lp *::before,
+  .lp *::after {
+    transition-property: none;
+  }
+}
+
+/* ---------- rodapé ---------- */
+.lp-foot {
+  padding: 34px 0 calc(34px + env(safe-area-inset-bottom));
+  background: var(--frame);
+  color: var(--frame-muted);
+  font-size: var(--text-base);
+}
+.lp-foot .lp-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 28px;
+}
+.lp-foot p {
+  flex: 1 1 220px;
+}
+.lp-foot a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--text);
+}
+
+/* ---------- tablet e celular ---------- */
+@media (max-width: 900px) {
+  .lp {
+    --top: calc(68px + env(safe-area-inset-top));
+  }
+  :root:has(.lp) {
+    --clear: 74px;
+  }
+  .lp-top::before {
+    inset: calc(6px + env(safe-area-inset-top)) calc(var(--gutter) - 12px) 6px;
+  }
+  .lp-top nav {
+    display: none;
+  }
+  .lp-top .logo {
+    margin-right: auto;
+    font-size: 30px;
+  }
+  .lp-act span {
+    font-size: var(--text-md);
+  }
+}
+@media (max-width: 700px) {
+  .lp-top {
+    gap: 8px;
+  }
+  .lp .lp-top :is(.btn, .lp-enter) {
+    padding-inline: 12px;
+  }
+}

@@ -1,0 +1,114 @@
+/* A abertura, em simetria: o rosto no eixo, meia frase de cada lado na altura dos olhos, e o apoio e a ação dos dois
+   lados da bandeja. O fecho da página (sections/close.css) repete a composição. */
+.lp-hero {
+  --out: calc(1 - var(--on));
+  --in: clamp(0, calc(var(--intro) * 2.6), 1);
+  --beside: calc(50% + var(--ears) + clamp(20px, 2.4vw, 44px)); /* do meio até passar da orelha, igual dos dois lados */
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-content: end;
+  align-items: end;
+  gap: 596px; /* a bandeja e o ar em volta dela */
+  padding-bottom: 28px;
+}
+.lp-hero h1 {
+  position: absolute;
+  top: var(--eyes);
+  right: 0;
+  left: 0;
+  font-size: clamp(34px, 3.6vw, 76px); /* cada lado em duas linhas */
+  line-height: 1.04;
+  letter-spacing: -0.02em;
+  opacity: var(--in);
+}
+.lp-hero h1 span {
+  position: absolute;
+  right: var(--beside);
+  width: 7em;
+  text-align: right;
+  translate: calc((var(--out) * -5 + (1 - var(--in))) * 1vw) -50%;
+}
+.lp-hero h1 span + span {
+  right: auto;
+  left: var(--beside);
+  width: 4.4em;
+  text-align: left;
+  translate: calc((var(--out) * 5 - (1 - var(--in))) * 1vw) -50%;
+}
+.lp-hero > p {
+  justify-self: end;
+  max-width: 33ch;
+  color: var(--muted);
+  font-size: clamp(16px, 1.25vw, 20px);
+  text-align: right;
+  text-wrap: balance;
+}
+.lp-hero .lp-act {
+  gap: 10px 18px;
+  pointer-events: auto;
+}
+.lp-hero .lp-act span {
+  flex: 1 1 150px;
+  font-size: var(--text-sm);
+  text-wrap: balance;
+}
+.lp-hero:not([data-seen]) .lp-act {
+  visibility: hidden;
+}
+
+@media (max-width: 1200px) {
+  .lp-hero {
+    gap: 548px;
+  }
+}
+@media (max-width: 900px) {
+  .lp-hero {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 10px;
+    padding: calc(var(--top) + 2px) var(--gutter) 0;
+    text-align: center;
+  }
+  .lp-hero h1 {
+    position: static;
+    display: block;
+    max-width: 13ch;
+    font-size: clamp(30px, 8.7vw, 68px);
+    translate: none;
+  }
+  .lp-hero h1 span,
+  .lp-hero h1 span + span {
+    position: static;
+    translate: none;
+  }
+  .lp-hero > p {
+    max-width: 48ch;
+    font-size: clamp(15px, 2.3vw, 20px);
+    line-height: 1.4;
+    text-align: center;
+  }
+  .lp-hero .lp-act {
+    flex-wrap: nowrap;
+    gap: 14px;
+    text-align: left;
+  }
+  .lp-hero .btn {
+    flex: none;
+    min-height: 46px;
+    padding: 8px 20px;
+  }
+  .lp-hero .lp-act span {
+    flex: 0 1 auto;
+    max-width: 21ch;
+  }
+}
+@media (max-width: 900px) and (max-height: 480px) {
+  .lp-hero h1 {
+    max-width: none;
+    font-size: 30px;
+  }
+  .lp-hero > p {
+    display: none;
+  }
+}

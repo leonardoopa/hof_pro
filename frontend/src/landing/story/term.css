@@ -1,0 +1,184 @@
+/* O termo: a folha se levanta da mesa em perspectiva, para um pouco torta sobre o rosto e é assinada pela rolagem. */
+.lp-term {
+  --k: clamp(0, calc((var(--t) - 0.24) / 0.34), 1);
+  --back: calc((1 - var(--k)) * (1 - var(--k)));
+  --column: 25.5vw;
+}
+.lp-sheet {
+  --wide: min(35cqw, 58svh);
+  position: absolute;
+  top: calc(50% + var(--top) / 2 - var(--wide) * 0.707);
+  left: calc(max(71.5cqw, 91cqw - 31svh) - var(--wide)); /* a borda da direita entra no rosto em qualquer proporção */
+  display: flex;
+  flex-direction: column;
+  width: var(--wide);
+  aspect-ratio: 1 / 1.414;
+  padding: calc(var(--wide) * 0.1) calc(var(--wide) * 0.1) calc(var(--wide) * 0.08);
+  border-radius: 3px;
+  box-shadow: var(--shadow-lg), var(--shadow-sm);
+  transform: translateY(calc(var(--back) * 95svh)) perspective(1500px) rotateX(calc(5deg + var(--back) * 62deg))
+    rotateY(8deg) rotate(calc(-3.5deg - var(--back) * 9deg));
+  transform-origin: 50% 80%;
+}
+.lp-term > :is(h2, p) {
+  position: relative;
+  z-index: 1; /* por cima da sombra da folha */
+}
+.lp-term > p {
+  text-wrap: balance;
+}
+.lp-sheet ul {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1.6em;
+  min-height: 0;
+}
+.lp-sheet li {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.6em;
+  min-height: 0;
+  font-family: var(--display);
+  font-size: clamp(20px, 1.8cqw, 32px);
+  font-weight: var(--weight-light);
+  line-height: 1.15;
+}
+/* o texto corrido, só sugerido: parágrafos de quatro linhas, a última encoberta no fim */
+.lp-sheet li::after {
+  flex: 1;
+  background:
+    linear-gradient(transparent 56%, var(--paper) 56%) right -1px top / 42% 64px,
+    linear-gradient(
+        var(--line) 0 8%, transparent 8% 20%, var(--line) 20% 28%, transparent 28% 40%,
+        var(--line) 40% 48%, transparent 48% 60%, var(--line) 60% 68%, transparent 68%
+      )
+      0 0 / 100% 64px;
+  background-repeat: no-repeat round;
+  content: '';
+}
+.lp-signature svg {
+  display: block;
+  width: 86%;
+  overflow: visible;
+}
+.lp-signature path {
+  --pen: clamp(0, calc((var(--t) - 0.45) / 0.15), 1);
+  fill: none;
+  stroke: var(--primary-strong);
+  stroke-width: 3;
+  stroke-dasharray: 1 1.1;
+  stroke-dashoffset: calc((1 - var(--pen)) * 1px);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: min(1, calc(var(--pen) * 99));
+}
+.lp-signature path + path {
+  --pen: clamp(0, calc((var(--t) - 0.6) / 0.18), 1);
+}
+.lp-signature p {
+  padding-top: 0.5em;
+  border-top: 1px solid var(--text);
+  font-size: clamp(15px, 1.15cqw, 20px);
+}
+
+/* ---------- tablet e celular: a folha se levanta presa pela borda de baixo, logo acima do título ---------- */
+@media (max-width: 900px) {
+  .lp-term .lp-scene-body:has(.lp-sheet) {
+    order: -1;
+    margin: -20px 0 40px;
+  }
+  .lp-term[data-side]:has(.lp-sheet)::before {
+    top: calc(var(--split) - 8px);
+  }
+  .lp-sheet {
+    --wide: min(100cqw - 2 * var(--gutter), 79svh - 330px, 640px); /* o que sobra da altura depois do texto */
+    position: relative;
+    top: 0;
+    left: 0;
+    margin: 0 auto;
+    padding: calc(var(--wide) * 0.05) calc(var(--wide) * 0.06);
+    aspect-ratio: 1.414;
+    opacity: min(1, calc(var(--k) * 3));
+    transform: perspective(1500px) rotateX(calc(5deg + var(--back) * 65deg)) rotateY(8deg) rotate(-3.5deg);
+    transform-origin: 50% 92%;
+  }
+  .lp-sheet li {
+    font-size: clamp(20px, 3.2cqw, 28px);
+  }
+  .lp-signature svg {
+    width: 62%;
+  }
+}
+@media (max-width: 700px), (max-height: 480px) {
+  .lp-term .lp-scene-body:has(.lp-sheet) {
+    margin: -8px 0 18px;
+  }
+  .lp-sheet {
+    --wide: min((100cqw - 2 * var(--gutter)) * 0.95, 79svh - 110px - 21.8cqw);
+  }
+  .lp-sheet ul {
+    gap: 6px;
+  }
+  .lp-sheet li {
+    gap: 6px;
+  }
+  .lp-sheet li::after {
+    background:
+      linear-gradient(transparent 40%, var(--paper) 40%) right -1px top / 38% 26px,
+      linear-gradient(var(--line) 0 20%, transparent 20% 50%, var(--line) 50% 70%, transparent 70%) 0 0 / 100% 26px;
+    background-repeat: no-repeat round;
+  }
+  .lp-signature p {
+    padding-top: 4px;
+    font-size: var(--text-md);
+  }
+}
+/* celular deitado: o texto de um lado e o rosto do outro (isLying, em storyline.js) */
+@media (max-width: 900px) and (orientation: landscape) {
+  .lp-scene.lp-term {
+    align-content: safe center;
+    padding: calc(var(--top) + 6px) 40% 8px var(--gutter);
+  }
+  .lp-term[data-side]::before {
+    display: none;
+  }
+  .lp-term .lp-scene-body:has(.lp-sheet) {
+    margin-top: 0;
+  }
+  .lp-sheet {
+    --wide: min(80svh, 52cqw);
+    margin-left: 0;
+  }
+  .lp-sheet li {
+    font-size: 20px;
+  }
+}
+/* celular grande deitado: as colunas da tela larga, com a folha deitada */
+@media (min-width: 901px) and (max-height: 480px) {
+  .lp-sheet {
+    --wide: 78svh;
+    top: calc(50% + var(--top) / 2 - var(--wide) * 0.354);
+    padding: calc(var(--wide) * 0.05) calc(var(--wide) * 0.06);
+    aspect-ratio: 1.414;
+  }
+  .lp-signature svg {
+    width: 62%;
+  }
+  .lp .lp-term h2 + p {
+    display: none;
+  }
+}
+/* folha deitada com três ou mais termos: só os títulos cabem */
+@media (max-width: 900px), (max-height: 480px) {
+  .lp-sheet ul:has(li:nth-child(3)) {
+    gap: 6px;
+  }
+  .lp-sheet ul:has(li:nth-child(3)) li::after {
+    display: none;
+  }
+  .lp-sheet ul:has(li:nth-child(3)) + .lp-signature svg {
+    width: 50%;
+  }
+}

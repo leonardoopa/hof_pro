@@ -1,0 +1,75 @@
+.lp-questions {
+  padding: clamp(40px, 5vw, 80px) 0 clamp(88px, 11vw, 168px);
+}
+.lp-questions .lp-wrap {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.75fr);
+  gap: 28px clamp(32px, 5vw, 80px);
+}
+.lp-questions details {
+  border-top: 1px solid var(--line-strong);
+}
+.lp-questions details:last-child {
+  border-bottom: 1px solid var(--line-strong);
+}
+.lp-questions summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  min-height: 76px;
+  padding: 16px 0;
+  cursor: pointer;
+  font-family: var(--display);
+  font-size: clamp(21px, 1.8vw, 27px);
+  font-weight: var(--weight-light);
+  line-height: 1.25;
+  list-style: none;
+}
+.lp-questions summary::-webkit-details-marker {
+  display: none;
+}
+.lp-questions summary::after {
+  flex: none;
+  width: 11px;
+  height: 11px;
+  margin: 0 6px 6px 0;
+  border: solid var(--primary);
+  border-width: 0 1.5px 1.5px 0;
+  content: '';
+  rotate: 45deg;
+}
+.lp-questions details[open] summary::after {
+  margin: 6px 6px 0 0;
+  rotate: 225deg;
+}
+.lp-questions summary:hover {
+  color: var(--primary-strong);
+}
+.lp-questions details p {
+  max-width: 58ch;
+  padding: 0 40px 30px 0;
+  color: var(--muted);
+}
+/* A altura só anima onde o navegador sabe ir até `auto`; nos outros, abre de uma vez. */
+@media (prefers-reduced-motion: no-preference) {
+  .lp-questions details {
+    interpolate-size: allow-keywords;
+  }
+  .lp-questions summary::after {
+    transition: rotate var(--dur-slow) var(--ease), margin var(--dur-slow) var(--ease);
+  }
+  .lp-questions details::details-content {
+    height: 0;
+    overflow: clip;
+    transition: height var(--dur-slow) var(--ease), content-visibility var(--dur-slow) allow-discrete;
+  }
+  .lp-questions details[open]::details-content {
+    height: auto;
+  }
+}
+@media (max-width: 900px) {
+  .lp-questions .lp-wrap {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

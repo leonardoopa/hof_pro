@@ -1,6 +1,6 @@
 import { Eye, EyeOff } from 'lucide-react'
-import { useEffect, useState } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import { useEffect, useLayoutEffect, useState } from 'react'
+import { Link, useLocation, useNavigationType } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import ErrorList from '../components/ErrorList'
 import LineFace from '../components/LineFace'
@@ -28,6 +28,7 @@ const EXAMPLE = Object.entries({
 export default function AuthPage({ mode }) {
   const { login, register, ended } = useAuth()
   const { state } = useLocation() // o endereço pedido passa de uma tela para a outra
+  const navigation = useNavigationType()
   const isRegister = mode === 'register'
   const title = isRegister ? 'Criar conta' : 'Entrar'
   const lead = isRegister
@@ -43,6 +44,10 @@ export default function AuthPage({ mode }) {
   useEffect(() => {
     document.title = `${title} | HOF PRO`
   }, [title])
+  // A página pública é longa, e quem vem dela chega rolado. Ao voltar, o navegador devolve a posição.
+  useLayoutEffect(() => {
+    if (navigation !== 'POP') window.scrollTo(0, 0)
+  }, [mode, navigation])
 
   const set = (field) => (e) => setForm({ ...form, [field]: e.target.value })
   const clearError = () => setError(null)

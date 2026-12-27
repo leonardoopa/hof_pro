@@ -1,0 +1,132 @@
+/* Oclusão: o cronômetro em tamanho de cartaz corre com a rolagem, e o protocolo rola dentro do celular. */
+.lp-occlusion {
+  height: 220svh;
+}
+.lp-occlusion-stage {
+  position: sticky;
+  top: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  align-items: center;
+  height: 100svh;
+  overflow: hidden;
+}
+.lp-occlusion .lp-wrap {
+  display: grid;
+  grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
+  align-items: center;
+  perspective: 1400px;
+}
+.lp-occlusion-clock {
+  display: block;
+  margin: 0 0 0.12em -0.05em;
+  color: var(--danger);
+  font-size: clamp(72px, 14vw, 216px); /* menor que o preço, a maior letra das seções */
+  letter-spacing: -0.02em;
+  line-height: 0.86;
+}
+.lp-occlusion .phone.lp-occlusion-phone {
+  container-type: size;
+  aspect-ratio: 640 / 1057;
+  justify-self: center;
+  width: min(30vw, 400px, (100svh - 2 * (var(--top) + 10px)) * 0.605); /* inteiro abaixo do cabeçalho */
+  background: var(--surface);
+  transform: translateY(calc((1 - var(--enter, 0)) * var(--drop, 14%))) rotateX(calc((1 - var(--enter, 0)) * var(--lean, 16deg))) rotateY(calc((1 - var(--enter, 0)) * -32deg));
+}
+.lp-occlusion h2 span {
+  display: block;
+}
+.lp-occlusion p {
+  text-wrap: balance;
+}
+.lp-occlusion-roll {
+  position: relative;
+  transform: translateY(var(--roll, 0%));
+}
+/* Sem os 2% do fim, em que a captura corta um título ao meio. */
+.lp-occlusion-roll .lp-screen {
+  clip-path: inset(0 0 2%);
+  border-radius: 0;
+  box-shadow: none;
+}
+/* Lugar e tamanho medidos em cima do 00:00 de oclusao-*.webp: refazer a captura pede medir de novo. */
+.lp-occlusion-roll > .figure {
+  position: absolute;
+  top: 21%;
+  left: 4%;
+  width: 36%;
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-size: 14cqw;
+}
+
+@media (max-width: 900px) {
+  .lp-occlusion .lp-wrap {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lp .lp-occlusion h2 {
+    font-size: clamp(26px, 7.4vw, 48px);
+  }
+  .lp .lp-occlusion h2 + p {
+    margin-top: 10px;
+    font-size: clamp(15px, 2.2vw, 18px);
+    line-height: 1.45;
+  }
+}
+/* No palco preso do celular, o texto fica embaixo, com fundo próprio, e o aparelho sai de trás dele. */
+@media (max-width: 900px) and (min-height: 481px) and (prefers-reduced-motion: no-preference) {
+  .lp-occlusion .lp-wrap {
+    grid-template-rows: minmax(0, 1fr) auto;
+    align-items: start;
+    height: 100%;
+    padding-top: calc(var(--top, 60px) + 10px);
+  }
+  .lp-occlusion-text {
+    position: relative;
+    order: 1;
+    margin: 0 calc(var(--gutter) * -1);
+    padding: 22px var(--gutter) max(20px, 4svh);
+    background: var(--bg);
+  }
+  /* Encobre o pé do aparelho e a sombra dele sem linha de corte. */
+  .lp-occlusion-text::before {
+    position: absolute;
+    right: 0;
+    bottom: 100%;
+    left: 0;
+    height: 36px;
+    background: linear-gradient(transparent, var(--bg));
+    content: '';
+  }
+  .lp-occlusion .phone.lp-occlusion-phone {
+    --drop: 5%;
+    --lean: 6deg;
+    aspect-ratio: 1 / 1.9;
+    width: min(78vw, 400px);
+    max-height: 100%;
+    border-bottom: 0;
+    border-radius: 28px 28px 0 0;
+  }
+}
+
+/* Sem movimento, ou com o celular deitado: seção comum. Sem movimento, o cronômetro fica em 03:20. */
+@media (prefers-reduced-motion: reduce), (max-height: 480px) {
+  .lp-occlusion,
+  .lp-occlusion-stage {
+    height: auto;
+  }
+  .lp-occlusion-stage {
+    position: relative;
+    padding: clamp(64px, 8vw, 120px) 0;
+  }
+  .lp-occlusion .lp-wrap {
+    gap: 40px;
+  }
+  .lp-occlusion .phone.lp-occlusion-phone {
+    width: min(290px, 78vw);
+  }
+  .lp-occlusion .phone.lp-occlusion-phone,
+  .lp-occlusion-roll {
+    transform: none;
+  }
+}

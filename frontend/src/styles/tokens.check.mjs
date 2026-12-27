@@ -18,6 +18,7 @@ const light = vars(block(':root {'))
 const chosen = vars(block(":root[data-theme='dark']"))
 const system = vars(block(":root:not([data-theme='light'])"))
 assert.deepEqual(chosen, system, 'os dois blocos escuros têm de ser iguais')
+for (const [name, value] of Object.entries(light)) if (name.startsWith('--paper-')) assert.equal(value, light[name.replace('paper-', '')], `${name} tem de ser o valor do claro`)
 // O papel é branco: na impressão valem as cores claras, com qualquer tema na tela.
 assert.match(tokens, /@media screen \{\s*:root\[data-theme='dark'\]/, 'o escuro escolhido só vale na tela')
 assert.match(tokens, /@media screen and \(prefers-color-scheme: dark\) \{\s*:root:not/, 'o escuro do sistema só vale na tela')
@@ -38,6 +39,7 @@ const PAIRS = [
   ['--text', '--frame'], ['--frame-muted', '--frame'], ['--field-text', '--field'], ['--field-muted', '--field'],
   ['--text', '--primary-soft'], ['--muted', '--primary-soft'], ['--primary-strong', '--primary-soft'],
   ['--text', '--studio-low'], ['--muted', '--studio-low'], ['--muted', '--studio'], ['--warn', '--studio-low'], ['--warn', '--studio'], ['--warn', '--bg'],
+  ['--paper-text', '--paper'], ['--paper-muted', '--paper'], ['--paper-text', '--paper-surface-soft'], ['--paper-primary-strong', '--paper-primary-soft'],
   ['--on-primary', '--primary'], ['--on-primary', '--primary-strong'], ['--toast-text', '--toast-bg'],
   ...['botox', 'preenchimento', 'bioestimulador', 'skinbooster', 'outro'].map((t) => ['--on-t', `--t-${t}`]),
 ]

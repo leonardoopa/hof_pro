@@ -1,5 +1,6 @@
 // Preparação dos testes pela API, para cada teste começar direto na tela que ele exercita.
 import { expect } from '@playwright/test'
+import { SCENES, TOTAL } from '../src/landing/stage/storyline.js'
 
 let counter = 0
 const unique = () => `${Date.now()}-${++counter}`
@@ -136,4 +137,19 @@ export async function expectAtThumb(page, button) {
   expect(box.y + box.height, 'acima da barra').toBeLessThanOrEqual(bar.y)
   expect(box.y, 'perto da barra').toBeGreaterThan(bar.y - 100)
   expect(box.height, 'altura de toque').toBeGreaterThanOrEqual(44)
+}
+
+/** Rola a história da página pública até o instante `t` (0 a 1) da cena `id` e espera a câmera chegar. */
+export async function toScene(page, id, t) {
+  const index = SCENES.findIndex((s) => s.id === id)
+  const run = SCENES.slice(0, index).reduce((sum, s) => sum + s.length, 0) + t * SCENES[index].length
+  const goal = await page.locator('.lp-story').evaluate(async (story, part) => {
+    // Se a janela acabou de mudar de tamanho, a página ainda vai devolver a rolagem ao mesmo instante.
+    for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame)
+    window.scrollTo(0, story.offsetTop + part * (story.offsetHeight - innerHeight))
+    return matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : null
+  }, run / TOTAL)
+  await expect
+    .poll(() => page.locator(`[data-scene="${id}"]`).evaluate((el) => Number(getComputedStyle(el).getPropertyValue('--t'))))
+    .toBeCloseTo(goal ?? t, 2)
 }

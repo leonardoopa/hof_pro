@@ -1,0 +1,369 @@
+/* A história presa: o palco fica na tela enquanto o elemento alto rola. De trás para a frente: estúdio, violeta, retrato,
+   fios, pontos, cenas e bandeja. As variáveis --t, --on, --open, --free, --awake, --aside, --field-on, --intro, --eyes,
+   --ears e --dot são escritas por Story.jsx. */
+.lp-story {
+  position: relative;
+  overflow: clip;
+}
+.lp-stage {
+  --intro: 1;
+  --awake: 1;
+  --open: 1;
+  --free: 1;
+  --aside: 0;
+  --field-on: 1;
+  --eyes: 46%;
+  --ears: 18cqw;
+  --dot: 16px;
+  /* a cor que o olho vê no pé do palco, com o violeta por cima do estúdio */
+  --floor: color-mix(in srgb, var(--field) calc(var(--field-on) * 100%), var(--studio-low));
+  --below: calc(100svh - 100lvh); /* a barra do navegador some ao rolar, e o fundo desce com ela */
+  --column: min(40vw, 660px);
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  overflow-x: clip;
+  container-type: inline-size;
+}
+.lp-stage.violet {
+  background: none;
+}
+.lp-stage::before,
+.lp-field {
+  position: absolute;
+  inset: 0 0 var(--below);
+  background: linear-gradient(var(--studio), var(--studio-low));
+  content: '';
+}
+.lp-field {
+  background: var(--field);
+  opacity: var(--field-on);
+}
+.lp-face,
+.lp-face svg {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.lp-face path {
+  fill: none;
+  opacity: 0;
+  stroke-width: 1.75;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  stroke-linecap: round;
+}
+
+/* ---------- pontos ---------- */
+.lp-spots {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: 0;
+  background: none;
+}
+.lp-spots button {
+  --go: 1;
+  position: absolute;
+  top: -22px;
+  left: -22px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+}
+.lp-spots i {
+  grid-area: 1 / 1;
+  border-radius: 50%;
+}
+/* lugar livre: um aro */
+.lp-spots [aria-pressed='false'] i {
+  width: calc(var(--dot) * 0.68);
+  height: calc(var(--dot) * 0.68);
+  border: 1.5px solid var(--dot-ring);
+  background: color-mix(in srgb, var(--primary-strong) 34%, transparent);
+  opacity: calc(var(--free) * var(--awake));
+  transition: scale var(--dur) var(--ease);
+}
+.lp-spots [aria-pressed='false']:hover i {
+  scale: 1.5;
+}
+/* ponto marcado: cheio, com aro. Antes de a malha passar por ele (--go 0), só o aro */
+.lp-spots [aria-pressed='true'] i {
+  width: var(--dot);
+  height: var(--dot);
+  border: 2px solid var(--dot-ring);
+  background: color-mix(in srgb, currentColor calc(var(--go) * 100%), transparent);
+  box-shadow: 0 1px 5px rgb(0 0 0 / 0.35);
+  opacity: var(--awake);
+  scale: calc(0.7 + var(--go) * 0.3);
+  animation: lp-mark 0.45s var(--ease);
+}
+.lp-spots [aria-pressed='true']::after {
+  grid-area: 1 / 1;
+  width: var(--dot);
+  height: var(--dot);
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  content: '';
+  opacity: calc(4 * var(--go) * (1 - var(--go)));
+  scale: calc(1 + var(--go) * 1.8);
+}
+.lp-spots button:focus-visible {
+  outline: 2px solid var(--dot-ring);
+  outline-offset: -4px;
+  box-shadow: 0 0 0 2px var(--field);
+}
+@keyframes lp-mark {
+  from {
+    scale: 2.2;
+    opacity: 0;
+  }
+}
+
+/* ---------- cenas ---------- */
+.lp-scene {
+  --t: 0;
+  --on: 0;
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  padding: calc(var(--top) + 12px) var(--gutter) 48px;
+  opacity: var(--on);
+  pointer-events: none;
+}
+.lp-scene[data-side='left'] {
+  padding-right: calc(100% - var(--gutter) - var(--column));
+}
+.lp-scene[data-side='right'] {
+  padding-left: calc(100% - var(--gutter) - var(--column));
+}
+.lp-scene[data-side='center'] {
+  align-content: space-between;
+  justify-items: center;
+  text-align: center;
+}
+.lp .lp-scene h2 {
+  font-size: clamp(32px, 3.6vw, 68px);
+}
+.lp-scene-body {
+  min-width: 0;
+  margin-top: 36px;
+}
+.lp-scene ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lp-empty {
+  padding: 34px 20px;
+  border: 1.5px dashed var(--line-strong);
+  border-radius: var(--radius);
+  color: var(--muted);
+  text-align: center;
+}
+
+/* ---------- bandeja: no eixo na abertura, ao pé do texto no plano (--aside) ---------- */
+.lp-tray {
+  --back: calc(1 - var(--aside));
+  position: absolute;
+  z-index: 4;
+  bottom: 28px;
+  left: 0;
+  display: grid;
+  gap: 10px;
+  opacity: calc(var(--open) * var(--awake));
+  pointer-events: none;
+  translate: calc(var(--back) * (50cqw - 50%) + var(--aside) * var(--gutter));
+  visibility: hidden;
+}
+[data-open] .lp-tray {
+  visibility: visible;
+}
+/* na abertura o pescoço se desfaz atrás do aviso; antes de a bandeja andar, o degradê já saiu */
+.lp-tray::before {
+  position: absolute;
+  z-index: -1;
+  inset: -26px 0 -40px;
+  background: linear-gradient(transparent, var(--floor) 34px);
+  content: '';
+  opacity: clamp(0, calc(var(--field-on) * 10 - 9), 1);
+}
+/* no meio da troca de fundo nenhuma cor de texto se lê: o aviso sai e volta */
+.lp-tray p {
+  justify-self: start;
+  margin-left: calc(var(--back) * 50%);
+  color: var(--muted);
+  font-size: var(--text-base);
+  white-space: nowrap;
+  opacity: clamp(0, calc(max(var(--field-on), 1 - var(--field-on)) * 10 - 9), 1);
+  translate: calc(var(--back) * -50%);
+}
+.lp-options {
+  display: flex;
+  gap: 4px;
+  padding: 5px;
+  border-radius: var(--radius);
+  background: var(--paper);
+  box-shadow: var(--shadow);
+  pointer-events: auto;
+}
+.lp-options button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 11px;
+  background: none;
+  color: var(--paper-text);
+  font-size: var(--text-base);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+  transition: background-color var(--dur);
+}
+.lp-options button:hover {
+  background: var(--paper-surface-soft);
+}
+.lp-options button[aria-pressed='true'] {
+  background: var(--paper-primary-soft);
+  color: var(--paper-primary-strong);
+}
+.lp-options button:focus-visible {
+  outline-color: var(--paper-primary);
+}
+.lp-options i {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+}
+@media (max-width: 1200px) {
+  .lp-options button {
+    padding: 0 10px;
+    font-size: var(--text-md);
+  }
+}
+
+/* ---------- tablet e celular: o rosto em cima, o conteúdo embaixo ---------- */
+@media (max-width: 900px) {
+  .lp-stage {
+    --split: 44svh;
+  }
+  .lp-scene,
+  .lp-scene[data-side] {
+    align-content: start;
+    justify-items: stretch;
+    padding: calc(var(--split) + 6px) var(--gutter) 16px;
+    text-align: left;
+  }
+  .lp-scene[data-side]::before {
+    position: absolute;
+    z-index: -1;
+    inset: calc(var(--split) - 30px) 0 var(--below);
+    background: linear-gradient(transparent, var(--floor) 36px);
+    content: '';
+  }
+  .lp .lp-scene h2 {
+    font-size: clamp(25px, 7vw, 46px);
+  }
+  .lp .lp-scene h2 + p {
+    margin-top: 14px;
+  }
+  .lp-scene-body {
+    margin-top: 24px;
+  }
+  .lp-empty {
+    padding: 20px;
+  }
+  .lp-tray {
+    bottom: 12px;
+    gap: 6px;
+  }
+  .lp-tray p {
+    font-size: var(--text-sm);
+  }
+  .lp-options {
+    max-width: calc(100cqw - 16px);
+  }
+  .lp-options button {
+    flex: none;
+    padding: 0 12px;
+  }
+}
+/* celular: a cor em cima do nome, e os quatro tratamentos cabem lado a lado */
+@media (max-width: 540px), (max-width: 900px) and (orientation: landscape) {
+  .lp-options {
+    gap: 0;
+    padding: 4px;
+  }
+  .lp-options button {
+    flex-direction: column;
+    justify-content: center;
+    gap: 5px;
+    padding: 0 clamp(3px, 2vw, 10px);
+    font-size: var(--text-xs);
+    line-height: 1.2;
+  }
+  .lp-options i {
+    width: 10px;
+    height: 10px;
+  }
+}
+@media (max-width: 370px) {
+  .lp-options {
+    max-width: calc(100cqw - 8px);
+  }
+  .lp-options button {
+    letter-spacing: -0.02em;
+  }
+}
+
+@media (max-width: 700px) {
+  .lp .lp-scene h2 + p {
+    margin-top: 8px;
+    font-size: var(--text-md);
+    line-height: 1.4;
+  }
+  .lp-scene-body {
+    margin-top: 10px;
+  }
+}
+/* celular pequeno com as barras do navegador à vista: o título e a lista dizem tudo */
+@media (max-width: 900px) and (max-height: 600px) {
+  .lp .lp-scene[data-side] h2 + p {
+    display: none;
+  }
+}
+
+/* celular deitado: só o essencial, para a bandeja não cobrir a ação */
+@media (max-width: 900px) and (max-height: 480px) {
+  .lp .lp-scene h2 {
+    font-size: 26px;
+  }
+  .lp-tray p {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lp-scene,
+  .lp-field {
+    transition: opacity 0.3s !important; /* a troca de cena é a única que fica: base.css e landing.css tiram as outras */
+  }
+  .lp-spots i {
+    animation: none !important;
+  }
+}
