@@ -83,7 +83,7 @@
   font-size: clamp(15px, 1.15cqw, 20px);
 }
 
-/* ---------- tablet e celular: a folha deitada cobre o pescoço, e o texto aparece depois que ela passa ---------- */
+/* ---------- tablet e celular: a folha se levanta presa pela borda de baixo, logo acima do título ---------- */
 @media (max-width: 900px) {
   .lp-term .lp-scene-body:has(.lp-sheet) {
     order: -1;
@@ -91,9 +91,6 @@
   }
   .lp-term[data-side]:has(.lp-sheet)::before {
     top: calc(var(--split) - 8px);
-  }
-  .lp-term:has(.lp-sheet) > :is(h2, p) {
-    opacity: clamp(0, calc((var(--t) - 0.46) / 0.1), 1);
   }
   .lp-sheet {
     --wide: min(100cqw - 2 * var(--gutter), 79svh - 330px, 640px); /* o que sobra da altura depois do texto */
@@ -103,6 +100,9 @@
     margin: 0 auto;
     padding: calc(var(--wide) * 0.05) calc(var(--wide) * 0.06);
     aspect-ratio: 1.414;
+    opacity: min(1, calc(var(--k) * 3));
+    transform: perspective(1500px) rotateX(calc(5deg + var(--back) * 65deg)) rotateY(8deg) rotate(-3.5deg);
+    transform-origin: 50% 92%;
   }
   .lp-sheet li {
     font-size: clamp(20px, 3.2cqw, 28px);
