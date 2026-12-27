@@ -5,8 +5,9 @@ const TAU = 90 // ms da suavização
 
 /**
  * Liga a rolagem de `ref`, um elemento alto com um palco preso como primeiro filho, a um desenho
- * imperativo. `draw({ p, px, py, intro, still, width, height })` só é chamado quando algo mudou e o
- * palco está à vista. `intro` (ms) é o tempo da abertura; `refresh` força um novo desenho.
+ * imperativo. `draw({ p, px, py, intro, still, width, height })` só é chamado quando algo mudou. Fora da
+ * vista nada muda, então o palco se desenha uma vez, já no começo ou no fim dele, e para. `intro` (ms) é o
+ * tempo da abertura; `refresh` força um novo desenho.
  */
 export function useStage(ref, draw, { pointer = false, intro = 0 } = {}) {
   const drawRef = useRef(draw)
@@ -53,11 +54,12 @@ export function useStage(ref, draw, { pointer = false, intro = 0 } = {}) {
       const still = reduced.matches
       // Um salto maior que a janela (rolagem devolvida na recarga, âncora, End) não passa pelas cenas do meio.
       const jumped = !first && Math.abs(goal - aim) * room > window.innerHeight
-      if (still || jumped || (first && goal > 0)) opening = false
+      if (still || jumped || !visible || (first && goal > 0)) opening = false
 
       const snap = first || jumped || still || !visible
       const k = snap ? 1 : 1 - Math.exp(-(last ? time - last : 16) / TAU)
-      const to = { p: goal, px: still ? 0 : mouse.px, py: still ? 0 : mouse.py }
+      const facing = still || !visible
+      const to = { p: goal, px: facing ? 0 : mouse.px, py: facing ? 0 : mouse.py }
       let moving = false
       for (const key in now) {
         now[key] += (to[key] - now[key]) * k
@@ -67,7 +69,6 @@ export function useStage(ref, draw, { pointer = false, intro = 0 } = {}) {
       aim = goal
       first = false
       last = 0
-      if (!visible) return
 
       let shown = 1
       if (opening) {
