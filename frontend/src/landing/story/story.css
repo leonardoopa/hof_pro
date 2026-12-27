@@ -201,22 +201,24 @@
 [data-open] .lp-tray {
   visibility: visible;
 }
-/* na abertura o pescoço se desfaz atrás do aviso */
+/* na abertura o pescoço se desfaz atrás do aviso; antes de a bandeja andar, o degradê já saiu */
 .lp-tray::before {
   position: absolute;
   z-index: -1;
   inset: -26px 0 -40px;
   background: linear-gradient(transparent, var(--floor) 34px);
   content: '';
-  opacity: var(--field-on);
+  opacity: clamp(0, calc(var(--field-on) * 10 - 9), 1);
 }
 .lp-tray p {
+/* no meio da troca de fundo nenhuma cor de texto se lê: o aviso sai e volta */
   justify-self: start;
   margin-left: calc(var(--back) * 50%);
   color: var(--muted);
   font-size: var(--text-base);
   white-space: nowrap;
   translate: calc(var(--back) * -50%);
+  opacity: clamp(0, calc(max(var(--field-on), 1 - var(--field-on)) * 10 - 9), 1);
 }
 .lp-options {
   display: flex;
@@ -304,9 +306,7 @@
     font-size: var(--text-sm);
   }
   .lp-options {
-    overflow-x: auto;
-    max-width: calc(100cqw - 24px);
-    scrollbar-width: none;
+    max-width: calc(100cqw - 16px);
   }
   .lp-options button {
     flex: none;
@@ -314,6 +314,33 @@
   }
 }
 
+/* celular: a cor em cima do nome, e os quatro tratamentos cabem lado a lado */
+@media (max-width: 540px), (max-width: 900px) and (orientation: landscape) {
+  .lp-options {
+    gap: 0;
+    padding: 4px;
+  }
+  .lp-options button {
+    flex-direction: column;
+    justify-content: center;
+    gap: 5px;
+    padding: 0 clamp(3px, 2vw, 10px);
+    font-size: var(--text-xs);
+    line-height: 1.2;
+  }
+  .lp-options i {
+    width: 10px;
+    height: 10px;
+  }
+}
+@media (max-width: 370px) {
+  .lp-options {
+    max-width: calc(100cqw - 8px);
+  }
+  .lp-options button {
+    letter-spacing: -0.02em;
+  }
+}
 @media (max-width: 700px) {
   .lp .lp-scene h2 + p {
     margin-top: 8px;

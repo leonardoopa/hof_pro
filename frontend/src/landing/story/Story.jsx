@@ -5,7 +5,7 @@ import { formatAmount } from '../../planning/regions'
 import { OPTIONS, SPOTS } from '../journey'
 import Portrait from '../portrait/Portrait'
 import { project } from '../portrait/geometry'
-import { TOTAL, frameAt, opening, scanAt } from '../stage/storyline'
+import { TOTAL, frameAt, isLying, opening, scanAt } from '../stage/storyline'
 import { clamp01, ease, mix, span } from '../stage/timeline'
 import { useStage } from '../stage/useStage'
 import Budget from './Budget'
@@ -150,7 +150,7 @@ export default function Story({ points, journey, treatment, onTreatment, onMark 
     put(el, '--intro', intro.toFixed(3))
     put(el, '--awake', awake.toFixed(3))
     put(el, '--open', open.toFixed(3))
-    put(el, '--aside', (scene === 'inicio' || narrow ? 0 : ease(span(t, 0, 0.32))).toFixed(3))
+    put(el, '--aside', (scene === 'inicio' || (narrow && !isLying(width / height)) ? 0 : ease(span(t, 0, 0.32))).toFixed(3))
     put(el, '--dot', px(Math.min(22, Math.max(13, pose.size * height * 0.018))))
     if (scene === 'inicio') {
       put(el, '--eyes', px(eyes))

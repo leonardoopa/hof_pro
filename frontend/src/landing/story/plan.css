@@ -1,5 +1,6 @@
 /* O plano: a malha desce pelo rosto, e cada linha da lista acende com o ponto dela (--at). */
 .lp-plan {
+  align-content: safe center;
   padding-bottom: 132px; /* a bandeja fica embaixo */
 }
 .lp-plan li {
@@ -60,8 +61,9 @@
   font-style: normal;
 }
 
-/* notebook com pouca altura: a lista cheia ainda cabe entre o cabeçalho e a bandeja */
-@media (min-width: 901px) and (max-height: 860px) {
+/* A lista inteira cabe entre o cabeçalho (ou o rosto) e a bandeja. Em pouca altura, primeiro as linhas se apertam e
+   depois o parágrafo sai: a lista já diz o que ele diz. */
+@media (min-width: 901px) and (max-height: 860px), (max-width: 900px) and (max-height: 1100px) {
   .lp-plan li {
     min-height: 38px;
   }
@@ -76,7 +78,12 @@
     margin-top: 14px;
   }
 }
-@media (max-width: 700px) {
+@media (max-height: 760px), (min-width: 701px) and (max-width: 900px) and (max-height: 820px) {
+  .lp .lp-plan[data-side] h2 + p {
+    display: none;
+  }
+}
+@media (max-width: 700px), (max-width: 900px) and (max-height: 900px), (max-height: 600px) {
   .lp-plan li {
     grid-template-columns: 10px minmax(0, 1fr) auto auto;
     gap: 8px;
@@ -85,6 +92,9 @@
   }
   .lp-plan .more {
     line-height: 30px;
+  }
+  .lp-plan .lp-scene-body {
+    margin-top: 10px;
   }
   .lp-sum {
     margin-top: 8px;
@@ -104,13 +114,48 @@
     display: inline;
   }
 }
-@media (max-width: 370px) {
+@media (max-width: 370px), (max-height: 480px) {
   /* a cor e a bandeja logo abaixo dizem o tratamento */
+  .lp-plan li {
+    grid-template-columns: 10px minmax(0, 1fr) auto;
+  }
   .lp-plan li span + span {
     display: none;
   }
 }
-@media (max-width: 900px) and (max-height: 480px) {
+@media (max-width: 370px), (max-height: 370px) {
+  .lp-plan li {
+    min-height: 26px;
+  }
+  .lp-plan .more {
+    line-height: 26px;
+  }
+  .lp-plan .lp-scene-body,
+  .lp-sum {
+    margin-top: 4px;
+  }
+  .lp-risk {
+    margin-top: 2px;
+  }
+}
+/* celular deitado: o texto de um lado e o rosto do outro (isLying, em storyline.js) */
+@media (max-width: 900px) and (orientation: landscape) {
+  .lp-scene.lp-plan {
+    padding: calc(var(--top) + 6px) 52% 0 var(--gutter);
+  }
+  .lp-scene.lp-plan::before {
+    display: none;
+  }
+  .lp .lp-plan h2 {
+    font-size: clamp(24px, 4.2vw, 36px);
+  }
+}
+@media (min-width: 901px) and (max-height: 600px) {
+  .lp .lp-plan h2 {
+    font-size: 28px;
+  }
+}
+@media (max-height: 480px) {
   .lp-sum,
   .lp-risk {
     display: none;
