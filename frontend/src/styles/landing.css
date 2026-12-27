@@ -68,7 +68,7 @@
 
 .lp-skip {
   position: absolute;
-  z-index: 4;
+  z-index: 6; /* por cima do cabeçalho */
   top: 12px;
   left: 12px;
   padding: 12px 18px;
