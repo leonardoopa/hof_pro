@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigationType } from 'react-router-dom'
 import { journeyOf, marksFrom, pointsOf, toggle } from './journey'
+import Subscribe from './Subscribe'
 import Close from './sections/Close'
 import Day from './sections/Day'
 import Faq from './sections/Faq'
@@ -17,7 +18,7 @@ const STAGES = '.lp-story, .lp-today, .lp-occlusion, .lp-finale'
 const LINES = `main > *, main > :not(${STAGES}) :is(h2, p, dt, dd, li, figure, summary):not(details > p), .lp-foot`
 
 /**
- * Na abertura o cabeçalho é só texto sobre o violeta, sem o "Criar conta", que ali é o dela. Quando ela sai, vira um
+ * Na abertura o cabeçalho é só texto sobre o violeta, sem o "Assinar", que ali é o dela. Quando ela sai, vira um
  * painel solto. A história começa no alto da página, e a cena de abertura dura uma tela.
  */
 function useOpening(ref) {
@@ -133,9 +134,7 @@ function Header() {
         <a href="#preco">Preço</a>
         <a href="#duvidas">Dúvidas</a>
       </nav>
-      <Link to="/cadastro" className="btn primary">
-        Criar conta
-      </Link>
+      <Subscribe />
       <Link to="/entrar" className="lp-enter">
         Entrar
       </Link>
@@ -187,7 +186,7 @@ export default function LandingPage() {
           <span className="logo">HOF</span>
           <p>HOF PRO, prontuário e planejamento facial para cirurgiões-dentistas.</p>
           <Link to="/entrar">Entrar</Link>
-          <Link to="/cadastro">Criar conta</Link>
+          <Subscribe className="" />
         </div>
       </footer>
     </div>

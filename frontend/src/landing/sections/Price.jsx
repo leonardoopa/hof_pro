@@ -1,10 +1,9 @@
 import { Check } from 'lucide-react'
-import { Link } from 'react-router-dom'
 import { formatBRL } from '../../finance/money'
+import { MONTHLY, YEARLY } from '../sales'
+import Subscribe from '../Subscribe'
 import './price.css'
 
-const MONTHLY = 3990
-const YEARLY = 39999
 const [CURRENCY, AMOUNT] = formatBRL(MONTHLY).split(' ')
 
 const INCLUDED = [
@@ -41,10 +40,11 @@ export default function Price() {
             ))}
           </ul>
           <div className="lp-act">
-            <Link to="/cadastro" className="btn primary">
-              Criar conta
-            </Link>
-            <span>Na fase de testes, você usa sem pagar.</span>
+            <Subscribe plan="mensal">Assinar por mês</Subscribe>
+            <Subscribe plan="anual" className="btn">
+              Assinar por ano
+            </Subscribe>
+            <p>O pagamento é combinado pelo WhatsApp. Depois dele, você recebe o link para criar sua conta.</p>
           </div>
         </div>
       </div>

@@ -73,6 +73,11 @@
   grid-area: act;
   align-self: start;
 }
+.lp-pricing .lp-act p {
+  flex-basis: 100%;
+  max-width: 44ch;
+  color: var(--muted);
+}
 @media (max-width: 700px) {
   .lp-pricing-rest {
     grid-template: 'year' 'list' 'act' / minmax(0, 1fr);
