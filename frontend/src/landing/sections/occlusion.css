@@ -21,7 +21,7 @@
   display: block;
   margin: 0 0 0.12em -0.05em;
   color: var(--danger);
-  font-size: clamp(96px, 17vw, 260px);
+  font-size: clamp(72px, 14vw, 216px); /* menor que o preço, a maior letra das seções */
   letter-spacing: -0.02em;
   line-height: 0.86;
 }

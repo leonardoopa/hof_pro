@@ -11,7 +11,7 @@
   margin: clamp(20px, 3vw, 44px) 0 0 -0.07em; /* a haste do R encosta na margem */
   color: var(--text);
   font-family: var(--display);
-  font-size: clamp(84px, 16vw, 250px);
+  font-size: clamp(84px, 17vw, 264px);
   font-weight: var(--weight-light);
   line-height: 1;
   white-space: nowrap;
@@ -82,6 +82,7 @@
 @media (max-width: 560px) {
   .lp .lp-pricing-month {
     margin-left: -0.03em;
+    font-size: clamp(84px, 24vw, 132px);
   }
   .lp-pricing-month small {
     margin-right: -0.3em;
