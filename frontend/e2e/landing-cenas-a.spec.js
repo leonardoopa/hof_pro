@@ -49,6 +49,7 @@ test('o saldo corre do valor de antes até o de depois', async ({ page }) => {
   const now = scene(page, 'estoque').getByRole('listitem').filter({ hasText: 'TX-2291' }).locator('.now')
   await toScene(page, 'estoque', 0.35)
   await expect(now).toHaveText('100 U')
+  await expect(scene(page, 'estoque').locator('s')).toHaveText(['100 U', '5 ml'])
   await toScene(page, 'estoque', 0.55)
   await expect(now).toHaveText(/^9[6-9],\d U$/)
   // O leitor de tela não ouve os valores do caminho.
@@ -72,6 +73,57 @@ test('os pontos do plano de abertura ficam à vista no estoque, abaixo do cabeç
       expect(box.x >= stage.x && box.x + box.width <= stage.x + stage.width, `${width}x${height}`).toBe(true)
       const label = await scene(page, 'estoque').getByRole('listitem').first().boundingBox()
       expect(box.x + box.width < label.x || box.y + box.height < label.y, `${width}x${height}: atrás da etiqueta`).toBe(true)
+    }
+  }
+})
+
+test('num salto direto, cada etiqueta sai do seu ponto e o fio termina nela', async ({ page }) => {
+  for (const [width, height] of [[1440, 900], [390, 664]]) {
+    await page.setViewportSize({ width, height })
+    for (const t of [0.1, 0.32, 0.42, 0.5]) {
+      await page.goto('/')
+      await expect(page.locator('.lp-story')).toBeVisible()
+      expect(await page.evaluate(() => window.scrollY)).toBe(0)
+      await toScene(page, 'estoque', t)
+      const threads = await scene(page, 'estoque').evaluate((section) => {
+        const svg = section.closest('.lp-stage').querySelector('.lp-face svg').getBoundingClientRect()
+        const away = (box, { x, y }) => Math.hypot(box.left + box.width / 2 - svg.left - x, box.top + box.height / 2 - svg.top - y)
+        return [...section.querySelectorAll('[data-thread]')].map((tie) => {
+          const path = [...section.closest('.lp-stage').querySelectorAll('.lp-face path')].find((p) => p.style.stroke === `var(--t-${tie.dataset.thread})`)
+          return {
+            end: away(tie.getBoundingClientRect(), path.getPointAtLength(path.getTotalLength())),
+            start: away(tie.closest('li').getBoundingClientRect(), path.getPointAtLength(0)),
+          }
+        })
+      })
+      expect(threads).toHaveLength(2)
+      for (const { start, end } of threads) {
+        expect(end, `${width}x${height}, t ${t}`).toBeLessThanOrEqual(2)
+        if (t === 0.1) expect(start, `${width}x${height}, antes de sair do ponto`).toBeLessThanOrEqual(4)
+      }
+    }
+  }
+})
+
+test('até 900 px, o título e o texto do termo estão no lugar desde o começo, e a folha não passa por eles', async ({ page }) => {
+  await page.goto('/')
+  for (const [width, height] of [[390, 664], [820, 1180]]) {
+    await page.setViewportSize({ width, height })
+    let place
+    for (const t of [0.2, 0.26, 0.3, 0.34, 0.38, 0.4, 0.44, 0.5, 0.56, 0.85]) {
+      await toScene(page, 'termo', t)
+      const now = await scene(page, 'termo').evaluate((section) => {
+        const texts = [...section.querySelectorAll(':scope > h2, :scope > p')]
+        return {
+          opacity: texts.map((el) => Number(getComputedStyle(el).opacity)),
+          place: texts.map((el) => Math.round(el.getBoundingClientRect().top - section.getBoundingClientRect().top)),
+          gap: texts[0].getBoundingClientRect().top - section.querySelector('.lp-sheet').getBoundingClientRect().bottom,
+        }
+      })
+      const at = `${width}x${height}, t ${t}`
+      expect(Math.min(...now.opacity), at).toBeGreaterThan(0.9)
+      expect(now.gap, `${at}: folha sobre o título`).toBeGreaterThanOrEqual(0)
+      expect(now.place, at).toEqual((place ??= now.place))
     }
   }
 })
