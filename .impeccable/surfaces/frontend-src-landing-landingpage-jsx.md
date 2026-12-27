@@ -8,7 +8,7 @@ related_targets: []
 # Landing page
 
 Scope: página pública em `/`, para quem não tem sessão. Visitor mode: Persuade.
-Audience and job: cirurgiã-dentista com CRO que faz harmonização e atende quase sozinha; precisa entender em segundos o que é, por que não é mais uma agenda, e criar a conta.
+Audience and job: cirurgiã-dentista com CRO que faz harmonização e atende quase sozinha; precisa entender em segundos o que é, por que não é mais uma agenda, e assinar. A assinatura é combinada pelo WhatsApp; a conta só é criada depois do pagamento, pelo link de convite.
 Proof: o próprio produto, com a demonstração no retrato e capturas do sistema com pacientes "(Demo)". Sem clientes nem números inventados; depoimentos de exemplo só em desenvolvimento.
 Constraints: identidade do DESIGN.md; sem dose sugerida; claro e escuro; de 320 a 1440 px sem rolagem lateral; movimento reduzido; sem WebGL. Retrato sem retoque.
 Unresolved: política de privacidade e termos de uso ainda não existem.
@@ -21,7 +21,7 @@ OWN-WORLD: Campo violeta de parede com o retrato do planejamento, que gira pouco
 
 STORY: Ela toca no rosto e a rolagem segue o ponto: plano, estoque, termo, orçamento, retorno e a ficha completa em volta do rosto. Depois o dia inteiro numa tela, o protocolo de oclusão, a segurança, o preço, as dúvidas, e o fecho com os pontos que ela marcou.
 
-FIRST VIEWPORT: Violeta de borda a borda, com o cabeçalho só em texto. O retrato no eixo, do alto da tela até a bandeja que escolhe o tratamento. O título se reparte dos dois lados, na altura dos olhos, em até 76 px; embaixo, uma frase à esquerda da bandeja e "Criar conta" à direita. Até 900 px, título, frase e botão em cima, no eixo, e o rosto com a bandeja embaixo. Assinatura de interação: o ponto marcado segue por toda a página.
+FIRST VIEWPORT: Violeta de borda a borda, com o cabeçalho só em texto. O retrato no eixo, do alto da tela até a bandeja que escolhe o tratamento. O título se reparte dos dois lados, na altura dos olhos, em até 76 px; embaixo, uma frase à esquerda da bandeja e "Assinar" à direita. Até 900 px, título, frase e botão em cima, no eixo, e o rosto com a bandeja embaixo. Assinatura de interação: o ponto marcado segue por toda a página.
 
 MOTION: A rolagem nativa move a câmera, a luz, as peças e os números; voltar desfaz. A única coisa que anda sozinha é a chegada, em 2,4 s: a luz sobe e a malha passa uma vez. O texto espera a câmera e fica parado enquanto se lê. Com movimento reduzido, as mesmas cenas prontas, trocadas por opacidade em 0,3 s. Regras em DESIGN.md, "Movimento".
 

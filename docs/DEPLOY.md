@@ -82,10 +82,21 @@ echo 'HOF_ADDRESS=hof.comunidadedodesconto.com.br' >> ~/amazon_pay/.env
 cd ~/amazon_pay && docker compose up -d caddy
 ```
 
-O Caddy reinicia em um ou dois segundos e emite o certificado. Abra https://hof.comunidadedodesconto.com.br e crie
-a conta em `/cadastro`.
+O Caddy reinicia em um ou dois segundos e emite o certificado.
 
-Usuário do admin do Django (`/admin/`), se precisar:
+O cadastro só abre com convite. Gere o primeiro e abra o link que o comando mostra:
+
+```bash
+cd ~/hof_pro
+docker compose -f docker-compose.prod.yml -f docker-compose.vps.yml --env-file .env.production \
+  exec backend python manage.py invite "primeira conta"
+```
+
+Para quem assinar depois, repita o comando com o nome da pessoa ou crie o convite em `/admin/accounts/invite/`:
+ao salvar, a tela mostra o link para enviar. Cada convite vale para uma conta. O link sai com o endereço de
+`PUBLIC_ORIGIN`.
+
+Usuário do admin do Django (`/admin/`):
 
 ```bash
 cd ~/hof_pro

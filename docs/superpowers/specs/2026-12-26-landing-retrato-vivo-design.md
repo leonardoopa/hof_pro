@@ -56,6 +56,8 @@ O que a visitante marca vale em todas as cenas. Sem pontos, cada cena mostra "Ma
 - **Dúvidas.** As seis atuais.
 - **Fecho.** O retrato de novo no eixo, com os pontos marcados, "Comece pelo" à esquerda, "próximo paciente." à direita e "Criar conta".
 
+Decisão posterior do responsável (2026-12-27): a conta só é criada depois do pagamento. Onde este desenho diz "Criar conta", a página diz "Assinar" e abre o WhatsApp; o cadastro passou a pedir convite.
+
 O cabeçalho acompanha a página, muda de cor com o fundo e mostra "Criar conta" depois da abertura.
 
 ## Movimento
