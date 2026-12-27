@@ -377,7 +377,7 @@
 @media (prefers-reduced-motion: reduce) {
   .lp-scene,
   .lp-field {
-    transition: opacity 0.3s;
+    transition: opacity 0.3s !important; /* a troca de cena é a única que fica: base.css e landing.css tiram as outras */
   }
   .lp-spots i {
     animation: none !important;

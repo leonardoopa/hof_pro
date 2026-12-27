@@ -200,6 +200,16 @@
   }
 }
 
+/* base.css deixa toda transição em 0,01 ms, e a altura e o lugar dos elementos chegam um quadro atrasados a quem os mede
+   quando a janela muda. Aqui não há transição nenhuma, fora a troca de cenas (story.css). */
+@media (prefers-reduced-motion: reduce) {
+  .lp *,
+  .lp *::before,
+  .lp *::after {
+    transition-property: none;
+  }
+}
+
 /* ---------- rodapé ---------- */
 .lp-foot {
   padding: 34px 0 calc(34px + env(safe-area-inset-bottom));
