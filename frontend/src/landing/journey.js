@@ -53,6 +53,12 @@ export function toggle(marks, id, treatment) {
   return now.treatment === treatment ? marks.filter((m) => m.id !== id) : marks.map((m) => (m.id === id ? { id, treatment } : m))
 }
 
+/** Os pontos guardados de uma visita. Se algum não existe mais ou veio estragado, vale o plano com que a página abre. */
+export function marksFrom(saved) {
+  const good = Array.isArray(saved) && saved.every((m) => spotOf(m?.id) && OPTIONS.some((o) => o.key === m.treatment))
+  return good && new Set(saved.map((m) => m.id)).size === saved.length ? saved : START
+}
+
 /** Os pontos marcados com lugar, nome, quantidade e, no preenchedor, o aviso de risco da região. */
 export const pointsOf = (marks) =>
   marks.map(({ id, treatment }) => {

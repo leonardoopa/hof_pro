@@ -1,6 +1,6 @@
 // Confere a demonstração da página pública: node src/landing/journey.check.mjs
 import assert from 'node:assert/strict'
-import { OPTIONS, SPOTS, START, journeyOf, pointsOf, rowsOf, toggle } from './journey.js'
+import { OPTIONS, SPOTS, START, journeyOf, marksFrom, pointsOf, rowsOf, toggle } from './journey.js'
 
 assert.equal(new Set(SPOTS.map((s) => s.id)).size, SPOTS.length, 'lugares sem repetição')
 assert.equal(new Set(SPOTS.map((s) => s.name)).size, SPOTS.length, 'cada lugar tem nome próprio')
@@ -12,6 +12,11 @@ const one = toggle([], id, 'botox')
 assert.deepEqual(one, [{ id, treatment: 'botox' }])
 assert.deepEqual(toggle(one, id, 'preenchimento'), [{ id, treatment: 'preenchimento' }])
 assert.deepEqual(toggle(one, id, 'botox'), [])
+
+// O que a sessão guardou volta igual; dado velho ou estragado volta ao plano da chegada.
+assert.deepEqual(marksFrom(one), one)
+assert.deepEqual(marksFrom([]), [])
+for (const bad of [undefined, null, 5000, 'x', {}, [null], [{ id }], [{ id: 'nariz', treatment: 'botox' }], [{ id, treatment: 'outro' }], [...one, ...one]]) assert.equal(marksFrom(bad), START)
 
 // O mesmo ponto vira saldo, preço e data.
 const [toxin, filler] = journeyOf(pointsOf(START), new Date(2026, 0, 1))
