@@ -1,0 +1,236 @@
+/* A ficha: as cinco peças saem dos pontos, vêm à frente do rosto e param em volta dele. --yaw é o giro do rosto. */
+.lp .lp-record {
+  align-content: start;
+}
+.lp-piece {
+  /* branca nos dois temas, como a bandeja: a tinta é a da página clara */
+  --text: #2a2236;
+  --muted: #645a77;
+  --line: #e6e0ef;
+  --k: clamp(0, calc((var(--t) - 0.3 - var(--i) * 0.07) / 0.17), 1);
+  --e: calc(var(--k) * var(--k) * (3 - 2 * var(--k)));
+  --turn: 0deg;
+  --ox: 0px; /* a distância até o ponto de onde a peça sai: Story.jsx escreve */
+  --oy: 0px;
+  position: relative;
+  box-sizing: border-box;
+  background: #ffffff;
+  color: var(--text);
+  opacity: clamp(0, calc(var(--k) * 8), 1);
+  text-align: left;
+  transform: perspective(1300px)
+    translate3d(calc(var(--ox) * (1 - var(--e)) + var(--yaw, 0) * var(--e) * 260px), calc(var(--oy) * (1 - var(--e))), calc(var(--k) * (1 - var(--k)) * 1100px))
+    rotateY(calc(var(--turn) * (6 - 5 * var(--e)) + var(--yaw, 0) * 57.3deg)) scale(calc(0.03 + 0.97 * var(--e)));
+}
+.lp-piece h3 {
+  margin: 0;
+  color: var(--muted);
+  font-family: var(--font);
+  font-size: var(--text-md);
+  font-weight: var(--weight-medium);
+}
+.lp-piece p {
+  margin: 0;
+  line-height: 1.35;
+}
+.lp-record .lp-note {
+  opacity: clamp(0, calc((var(--t) - 0.68) / 0.07), 1);
+}
+
+/* ---------- em volta da cabeça ---------- */
+@media (min-width: 901px) {
+  .lp-record {
+    /* as medidas da câmera nesta cena (storyline.js): quanto da altura o rosto usa e onde fica o queixo */
+    --tall: min(100svh, 85cqw);
+    --chin: calc(84.5svh - (100svh - var(--tall)) * 0.35);
+  }
+  .lp .lp-record {
+    padding-top: max(calc(var(--top) + 8px), calc(var(--chin) - var(--tall) * 0.65 - 120px));
+  }
+  .lp-pieces {
+    --wide: clamp(240px, 22.5cqw, 380px);
+    position: absolute;
+    top: calc(var(--chin) - var(--tall) * 0.6);
+    bottom: calc(100% - var(--chin) + var(--tall) * 0.045);
+    left: calc(50% - var(--wide) - var(--tall) * 0.215);
+    display: grid;
+    grid-template-columns: var(--wide) var(--wide);
+    align-content: space-between;
+    gap: 16px calc(var(--tall) * 0.43);
+  }
+  .lp-piece {
+    padding: 18px clamp(18px, 1.5cqw, 26px) 20px;
+    border-radius: 18px;
+    box-shadow: 0 28px 60px rgb(20 10 40 / 0.34), var(--shadow-sm);
+  }
+  .lp-piece.pontos,
+  .lp-piece.termo {
+    --turn: -14deg;
+  }
+  .lp-piece.lote,
+  .lp-piece.retorno {
+    --turn: 14deg;
+  }
+  /* embaixo a cabeça afina, e as peças acompanham a mandíbula */
+  .lp-piece.termo {
+    left: calc(var(--tall) * 0.025);
+  }
+  .lp-piece.retorno {
+    right: calc(var(--tall) * 0.025);
+  }
+  .lp-piece.total {
+    position: absolute;
+    right: 0;
+    bottom: calc(var(--tall) * -0.18);
+    left: 0;
+    width: max-content;
+    min-width: var(--wide);
+    margin-inline: auto;
+    padding: 12px 24px 14px;
+    text-align: center;
+  }
+  .lp-piece ul {
+    margin-top: 10px;
+  }
+  .lp-piece li {
+    display: grid;
+    grid-template-columns: 12px 1fr auto;
+    align-items: center;
+    gap: 10px;
+    min-height: 38px;
+    border-top: 1px solid var(--line);
+    font-size: var(--text-base);
+  }
+  .lp-piece li i {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+  }
+  .lp-piece li b,
+  .lp-piece p {
+    color: var(--muted);
+    font-size: var(--text-base);
+    font-weight: var(--weight-regular);
+    white-space: nowrap;
+  }
+  .lp-piece p {
+    white-space: normal;
+  }
+  .lp-piece > .figure {
+    display: block;
+    margin: 8px 0 6px;
+    font-size: clamp(28px, 2.6cqw, 42px);
+    white-space: nowrap;
+  }
+  .lp-piece.total > .figure {
+    margin: 2px 0 0;
+    font-size: min(3.8cqw, 5.6svh);
+    letter-spacing: -0.02em;
+  }
+  .lp-record .lp-note {
+    position: absolute;
+    right: calc(var(--wide) + var(--tall) * 0.215 - 50cqw + var(--gutter));
+    bottom: calc(var(--tall) * -0.18);
+    left: calc(var(--wide) + var(--tall) * 0.215 - 50cqw + var(--gutter));
+    display: flex;
+    justify-content: space-between;
+  }
+}
+@media (min-width: 901px) and (max-height: 760px) {
+  .lp .lp-record {
+    padding-top: var(--top);
+  }
+  .lp .lp-record h2 {
+    font-size: 34px;
+  }
+  .lp-piece {
+    padding: 12px 18px 14px;
+  }
+  .lp-piece li {
+    min-height: 32px;
+  }
+}
+
+/* ---------- tablet e celular: uma lista embaixo do rosto ---------- */
+@media (max-width: 900px) {
+  .lp-record {
+    --split: 43svh;
+  }
+  .lp .lp-record h2 {
+    text-align: center;
+  }
+  .lp-pieces {
+    display: grid;
+    gap: 10px;
+  }
+  .lp-piece {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 12px;
+    min-height: 76px;
+    padding: 5px 24px;
+    border-radius: var(--radius);
+    box-shadow: 0 8px 22px rgb(20 10 40 / 0.22);
+  }
+  .lp-piece h3,
+  .lp-piece p {
+    font-size: var(--text-lg);
+  }
+  .lp-piece p {
+    text-align: right;
+  }
+  .lp-piece.retorno p,
+  .lp-piece.total p {
+    font-family: var(--display);
+    font-size: 28px;
+    font-weight: var(--weight-light);
+    line-height: 1.2;
+  }
+  .lp-record .lp-note {
+    margin: 0;
+    text-align: center;
+  }
+}
+@media (max-width: 700px), (max-width: 900px) and (max-height: 480px) {
+  .lp-pieces {
+    gap: 6px;
+  }
+  .lp-piece {
+    min-height: 44px;
+    padding: 4px 14px;
+    border-radius: var(--radius-sm);
+  }
+  .lp-piece h3,
+  .lp-piece p,
+  .lp-record .lp-note {
+    font-size: var(--text-sm);
+  }
+  .lp-piece.retorno p,
+  .lp-piece.total p {
+    font-size: 20px;
+  }
+}
+/* celular deitado: duas colunas, e o total no pé */
+@media (max-width: 900px) and (max-height: 480px) {
+  .lp-record .lp-scene-body {
+    margin-top: 8px;
+  }
+  .lp-pieces {
+    grid-template-columns: 1fr 1fr;
+  }
+  .lp-piece.total,
+  .lp-record .lp-note {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 370px) {
+  .lp-piece {
+    min-height: 40px;
+  }
+  .lp-piece.retorno p {
+    font-family: var(--font);
+    font-size: var(--text-sm);
+    font-weight: var(--weight-regular);
+  }
+}
