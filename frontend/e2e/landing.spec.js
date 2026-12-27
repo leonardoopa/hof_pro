@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { SPOTS } from '../src/landing/journey.js'
-import { boxOf, project } from '../src/landing/portrait/geometry.js'
+import { FACE, boxOf, project } from '../src/landing/portrait/geometry.js'
 import { SCENES } from '../src/landing/stage/storyline.js'
 import { PHONE, collectPageErrors, toScene } from './helpers.js'
 
@@ -24,6 +24,58 @@ async function clear(page) {
 async function tap(page, name) {
   const { x, y } = await centerOf(spot(page, name))
   await page.mouse.click(x, y)
+}
+
+const TITLES = { dia: 'De manhã, o dia inteiro está numa tela só.', seguranca: 'O que protege você e o paciente.', preco: 'Um plano, com tudo dentro.', duvidas: 'Antes de criar a conta' }
+/** O título da seção está inteiro na tela, abaixo do painel do cabeçalho. */
+async function expectTitle(page, id) {
+  const title = page.locator(`#${id}`).getByRole('heading', { name: TITLES[id] })
+  await expect(title).toBeInViewport({ ratio: 1 })
+  await expect(title).toHaveCSS('opacity', '1')
+  const room = await title.evaluate((el) => {
+    const head = document.querySelector('.lp-top')
+    return el.getBoundingClientRect().top - (head.offsetHeight - parseFloat(getComputedStyle(head, '::before').bottom))
+  })
+  expect(room, id).toBeGreaterThan(8)
+}
+
+/** Quanto o desenho em volta de um botão está fora do lugar dele na foto, em px da foto. */
+async function driftOf(page, name) {
+  const { x, y } = SPOTS.find((s) => s.name === name)
+  const view = {
+    shot: (await page.screenshot()).toString('base64'),
+    place: { x: x * FACE.width, y: y * FACE.height },
+    at: await centerOf(spot(page, name)),
+    zoom: ((await poseOf(page)).size * page.viewportSize().height) / FACE.height,
+  }
+  return page.evaluate(async ({ shot, place, at, zoom }) => {
+    const [HALF, REACH] = [36, 14] // o recorte comparado e até onde ele é procurado
+    const load = async (src) => createImageBitmap(await (await fetch(src)).blob())
+    const greyOf = (image, { x, y }, half, zoom) => {
+      const side = half * 2 + 1
+      const pen = Object.assign(document.createElement('canvas'), { width: side, height: side }).getContext('2d')
+      pen.drawImage(image, x - (side / 2) * zoom, y - (side / 2) * zoom, side * zoom, side * zoom, 0, 0, side, side)
+      const { data } = pen.getImageData(0, 0, side, side)
+      return Array.from({ length: side * side }, (_, i) => 0.3 * data[i * 4] + 0.6 * data[i * 4 + 1] + 0.1 * data[i * 4 + 2])
+    }
+    const centred = (list) => {
+      const mean = list.reduce((a, b) => a + b) / list.length
+      const size = Math.hypot(...list.map((v) => v - mean))
+      return list.map((v) => (v - mean) / size)
+    }
+    const photo = centred(greyOf(await load('/reference-face.webp'), place, HALF, 1))
+    const drawn = greyOf(await load(`data:image/png;base64,${shot}`), at, HALF + REACH, zoom)
+    const [small, large] = [HALF * 2 + 1, (HALF + REACH) * 2 + 1]
+    let best = { like: -1 }
+    for (let dy = 0; dy <= REACH * 2; dy++) {
+      for (let dx = 0; dx <= REACH * 2; dx++) {
+        const part = centred(photo.map((_, i) => drawn[(Math.floor(i / small) + dy) * large + (i % small) + dx]))
+        const like = part.reduce((sum, v, i) => sum + v * photo[i], 0)
+        if (like > best.like) best = { like, off: Math.hypot(dx - REACH, dy - REACH) }
+      }
+    }
+    return best
+  }, view)
 }
 
 test('o atalho para o conteúdo aparece por cima do cabeçalho', async ({ page }) => {
@@ -162,6 +214,24 @@ test('sem WebGL a foto aparece e responde ao toque', async ({ page }) => {
   await expect(spot(page, 'Mento, pogônio, Botox')).toHaveAttribute('aria-pressed', 'true')
 })
 
+// A projeção existe duas vezes: no shader, que desenha o rosto, e em `project()`, que põe os botões.
+test('com o rosto virado, o botão cai no lugar certo do rosto desenhado', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/')
+  for (const [id, turn] of [['plano', -1], ['estoque', 1]]) {
+    await toScene(page, id, 0.88)
+    expect((await poseOf(page)).yaw * turn).toBeGreaterThan(0.2)
+    await expect(page.locator('.lp-stage canvas')).toBeVisible()
+    await page.addStyleTag({ content: '.lp-scene, .lp-spots, .lp-tray, .lp-top, .lp-face svg { opacity: 0 !important }' })
+    // Os lugares com traço nítido em volta: as sobrancelhas e os lábios. Nos outros a pele é lisa.
+    for (const name of ['Testa, medial direita', 'Testa, medial esquerda', 'Vermelhão superior', 'Vermelhão inferior']) {
+      const { like, off } = await driftOf(page, name)
+      expect(like, `${name} em ${id}`).toBeGreaterThan(0.85)
+      expect(off, `${name} em ${id}`).toBeLessThan(4)
+    }
+  }
+})
+
 test('mudar o tamanho da janela mantém os pontos no rosto', async ({ page }) => {
   const chin = SPOTS.find((s) => s.name === 'Mento, pogônio')
   await page.setViewportSize({ width: 1440, height: 900 })
@@ -188,6 +258,87 @@ test('girar a tela no meio da história não muda de cena', async ({ page }) => 
     await page.waitForTimeout(400)
     expect(await progress()).toBeCloseTo(0.6, 1)
   }
+})
+
+test('o menu leva a cada seção, com o título inteiro abaixo do cabeçalho', async ({ page }) => {
+  await page.goto('/')
+  const menu = page.getByRole('navigation', { name: 'Página' })
+  for (const [width, height] of [[1440, 900], [1024, 768], [901, 620]]) {
+    await page.setViewportSize({ width, height })
+    for (const [name, id] of [['O dia', 'dia'], ['Preço', 'preco'], ['Segurança', 'seguranca'], ['Dúvidas', 'duvidas']]) {
+      await menu.getByRole('link', { name }).click()
+      await expect(page).toHaveURL(new RegExp(`#${id}$`))
+      await expectTitle(page, id)
+    }
+  }
+})
+
+test('o ponto marcado na abertura aparece na ficha e no fecho', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Skinbooster' }).click()
+  await tap(page, 'Mento, pogônio')
+  await toScene(page, 'ficha', 1)
+  const record = region(page, 'Tudo isso saiu de 5 pontos no rosto.')
+  await expect(record).toHaveCSS('opacity', '1')
+  await expect(record).toContainText('SK-3350')
+
+  const end = region(page, 'Comece pelo próximo paciente.')
+  await end.evaluate((el) => window.scrollTo(0, el.offsetTop + el.offsetHeight - innerHeight))
+  const dots = end.locator('.lp-finale-dots i')
+  await expect(dots).toHaveCount(5)
+  for (const dot of await dots.all()) await expect(dot).toHaveCSS('opacity', '1')
+  // O queixo fica no eixo, abaixo dos outros quatro pontos e acima do botão.
+  const [chin, ...others] = (await Promise.all((await dots.all()).map(centerOf))).sort((a, b) => b.y - a.y)
+  expect(Math.abs(chin.x - 640)).toBeLessThan(6)
+  expect(chin.y - others[0].y).toBeGreaterThan(40)
+  expect(chin.y).toBeLessThan((await end.getByRole('link', { name: 'Criar conta' }).boundingBox()).y)
+  await expect(end.locator('canvas')).toBeVisible()
+})
+
+for (const [width, height] of [[320, 568], [390, 664], [820, 1180], [1024, 768], [1440, 900]]) {
+  test(`em ${width}×${height}, a página inteira passa sem erro nem rolagem lateral`, async ({ page }) => {
+    const errors = collectPageErrors(page)
+    await page.setViewportSize({ width, height })
+    await page.goto('/')
+    await expect(page.locator('.lp-stage[data-pose]')).toBeVisible()
+    const wide = await page.evaluate(async () => {
+      const over = []
+      for (let y = 0; y < document.documentElement.scrollHeight; y += innerHeight * 0.6) {
+        window.scrollTo(0, y)
+        for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame)
+        if (document.documentElement.scrollWidth > innerWidth) over.push(y)
+      }
+      return over
+    })
+    expect(wide).toEqual([])
+    // Nas telas menores o menu não aparece, e a âncora vem pelo endereço.
+    for (const id of Object.keys(TITLES)) {
+      await page.evaluate((hash) => (window.location.hash = hash), id)
+      await expectTitle(page, id)
+    }
+    expect(errors).toEqual([])
+  })
+}
+
+test('recarregar numa âncora ou no meio de uma seção volta ao mesmo lugar', async ({ page }) => {
+  await page.goto('/#preco')
+  await expectTitle(page, 'preco')
+  await page.reload()
+  await expectTitle(page, 'preco')
+
+  const fact = page.getByText('Foto só com o seu acesso')
+  await fact.evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - 300))
+  await expect.poll(async () => (await fact.boundingBox()).y).toBeCloseTo(300, 0)
+  await page.reload()
+  await expect(fact).toBeInViewport({ ratio: 1 })
+  await expect.poll(async () => Math.abs((await fact.boundingBox()).y - 300)).toBeLessThan(4)
+
+  // No palco preso, também o instante: a segunda frase do dia.
+  const beat = page.getByText('A alergia aparece antes de a pessoa sentar.')
+  await page.locator('#dia').evaluate((el) => window.scrollTo(0, el.offsetTop + 0.48 * (el.offsetHeight - innerHeight)))
+  await expect(beat).toHaveCSS('opacity', '1')
+  await page.reload()
+  await expect(beat).toHaveCSS('opacity', '1')
 })
 
 test('com 4 ou 16 pontos, o plano cabe entre o cabeçalho e a bandeja', async ({ page }) => {
@@ -234,6 +385,19 @@ test.describe('com movimento reduzido', () => {
       const { yaw, pitch } = await poseOf(page)
       expect([yaw, pitch]).toEqual([0, 0])
       await expect(page.locator('.lp-tray')).toBeVisible({ visible: id === 'inicio' || id === 'plano' })
+    }
+  })
+
+  test('girar a tela também não muda de cena', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/')
+    await toScene(page, 'ficha', 0.85)
+    const progress = () => page.locator('.lp-story').evaluate((el) => window.scrollY / (el.offsetHeight - innerHeight))
+    const before = await progress()
+    for (const size of [{ width: 820, height: 1180 }, { width: 390, height: 664 }, { width: 1440, height: 900 }]) {
+      await page.setViewportSize(size)
+      await expect.poll(progress).toBeCloseTo(before, 2)
+      await expect(page.locator('[data-scene="ficha"]')).toHaveCSS('opacity', '1')
     }
   })
 })
