@@ -4,10 +4,9 @@
   align-content: start;
 }
 .lp-piece {
-  /* branca nos dois temas, como a bandeja: a tinta é a da página clara */
-  --text: #2a2236;
-  --muted: #645a77;
-  --line: #e6e0ef;
+  --text: var(--paper-text);
+  --muted: var(--paper-muted);
+  --line: var(--paper-line);
   --k: clamp(0, calc((var(--t) - 0.3 - var(--i) * 0.07) / 0.17), 1);
   --e: calc(var(--k) * var(--k) * (3 - 2 * var(--k)));
   --turn: 0deg;
@@ -15,7 +14,7 @@
   --oy: 0px;
   position: relative;
   box-sizing: border-box;
-  background: #ffffff;
+  background: var(--paper);
   color: var(--text);
   opacity: clamp(0, calc(var(--k) * 8), 1);
   text-align: left;

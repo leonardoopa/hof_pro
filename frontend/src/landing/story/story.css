@@ -88,7 +88,7 @@
 .lp-spots [aria-pressed='false'] i {
   width: calc(var(--dot) * 0.68);
   height: calc(var(--dot) * 0.68);
-  border: 1.5px solid #ffffff; /* o aro sobre a foto é branco nos dois temas, como o dos pontos */
+  border: 1.5px solid var(--dot-ring);
   background: color-mix(in srgb, var(--primary-strong) 34%, transparent);
   opacity: calc(var(--free) * var(--awake));
   transition: scale var(--dur) var(--ease);
@@ -118,7 +118,7 @@
   scale: calc(1 + var(--go) * 1.8);
 }
 .lp-spots button:focus-visible {
-  outline: 2px solid #ffffff;
+  outline: 2px solid var(--dot-ring);
   outline-offset: -4px;
   box-shadow: 0 0 0 2px var(--field);
 }
@@ -226,7 +226,7 @@
   gap: 4px;
   padding: 5px;
   border-radius: var(--radius);
-  background: #ffffff; /* a bandeja é branca nos dois temas, como o aro dos pontos */
+  background: var(--paper);
   box-shadow: var(--shadow);
   pointer-events: auto;
 }
@@ -239,21 +239,21 @@
   border: 0;
   border-radius: 11px;
   background: none;
-  color: #2a2236;
+  color: var(--paper-text);
   font-size: var(--text-base);
   font-weight: var(--weight-medium);
   white-space: nowrap;
   transition: background-color var(--dur);
 }
 .lp-options button:hover {
-  background: #f7f3fc;
+  background: var(--paper-surface-soft);
 }
 .lp-options button[aria-pressed='true'] {
-  background: #ece4f7;
-  color: #573e83;
+  background: var(--paper-primary-soft);
+  color: var(--paper-primary-strong);
 }
 .lp-options button:focus-visible {
-  outline-color: #6c509c;
+  outline-color: var(--paper-primary);
 }
 .lp-options i {
   flex: none;

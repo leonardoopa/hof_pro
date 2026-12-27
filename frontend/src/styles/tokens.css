@@ -29,6 +29,16 @@
   --primary-soft: #ece4f7;
   --on-primary: #ffffff;
 
+  /* papel: o que é branco nos dois temas, com os valores do claro (na página pública, a bandeja e as peças da ficha) */
+  --paper: #ffffff;
+  --paper-surface-soft: #f7f3fc;
+  --paper-line: #e6e0ef;
+  --paper-text: #2a2236;
+  --paper-muted: #645a77;
+  --paper-primary: #6c509c;
+  --paper-primary-strong: #573e83;
+  --paper-primary-soft: #ece4f7;
+
   /* estados, sempre com ícone ou palavra junto */
   --ok: #3a6b43;
   --ok-soft: #e2efe1;
