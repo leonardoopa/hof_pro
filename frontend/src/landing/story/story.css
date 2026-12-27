@@ -172,18 +172,6 @@
   color: var(--muted);
   text-align: center;
 }
-.lp-plain li {
-  display: flex;
-  justify-content: space-between;
-  gap: 20px;
-  padding: 12px 0;
-  border-bottom: 1px solid var(--line-strong);
-  font-size: var(--text-base);
-}
-.lp-plain b {
-  flex: none;
-  font-weight: var(--weight-medium);
-}
 
 /* ---------- bandeja: no eixo na abertura, ao pé do texto no plano (--aside) ---------- */
 .lp-tray {
@@ -350,10 +338,6 @@
   }
   .lp-scene-body {
     margin-top: 10px;
-  }
-  .lp-plain li {
-    padding: 8px 0;
-    font-size: var(--text-md);
   }
 }
 /* celular pequeno com as barras do navegador à vista: o título e a lista dizem tudo */
