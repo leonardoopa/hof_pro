@@ -25,6 +25,7 @@ export function useStage(ref, draw, { pointer = false, intro = 0 } = {}) {
     let frame = 0
     let last = 0 // instante do quadro anterior; 0 com o laço parado
     let aim = 0
+    let tall = 0
     let first = true
     let dirty = true
     let drawn = ''
@@ -39,7 +40,14 @@ export function useStage(ref, draw, { pointer = false, intro = 0 } = {}) {
       frame = 0
       const rect = wrap.getBoundingClientRect()
       const room = rect.height - window.innerHeight
-      const goal = room > 0 ? clamp01(-rect.top / room) : 0
+      let goal = room > 0 ? clamp01(-rect.top / room) : 0
+      // A altura do elemento é contada em telas: quando ela muda (janela, celular girado), a mesma rolagem em px seria
+      // outro instante. A barra do navegador não passa por aqui, porque não muda o svh.
+      if (tall && rect.height !== tall && aim > 0 && aim < 1) {
+        window.scrollBy(0, rect.top + aim * room)
+        goal = aim
+      }
+      tall = rect.height
       const box = stage.getBoundingClientRect()
       const visible = box.bottom > 0 && box.top < window.innerHeight
       const still = reduced.matches
