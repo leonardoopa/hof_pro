@@ -29,7 +29,7 @@
   --primary-soft: #ece4f7;
   --on-primary: #ffffff;
 
-  /* papel: o que é branco nos dois temas, com os valores do claro (na página pública, a bandeja e as peças da ficha) */
+  /* papel: o que é branco nos dois temas, com os valores do claro (na página pública, a bandeja, a etiqueta do lote, o termo e as peças da ficha) */
   --paper: #ffffff;
   --paper-surface-soft: #f7f3fc;
   --paper-line: #e6e0ef;
@@ -220,8 +220,10 @@
   }
 }
 
-/* Sobre a foto e sobre o campo violeta o ponto tem aro branco, então as cores dos tratamentos são sempre as do tema claro. */
+/* Sobre a foto e sobre o campo violeta o ponto tem aro branco, e o papel é branco nos dois temas: ali as cores dos
+   tratamentos são sempre as do tema claro. */
 .stage,
+.lp-paper,
 .violet {
   --t-botox: #7a55b8;
   --t-preenchimento: #c9446a;

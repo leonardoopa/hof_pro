@@ -1,11 +1,11 @@
 /* Papel de verdade (etiqueta e termo): branco e com tinta escura nos dois temas, como todo documento do sistema. */
 .lp-paper {
-  --text: #2a2236;
-  --muted: #645a77;
-  --line: #e6e0ef;
-  --primary-strong: #573e83;
-  --primary-soft: #ece4f7;
-  background: #ffffff;
+  --text: var(--paper-text);
+  --muted: var(--paper-muted);
+  --line: var(--paper-line);
+  --primary-strong: var(--paper-primary-strong);
+  --primary-soft: var(--paper-primary-soft);
+  background: var(--paper);
   color: var(--text);
 }
 
