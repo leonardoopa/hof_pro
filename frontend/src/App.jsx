@@ -63,12 +63,12 @@ function Protected({ children }) {
   return user ? children : <Navigate to="/entrar" replace state={ended === 'saiu' ? null : { from: pathname + search }} />
 }
 
-/** Entrar leva ao endereço pedido; conta nova (`fresh`) começa do início, porque o endereço era de outra pessoa. */
-function PublicOnly({ fresh, children }) {
+/** Entrar leva ao endereço pedido. */
+function PublicOnly({ children }) {
   const { user, loading, error } = useAuth()
   const { state } = useLocation()
   if (loading || error) return <Boot />
-  return user ? <Navigate to={(!fresh && state?.from) || '/hoje'} replace /> : children
+  return user ? <Navigate to={state?.from || '/hoje'} replace /> : children
 }
 
 export default function App() {
@@ -94,7 +94,7 @@ export default function App() {
         }
       />
       <Route path="/entrar" element={<PublicOnly><AuthPage mode="login" /></PublicOnly>} />
-      <Route path="/cadastro" element={<PublicOnly fresh><AuthPage mode="register" /></PublicOnly>} />
+      <Route path="/cadastro" element={<PublicOnly><AuthPage mode="register" /></PublicOnly>} />
 
       <Route element={<Protected><AppLayout /></Protected>}>
         <Route path="/hoje" element={<TodayPage />} />

@@ -1,15 +1,24 @@
 // Preparação dos testes pela API, para cada teste começar direto na tela que ele exercita.
+import { appendFileSync, statSync } from 'node:fs'
+import { join } from 'node:path'
 import { expect } from '@playwright/test'
 import { SCENES, TOTAL } from '../src/landing/stage/storyline.js'
 
 let counter = 0
 const unique = () => `${Date.now()}-${++counter}`
 
+/** Um convite ainda não usado. A conta dos gastos fica em arquivo porque um teste que falha troca o processo. */
+export function invite() {
+  const spent = join(process.env.E2E_DATA_DIR, 'convites-usados')
+  appendFileSync(spent, '.')
+  return `e2e-${statSync(spent).size}`
+}
+
 /** Cria um profissional novo e deixa o navegador autenticado. Devolve um cliente da API com o mesmo token. */
 export async function signIn(page) {
   const email = `e2e-${unique()}@example.com`
   const password = 'senha-de-teste-123'
-  const res = await page.request.post('/api/auth/register', { data: { full_name: 'Profissional E2E', email, password } })
+  const res = await page.request.post('/api/auth/register', { data: { full_name: 'Profissional E2E', email, password, invite: invite() } })
   expect(res.ok(), await res.text()).toBeTruthy()
   const { access_token: token } = await res.json()
   await page.addInitScript((value) => localStorage.setItem('hofpro.token', value), token)

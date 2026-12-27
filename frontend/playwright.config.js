@@ -19,6 +19,10 @@ const python =
   ['../.venv/bin/python', '.venv/bin/python'].find((path) => existsSync(resolve(backendDir, path))) ??
   'python3'
 
+// O cadastro só abre com convite, e cada um vale uma conta: a suíte já nasce com todos os que vai gastar.
+const invites =
+  "from apps.accounts.models import Invite; Invite.objects.bulk_create([Invite(token=f'e2e-{i}', note='e2e') for i in range(5000)], ignore_conflicts=True)"
+
 export default defineConfig({
   testDir: './e2e',
   outputDir: process.env.E2E_OUTPUT_DIR ?? 'test-results',
@@ -36,7 +40,7 @@ export default defineConfig({
   // reuseExistingServer: false faz a suíte falhar se a porta estiver ocupada, em vez de usar um servidor de desenvolvimento.
   webServer: [
     {
-      command: `${python} manage.py migrate --noinput && ${python} -m uvicorn config.asgi:application --port ${BACKEND_PORT}`,
+      command: `${python} manage.py migrate --noinput && ${python} manage.py shell -c "${invites}" && ${python} -m uvicorn config.asgi:application --port ${BACKEND_PORT}`,
       cwd: backendDir,
       env: { DJANGO_SETTINGS_MODULE: 'config.settings_e2e', E2E_DATA_DIR: process.env.E2E_DATA_DIR },
       url: `${BACKEND}/docs`,
