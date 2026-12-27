@@ -75,7 +75,7 @@ Roda na VPS da comunidade, em https://hof.comunidadedodesconto.com.br, atrás do
   - O relevo do retrato (`portrait/relief.js`) é gerado por `cd frontend && node scripts/face-relief.mjs`, a partir dos marcos da foto e do modelo canônico do MediaPipe. Rode de novo só se trocar a foto de referência ou os marcos dela.
   - Os preços (R$ 39,90 por mês, R$ 399,99 por ano) estão em `sections/Price.jsx`. Ainda não há cobrança de assinatura no sistema.
   - Os depoimentos de `testimonials.js` são fictícios e só aparecem em desenvolvimento. Para publicar, preencha `REAL` com frases autorizadas por quem usa; sem elas, a seção não aparece em produção, e `npm test` falha se um nome de exemplo for para o pacote.
-  - As telas mostradas (`frontend/public/landing/`) são capturas do sistema com pacientes "(Demo)", nos dois temas. Mudou a tela? Capture de novo.
+  - As telas mostradas (`frontend/public/landing/`) são capturas do sistema com pacientes "(Demo)", nos dois temas. Mudou a tela? Capture de novo e refaça as medidas tiradas em cima da imagem: os recortes de `sections/Day.jsx`, as paradas (`STOPS`) de `sections/Occlusion.jsx` e o lugar do cronômetro em `sections/occlusion.css`.
 
 ### O dia
 

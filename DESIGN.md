@@ -265,7 +265,7 @@ Uma família só, da lavanda à ameixa, com as cores vivas reservadas aos tratam
 - **Ameixa** (`text`, #2a2236) e **Ameixa de apoio** (`muted`, #645a77): texto principal e texto que explica.
 - **Fios** (`line`, #e6e0ef, e `line-strong`, #cfc4e0): o primeiro separa linhas e seções; o segundo contorna botão e campo.
 - **Estúdio** (`studio`, #f8f5fd, e `studio-low`, #ebe4f7): fundo atrás do retrato no planejamento.
-- **Papel** (`paper` e os `paper-*`): o que continua branco no tema escuro, com os mesmos valores do claro. Na página pública, a bandeja dos tratamentos e as peças da ficha.
+- **Papel** (`paper` e os `paper-*`): o que continua branco no tema escuro, com os mesmos valores do claro. Na página pública, a bandeja dos tratamentos, a etiqueta do lote, o termo e as peças da ficha.
 
 ### Tratamentos
 - **Botox** (`t-botox`, #7a55b8), **Preenchimento** (`t-preenchimento`, #c9446a), **Bioestimulador** (`t-bioestimulador`, #96670f), **Skinbooster** (`t-skinbooster`, #00826a) e **Outro** (`t-outro`, #77717f): o ponto no rosto e a bolinha da legenda. Número escrito sobre a cor usa `on-t`. No campo violeta e sobre a foto, o ponto leva aro branco e as cores são sempre as do tema claro.
