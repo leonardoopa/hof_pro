@@ -18,7 +18,7 @@ const INCLUDED = [
 
 export default function Price() {
   return (
-    <section className="lp-pricing" id="preco" data-tone="page" aria-labelledby="preco-titulo">
+    <section className="lp-pricing" id="preco" aria-labelledby="preco-titulo">
       <div className="lp-wrap">
         <h2 id="preco-titulo">Um plano, com tudo dentro.</h2>
         <p className="lp-pricing-month">

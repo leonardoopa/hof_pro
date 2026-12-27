@@ -11,7 +11,7 @@ const QUESTIONS = [
 
 export default function Faq() {
   return (
-    <section className="lp-questions" id="duvidas" data-tone="page" aria-labelledby="duvidas-titulo">
+    <section className="lp-questions" id="duvidas" aria-labelledby="duvidas-titulo">
       <div className="lp-wrap">
         <h2 id="duvidas-titulo">Antes de criar a conta</h2>
         <div>

@@ -10,19 +10,16 @@ const EXAMPLES = import.meta.env.DEV
         quote: 'Eu abria três aplicativos e um caderno para fechar um atendimento. Hoje marco o rosto e o resto da ficha já está encaminhado.',
         name: 'Dra. Beatriz Camargo',
         place: 'Cirurgiã-dentista em Campinas',
-        marks: [['testa', 'botox'], ['nasolabial', 'preenchimento']],
       },
       {
         quote: 'O que me ganhou foi ver a alergia antes de o paciente sentar na cadeira. Não preciso procurar.',
         name: 'Dr. Rafael Nogueira',
         place: 'Cirurgião-dentista em Recife',
-        marks: [['mandibula', 'bioestimulador'], ['mento', 'preenchimento']],
       },
       {
         quote: 'Recolheram um lote e eu tinha a lista de quem recebeu na mesma hora.',
         name: 'Dra. Lívia Tavares',
         place: 'Cirurgiã-dentista em Curitiba',
-        marks: [['periorbital', 'botox'], ['boca', 'skinbooster']],
       },
     ]
   : []

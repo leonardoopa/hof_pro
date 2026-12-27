@@ -9,7 +9,7 @@ const FACTS = [
 
 export default function Safety() {
   return (
-    <section className="lp-protect" id="seguranca" data-tone="page" aria-labelledby="seguranca-titulo">
+    <section className="lp-protect" id="seguranca" aria-labelledby="seguranca-titulo">
       <div className="lp-wrap">
         <h2 id="seguranca-titulo">O que protege você e o paciente.</h2>
         <dl>

@@ -61,7 +61,7 @@ export default function Close({ points }) {
   }, [refresh])
 
   return (
-    <section className="lp-finale violet" data-tone="field" aria-labelledby="fecho-titulo" ref={section}>
+    <section className="lp-finale violet" aria-labelledby="fecho-titulo" ref={section}>
       <div className="lp-finale-stage">
         {near && <Portrait ref={portrait} onReady={refresh} />}
         <div className="lp-finale-dots" ref={dots} aria-hidden="true">

@@ -1,23 +1,17 @@
-import { Check } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import LineFace from '../components/LineFace'
-import { formatBRL } from '../finance/money'
-import { MODEL_TEMPLATE } from '../planning/modelFace'
 import { START, journeyOf, pointsOf, toggle } from './journey'
+import Close from './sections/Close'
+import Day from './sections/Day'
+import Faq from './sections/Faq'
+import Occlusion from './sections/Occlusion'
+import Price from './sections/Price'
+import Safety from './sections/Safety'
+import Voices from './sections/Voices'
 import Story from './story/Story'
-import { ARE_EXAMPLES, TESTIMONIALS } from './testimonials'
 import '../styles/landing.css'
 
-const MONTHLY = 3990
-const YEARLY = 39999
 const PLACE = 'hofpro.landing'
-
-const Create = ({ children = 'Criar conta', className = 'primary' }) => (
-  <Link to="/cadastro" className={`btn ${className}`}>
-    {children}
-  </Link>
-)
 
 /**
  * Na abertura o cabeçalho é só texto sobre o violeta, sem o "Criar conta", que ali é o dela. Quando ela sai, vira um
@@ -77,45 +71,6 @@ function Header() {
   )
 }
 
-/** Captura do sistema nos dois temas; o CSS mostra a do tema em uso, e o navegador só baixa a que aparece. */
-function Screen({ name, alt, width, height, className = '' }) {
-  return (
-    <span className={`lp-screen ${className}`.trim()}>
-      {['light', 'dark'].map((theme) => (
-        <img key={theme} className={theme} src={`/landing/${name}-${theme}.webp`} alt={alt} width={width} height={height} loading="lazy" decoding="async" />
-      ))}
-    </span>
-  )
-}
-
-const SAFETY = [
-  ['Alerta sempre à vista', 'Alergia, gestação e anticoagulante aparecem em qualquer etapa da ficha, sem você procurar.'],
-  ['Nada se apaga', 'Cada mudança na anamnese vira uma versão. Pagamento se estorna, paciente se arquiva.'],
-  ['Antes e depois dentro da regra', 'A arte só é liberada com a autorização de imagem assinada, e sai com o seu nome e o seu CRO.'],
-  ['Foto só com o seu acesso', 'Nenhuma foto tem endereço público. O alinhamento dos rostos roda no seu aparelho.'],
-]
-
-const INCLUDED = [
-  'Pacientes, anamnese e termos assinados na tela',
-  'Planejamento no rosto, com 20 regiões',
-  'Estoque com lote, validade e rastreio',
-  'Fotos de evolução e arte de antes e depois',
-  'Agenda, retornos e confirmação pelo WhatsApp',
-  'Orçamentos, pagamentos e relatórios',
-]
-
-const QUESTIONS = [
-  ['Já posso usar?', 'Sim. O HOF PRO está em fase de testes, e o uso é grátis nesse período. Os preços desta página valem depois dela.'],
-  ['É só para dentistas?', 'Por enquanto, sim. Ele foi feito para cirurgiões-dentistas com CRO que fazem harmonização facial.'],
-  ['O sistema sugere dose ou conduta?', 'Não. Ele registra o que você decide e avisa o que falta ou pede atenção. A decisão clínica é sua.'],
-  ['Funciona no celular?', 'Funciona no navegador do celular, do tablet e do computador, e dá para instalar na tela inicial. Precisa de internet.'],
-  ['Ele manda mensagem para o paciente sozinho?', 'Não. O texto abre pronto no seu WhatsApp, e nada sai sem você tocar em enviar.'],
-  ['Dá para conhecer sem cadastrar um paciente de verdade?', 'Dá. A conta nova oferece dados de demonstração, com pacientes fictícios.'],
-]
-
-const marksOf = (marks) =>
-  marks.flatMap(([region, treatment]) => MODEL_TEMPLATE.filter((p) => p.region === region).slice(0, 2).map(({ x, y }) => ({ x, y, treatment })))
-
 export default function LandingPage() {
   const [marks, setMarks] = useState(START)
   const [treatment, setTreatment] = useState('botox')
@@ -142,110 +97,13 @@ export default function LandingPage() {
           onTreatment={setTreatment}
           onMark={(id) => setMarks((now) => toggle(now, id, treatment))}
         />
-
-        <section className="lp-day" id="dia">
-          <div className="lp-wrap">
-            <h2>De manhã, o dia inteiro está numa tela só.</h2>
-            <p>Quem vem, o que foi planejado, a alergia que importa e o que falta assinar antes de começar.</p>
-          </div>
-          <div className="lp-screens">
-            <Screen name="hoje" width={2160} height={1350} alt="Tela Hoje: a fila de atendimentos do dia e, ao lado, a primeira paciente com o rosto, a alergia e o que falta antes de começar." />
-            <Screen name="agenda" className="phone" width={780} height={1560} alt="Agenda do dia no celular, com os horários livres entre os atendimentos." />
-          </div>
-        </section>
-
-        <section className="lp-safety" id="seguranca">
-          <div className="lp-wrap">
-            <Screen name="oclusao" className="phone" width={780} height={1560} alt="Protocolo de oclusão vascular no celular: cronômetro e passos numerados." />
-            <div>
-              <h2>Suspeita de oclusão? O protocolo abre com um toque.</h2>
-              <p>O cronômetro começa na hora, os passos vêm em letra grande e a conduta fica registrada na ficha, com região, ponto e lote.</p>
-              <dl>
-                {SAFETY.map(([term, text]) => (
-                  <div key={term}>
-                    <dt>{term}</dt>
-                    <dd>{text}</dd>
-                  </div>
-                ))}
-              </dl>
-            </div>
-          </div>
-        </section>
-
-        {TESTIMONIALS.length > 0 && (
-          <section className="lp-voices" aria-labelledby="vozes">
-            <div className="lp-wrap">
-              <h2 id="vozes">Quem usa conta</h2>
-              {TESTIMONIALS.map((t) => (
-                <figure key={t.name}>
-                  <blockquote>{t.quote}</blockquote>
-                  <figcaption>
-                    <LineFace size="mini" points={marksOf(t.marks)} />
-                    <span>
-                      <b>{t.name}</b>
-                      {t.place}
-                    </span>
-                  </figcaption>
-                </figure>
-              ))}
-              {ARE_EXAMPLES && <p className="lp-note">Textos de exemplo. Esta seção não aparece na versão publicada.</p>}
-            </div>
-          </section>
-        )}
-
-        <section className="lp-price" id="preco">
-          <div className="lp-wrap">
-            <h2>Um plano, com tudo dentro.</h2>
-            <div className="lp-plans">
-              <p>
-                <b className="figure">{formatBRL(MONTHLY)}</b>
-                <span>por mês</span>
-              </p>
-              <p>
-                <b className="figure">{formatBRL(YEARLY)}</b>
-                <span>
-                  por ano. São {formatBRL(MONTHLY * 12 - YEARLY)} a menos que doze meses avulsos.
-                </span>
-              </p>
-            </div>
-            <ul className="lp-included">
-              {INCLUDED.map((item) => (
-                <li key={item}>
-                  <Check size={18} aria-hidden="true" />
-                  {item}
-                </li>
-              ))}
-            </ul>
-            <div className="lp-act">
-              <Create />
-              <span>Na fase de testes, você usa sem pagar.</span>
-            </div>
-          </div>
-        </section>
-
-        <section className="lp-faq" id="duvidas">
-          <div className="lp-wrap">
-            <h2>Antes de criar a conta</h2>
-            <div>
-              {QUESTIONS.map(([question, answer]) => (
-                <details key={question}>
-                  <summary>{question}</summary>
-                  <p>{answer}</p>
-                </details>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        <section className="lp-close violet">
-          <div className="lp-wrap">
-            <div>
-              <h2>Comece pelo próximo paciente.</h2>
-              <Create />
-            </div>
-            <LineFace points={points} size="large" />
-          </div>
-        </section>
+        <Day />
+        <Occlusion />
+        <Safety />
+        <Voices />
+        <Price />
+        <Faq />
+        <Close points={points} />
       </main>
 
       <footer className="lp-foot">

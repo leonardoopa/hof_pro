@@ -5,7 +5,7 @@ import './voices.css'
 export default function Voices() {
   if (!TESTIMONIALS.length) return null
   return (
-    <section className="lp-quotes" data-tone="soft" aria-labelledby="vozes-titulo">
+    <section className="lp-quotes" aria-labelledby="vozes-titulo">
       <div className="lp-wrap">
         <h2 id="vozes-titulo">Quem usa conta</h2>
         {TESTIMONIALS.map(({ quote, name, place }) => (

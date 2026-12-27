@@ -32,7 +32,7 @@ export default function Occlusion() {
   })
 
   return (
-    <section className="lp-occlusion" data-tone="page" aria-labelledby="oclusao-titulo" ref={wrap}>
+    <section className="lp-occlusion" aria-labelledby="oclusao-titulo" ref={wrap}>
       <div className="lp-occlusion-stage" ref={stage}>
         <div className="lp-wrap">
           <div className="lp-occlusion-text">

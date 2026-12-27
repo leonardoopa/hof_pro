@@ -1,4 +1,4 @@
-/* Página pública (/): o que as seções têm em comum, o cabeçalho e o que vem depois da história (story/*.css). */
+/* Página pública (/): o que as cenas (story/*.css) e as seções (sections/*.css) têm em comum, o cabeçalho e o rodapé. */
 .lp {
   --gutter: clamp(20px, 5vw, 80px);
   --top: 84px; /* altura do cabeçalho preso */
@@ -22,7 +22,12 @@
 }
 /* O cabeçalho é preso: âncora e foco param abaixo dele. */
 :root:has(.lp) {
-  scroll-padding-top: 94px;
+  --clear: 94px;
+  scroll-padding-top: var(--clear);
+}
+/* Estas encostam no alto da janela: o respiro delas já põe o título abaixo do cabeçalho, e a primeira é um palco preso. */
+:is(#dia, #seguranca, #preco) {
+  scroll-margin-top: calc(-1 * var(--clear, 0px));
 }
 .lp-wrap {
   width: min(1440px, 100%);
@@ -149,23 +154,7 @@
   white-space: nowrap;
 }
 
-/* ---------- o dia: telas do sistema sobre a moldura ---------- */
-.lp-day {
-  padding: clamp(80px, 11vw, 150px) 0 clamp(72px, 9vw, 130px);
-  background: var(--frame);
-}
-.lp-day h2 {
-  max-width: 17ch;
-}
-.lp-day h2 + p {
-  color: var(--frame-muted);
-}
-.lp-screens {
-  position: relative;
-  width: min(1440px, 100%);
-  margin: 56px auto 0;
-  padding: 0 calc(var(--gutter) + clamp(20px, 7vw, 110px)) 0 var(--gutter);
-}
+/* ---------- capturas do sistema, nos dois temas ---------- */
 .lp-screen {
   display: block;
   overflow: hidden;
@@ -210,211 +199,8 @@
     color: var(--on-primary);
   }
 }
-.lp-screens .phone {
-  position: absolute;
-  right: var(--gutter);
-  bottom: -56px;
-  width: clamp(150px, 20vw, 280px);
-}
 
-/* ---------- segurança ---------- */
-.lp-safety {
-  padding: clamp(110px, 13vw, 180px) 0 clamp(80px, 10vw, 140px);
-}
-.lp-safety .lp-wrap {
-  display: grid;
-  grid-template-columns: minmax(240px, 340px) minmax(0, 1fr);
-  align-items: center;
-  gap: clamp(40px, 9vw, 140px);
-}
-.lp-safety h2 {
-  max-width: 17ch;
-}
-.lp-safety dl {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 32px 44px;
-  margin: 48px 0 0;
-  padding-top: 40px;
-  border-top: 1px solid var(--line);
-}
-.lp-safety dt {
-  font-weight: var(--weight-semibold);
-}
-.lp-safety dd {
-  margin: 6px 0 0;
-  color: var(--muted);
-  font-size: 16px;
-}
-
-/* ---------- depoimentos ---------- */
-.lp-voices {
-  padding: clamp(72px, 9vw, 130px) 0;
-  background: var(--surface-soft);
-}
-.lp-voices .lp-wrap {
-  display: grid;
-  grid-template-columns: 1.35fr 1fr;
-  gap: 56px clamp(40px, 8vw, 120px);
-}
-.lp-voices h2,
-.lp-voices .lp-note {
-  grid-column: 1 / -1;
-  margin: 0;
-}
-.lp-voices figure {
-  display: grid;
-  align-content: space-between;
-  gap: 28px;
-}
-.lp-voices figure:first-of-type {
-  grid-row: 2 / 4;
-}
-.lp-voices blockquote {
-  margin: 0;
-  font-family: var(--display);
-  font-size: clamp(21px, 1.8vw, 26px);
-  font-weight: var(--weight-light);
-  line-height: 1.35;
-  text-wrap: pretty;
-}
-.lp-voices figure:first-of-type blockquote {
-  font-size: clamp(27px, 3.1vw, 46px);
-  line-height: 1.2;
-}
-.lp-voices figcaption {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  color: var(--muted);
-  font-size: var(--text-base);
-}
-.lp-voices figcaption .line-face {
-  flex: none;
-  width: 52px;
-}
-.lp-voices figure:first-of-type .line-face {
-  width: 84px;
-}
-.lp-voices b {
-  display: block;
-  color: var(--text);
-  font-weight: var(--weight-semibold);
-}
-
-/* ---------- preço ---------- */
-.lp-price {
-  padding: clamp(80px, 10vw, 150px) 0;
-}
-.lp-plans {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  margin: 48px 0;
-  border-block: 1px solid var(--line-strong);
-}
-.lp-plans p {
-  padding: 38px 0 42px;
-}
-.lp-plans p + p {
-  padding-left: clamp(24px, 5vw, 72px);
-  border-left: 1px solid var(--line-strong);
-}
-.lp-plans b {
-  display: block;
-  font-size: clamp(44px, 6.6vw, 104px);
-  letter-spacing: -0.02em;
-  white-space: nowrap;
-}
-.lp-plans span {
-  display: block;
-  max-width: 34ch;
-  margin-top: 10px;
-  color: var(--muted);
-}
-.lp-included {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 14px clamp(24px, 5vw, 72px);
-  margin-bottom: 48px;
-}
-.lp-included li {
-  display: flex;
-  gap: 12px;
-}
-.lp-included svg {
-  margin-top: 4px;
-}
-
-/* ---------- dúvidas ---------- */
-.lp-faq {
-  padding: 0 0 clamp(80px, 10vw, 150px);
-}
-.lp-faq .lp-wrap {
-  display: grid;
-  grid-template-columns: 1fr 1.6fr;
-  gap: 32px clamp(40px, 6vw, 90px);
-}
-.lp-faq details {
-  border-bottom: 1px solid var(--line);
-}
-.lp-faq summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  min-height: 68px;
-  padding: 12px 0;
-  cursor: pointer;
-  font-size: 19px;
-  font-weight: var(--weight-medium);
-  list-style: none;
-}
-.lp-faq summary::-webkit-details-marker {
-  display: none;
-}
-.lp-faq summary::after {
-  flex: none;
-  width: 10px;
-  height: 10px;
-  margin-right: 6px;
-  border: solid var(--primary);
-  border-width: 0 1.5px 1.5px 0;
-  content: '';
-  rotate: 45deg;
-  transition: rotate var(--dur-slow) var(--ease);
-}
-.lp-faq details[open] summary::after {
-  rotate: 225deg;
-}
-.lp-faq summary:hover {
-  color: var(--primary-strong);
-}
-.lp-faq details p {
-  max-width: 62ch;
-  padding: 0 40px 24px 0;
-  color: var(--muted);
-}
-
-/* ---------- fecho ---------- */
-.lp-close {
-  overflow: hidden;
-}
-.lp-close .lp-wrap {
-  display: grid;
-  grid-template-columns: 1.2fr 1fr;
-  align-items: center;
-  gap: 32px;
-}
-.lp-close h2 {
-  max-width: 10ch;
-  margin-bottom: 36px;
-  font-size: clamp(38px, 5vw, 80px);
-  line-height: 1.02;
-}
-.lp-close .line-face {
-  margin-bottom: -5%;
-  padding-top: 40px;
-}
+/* ---------- rodapé ---------- */
 .lp-foot {
   padding: 34px 0 calc(34px + env(safe-area-inset-bottom));
   background: var(--frame);
@@ -443,7 +229,7 @@
     --top: calc(68px + env(safe-area-inset-top));
   }
   :root:has(.lp) {
-    scroll-padding-top: 74px;
+    --clear: 74px;
   }
   .lp-top::before {
     inset: calc(6px + env(safe-area-inset-top)) calc(var(--gutter) - 12px) 6px;
@@ -458,32 +244,6 @@
   .lp-act span {
     font-size: var(--text-md);
   }
-  .lp-screens {
-    margin-top: 36px;
-    padding: 0 var(--gutter);
-  }
-  .lp-safety .lp-wrap,
-  .lp-voices .lp-wrap,
-  .lp-faq .lp-wrap,
-  .lp-close .lp-wrap {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .lp-safety .phone {
-    order: 2;
-    justify-self: center;
-    width: min(290px, 78vw);
-  }
-  .lp-voices figure:first-of-type {
-    grid-row: auto;
-  }
-  .lp-close {
-    padding-top: 72px;
-  }
-  .lp-close .line-face {
-    width: min(420px, 86%);
-    margin: 0 auto -6%;
-    padding-top: 0;
-  }
 }
 @media (max-width: 700px) {
   .lp-top {
@@ -491,33 +251,5 @@
   }
   .lp .lp-top :is(.btn, .lp-enter) {
     padding-inline: 12px;
-  }
-  /* no celular, a tela de celular */
-  .lp-screens .lp-screen:not(.phone) {
-    display: none;
-  }
-  .lp-screens .phone {
-    position: static;
-    width: min(290px, 78vw);
-    margin: 0 auto;
-  }
-  .lp-safety dl,
-  .lp-included,
-  .lp-plans {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .lp-plans p {
-    padding: 26px 0 28px;
-  }
-  .lp-plans p + p {
-    padding-left: 0;
-    border-top: 1px solid var(--line-strong);
-    border-left: 0;
-  }
-  .lp-plans b {
-    font-size: 58px;
-  }
-  .lp-price .btn {
-    width: 100%;
   }
 }

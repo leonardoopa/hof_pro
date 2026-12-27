@@ -130,7 +130,7 @@ export default function Day() {
   })
 
   return (
-    <section className="lp-today" id="dia" data-tone="frame" aria-labelledby="dia-titulo" ref={wrap}>
+    <section className="lp-today" id="dia" aria-labelledby="dia-titulo" ref={wrap}>
       <div className="lp-today-stage" style={{ '--perspective': `${PERSPECTIVE}px`, '--tag-lift': `${TAG_LIFT}px` }} ref={stage}>
         <h2 id="dia-titulo">De manhã, o dia inteiro está numa tela só.</h2>
         <div className="lp-today-screen">
