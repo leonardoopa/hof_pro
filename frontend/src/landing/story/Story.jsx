@@ -74,7 +74,8 @@ export default function Story({ points, journey, treatment, onTreatment, onMark 
   const rests = useRef({ size: '', boxes: new Map() })
   const last = points.at(-1) ?? CENTER
   const focus = useRef({ from: last, to: last, at: 0 })
-  const shown = useRef({ scene: '', open: false, places: [] })
+  const shown = useRef({ scene: '', open: null, free: null, places: [] }) // o que o último desenho deixou na tela
+  const filling = useRef('') // a cena em que a visitante estava sem nenhum ponto
   const { refresh } = useStage(wrap, draw, { pointer: true, intro: 2400 })
 
   // Pontos, tratamento ou largura mudaram: as medidas guardadas não valem mais, e o palco se redesenha.
@@ -142,14 +143,21 @@ export default function Story({ points, journey, treatment, onTreatment, onMark 
     const { flat } = portrait.current
     if (flat) pose.yaw = pose.pitch = 0
 
-    // Os lugares livres e a bandeja existem na abertura e no plano; os pontos marcados, em todas as cenas.
+    // A bandeja e os lugares livres existem na abertura e no plano; os pontos marcados, em todas as cenas.
     const { t } = scenes[scene]
     const open = scene === 'inicio' || (scene === 'plano' && still) ? 1 : scene === 'plano' ? 1 - span(t, 0.88, 0.97) : 0
+    // Sem nenhum ponto, os lugares ficam abertos em qualquer cena, que se preenche à vista de quem toca. Eles só se
+    // fecham quando ela sai, para quem marcou pelo teclado não perder o foco.
+    if (!points.length) filling.current = scene
+    else if (filling.current !== scene) filling.current = ''
+    const kept = filling.current && (!points.length || still ? 1 : 1 - span(t, 0.9, 1))
+    const free = Math.max(open, kept || 0)
     const awake = span(intro, 0.7, 1) // os pontos e a bandeja chegam depois da luz
     const el = stage.current
     put(el, '--intro', intro.toFixed(3))
     put(el, '--awake', awake.toFixed(3))
     put(el, '--open', open.toFixed(3))
+    put(el, '--free', free.toFixed(3))
     put(el, '--aside', (scene === 'inicio' || (narrow && !isLying(width / height)) ? 0 : ease(span(t, 0, 0.32))).toFixed(3))
     put(el, '--dot', px(Math.min(22, Math.max(13, pose.size * height * 0.018))))
     if (scene === 'inicio') {
@@ -157,10 +165,8 @@ export default function Story({ points, journey, treatment, onTreatment, onMark 
       put(el, '--ears', px(EARS * frame.pose.size * height))
     }
     put(el, '--field-on', violet.toFixed(3))
-    if (shown.current.open !== open > 0) {
-      el.toggleAttribute('data-open', open > 0)
-      spots.current.inert = !open
-    }
+    if (shown.current.open !== open > 0) el.toggleAttribute('data-open', open > 0)
+    if (shown.current.free !== free > 0) spots.current.inert = !free
     el.classList.toggle('violet', violet >= 0.5)
     el.dataset.pose = JSON.stringify(pose)
 
@@ -192,7 +198,7 @@ export default function Story({ points, journey, treatment, onTreatment, onMark 
 
     // Com movimento reduzido a câmera corta de uma cena para a outra: o rosto reaparece em vez de pular.
     if (still && shown.current.scene !== scene) face.current.animate({ opacity: [0, 1] }, 300)
-    shown.current = { scene, open: open > 0, places }
+    shown.current = { scene, open: open > 0, free: free > 0, places }
   }
 
   /** `data-fly`: a distância do repouso de cada peça até o ponto marcado mais perto dela. */
@@ -209,13 +215,13 @@ export default function Story({ points, journey, treatment, onTreatment, onMark 
   /** `data-thread`: um fio do último ponto de cada tratamento até o elemento, onde quer que ele esteja agora. */
   function tie(elements, marked, t, on) {
     const base = elements.length && stage.current.getBoundingClientRect()
+    const boxes = elements.map((el) => el.getBoundingClientRect()) // todas antes de escrever: cada leitura depois custaria um layout
     ;[...threads.current.children].forEach((path, i) => {
       const el = elements[i]
       const from = el && marked.findLast((m) => m.treatment === el.dataset.thread)
       put(path, 'opacity', from ? (t < 0.5 ? 1 : on).toFixed(3) : '0')
       if (!from) return
       const box = boxes[i]
-    const boxes = elements.map((el) => el.getBoundingClientRect()) // todas antes de escrever: cada leitura depois custaria um layout
       path.setAttribute('d', threadTo(from, { left: box.left - base.left, right: box.right - base.left, top: box.top - base.top, bottom: box.bottom - base.top }))
       put(path, 'stroke', `var(--t-${el.dataset.thread})`)
       put(path, 'stroke-dashoffset', (1 - span(t, 0.1, 0.4)).toFixed(3))
@@ -231,9 +237,9 @@ export default function Story({ points, journey, treatment, onTreatment, onMark 
   }
 
   function tap(e) {
-    const { open, places } = shown.current
+    const { free, places } = shown.current
     const target = e.target.closest('a, button')
-    if (!open || (target && !spots.current.contains(target))) return
+    if (!free || (target && !spots.current.contains(target))) return
     // Pelo teclado o clique não tem lugar na tela: vale o botão em foco.
     if (target && e.detail === 0) return mark(SPOTS[[...spots.current.children].indexOf(target)])
     // No celular as áreas de 44 px se cruzam: vale o lugar mais perto do dedo, e não o botão de cima.

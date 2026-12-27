@@ -1,5 +1,5 @@
 /* A história presa: o palco fica na tela enquanto o elemento alto rola. De trás para a frente: estúdio, violeta, retrato,
-   fios, pontos, cenas e bandeja. As variáveis --t, --on, --open, --awake, --aside, --field-on, --intro, --eyes,
+   fios, pontos, cenas e bandeja. As variáveis --t, --on, --open, --free, --awake, --aside, --field-on, --intro, --eyes,
    --ears e --dot são escritas por Story.jsx. */
 .lp-story {
   position: relative;
@@ -9,6 +9,7 @@
   --intro: 1;
   --awake: 1;
   --open: 1;
+  --free: 1;
   --aside: 0;
   --field-on: 1;
   --eyes: 46%;
@@ -89,7 +90,7 @@
   height: calc(var(--dot) * 0.68);
   border: 1.5px solid #ffffff; /* o aro sobre a foto é branco nos dois temas, como o dos pontos */
   background: color-mix(in srgb, var(--primary-strong) 34%, transparent);
-  opacity: calc(var(--open) * var(--awake));
+  opacity: calc(var(--free) * var(--awake));
   transition: scale var(--dur) var(--ease);
 }
 .lp-spots [aria-pressed='false']:hover i {
@@ -210,15 +211,15 @@
   content: '';
   opacity: clamp(0, calc(var(--field-on) * 10 - 9), 1);
 }
-.lp-tray p {
 /* no meio da troca de fundo nenhuma cor de texto se lê: o aviso sai e volta */
+.lp-tray p {
   justify-self: start;
   margin-left: calc(var(--back) * 50%);
   color: var(--muted);
   font-size: var(--text-base);
   white-space: nowrap;
-  translate: calc(var(--back) * -50%);
   opacity: clamp(0, calc(max(var(--field-on), 1 - var(--field-on)) * 10 - 9), 1);
+  translate: calc(var(--back) * -50%);
 }
 .lp-options {
   display: flex;
@@ -313,7 +314,6 @@
     padding: 0 12px;
   }
 }
-
 /* celular: a cor em cima do nome, e os quatro tratamentos cabem lado a lado */
 @media (max-width: 540px), (max-width: 900px) and (orientation: landscape) {
   .lp-options {
@@ -341,6 +341,7 @@
     letter-spacing: -0.02em;
   }
 }
+
 @media (max-width: 700px) {
   .lp .lp-scene h2 + p {
     margin-top: 8px;
