@@ -277,8 +277,12 @@ for (const [from, to] of [[{ width: 390, height: 664 }, { width: 750, height: 34
     }
     // E no meio de uma seção, na linha que estava no alto.
     const fact = page.getByText('Antes e depois dentro da regra')
-    await fact.evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - 110))
-    await expect.poll(async () => (await fact.boundingBox()).y).toBeCloseTo(110, 0)
+    await fact.evaluate(async (el) => {
+      window.scrollBy(0, el.getBoundingClientRect().top - 110)
+      // A página anota o lugar no evento de rolagem, no quadro seguinte. Ninguém gira o aparelho antes disso.
+      for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame)
+    })
+    expect((await fact.boundingBox()).y).toBeCloseTo(110, 0)
     for (const size of [to, from]) {
       await page.setViewportSize(size)
       await page.waitForTimeout(300)
