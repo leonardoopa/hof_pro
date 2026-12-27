@@ -1,9 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
 import Portrait from '../portrait/Portrait'
 import { project } from '../portrait/geometry'
 import { ease, mix, span } from '../stage/timeline'
 import { useStage } from '../stage/useStage'
+import Subscribe from '../Subscribe'
 import './close.css'
 
 const CROWN = 0.078 // onde a cabeça começa, em fração da foto
@@ -73,9 +73,7 @@ export default function Close({ points }) {
           <span>Comece pelo</span> <span>próximo paciente.</span>
         </h2>
         <div className="lp-finale-face" ref={face} />
-        <Link to="/cadastro" className="btn primary">
-          Criar conta
-        </Link>
+        <Subscribe />
       </div>
     </section>
   )

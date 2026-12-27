@@ -24,7 +24,13 @@ docker compose up --build
 
 O projeto tem um único arquivo de configuração (`.env` na raiz, modelo em `.env.example`) e um único `requirements.txt` (na raiz). Com Docker não é preciso instalar nada além do Docker: as imagens instalam o `requirements.txt` e o `package.json` sozinhas.
 
-Abra http://localhost:5173 e crie sua conta em `/cadastro`. A conta nova oferece carregar dados de demonstração, com pacientes fictícios marcados "(Demo)". A API fica em http://localhost:8000/docs e o admin Django em http://localhost:8000/admin/.
+O cadastro só abre com convite. Com tudo no ar, gere o seu e abra o link que o comando mostra (sem Docker, rode `../.venv/bin/python manage.py invite "eu"` em `backend/`):
+
+```bash
+docker compose exec backend python manage.py invite "eu"
+```
+
+O sistema fica em http://localhost:5173. A conta nova oferece carregar dados de demonstração, com pacientes fictícios marcados "(Demo)". A API fica em http://localhost:8000/docs e o admin Django em http://localhost:8000/admin/.
 
 O compose sobe três serviços: PostgreSQL, backend (espera o banco e aplica as migrations) e frontend. Código de `backend/` e `frontend/` é montado nos containers, então editar recarrega sozinho.
 
@@ -73,7 +79,7 @@ Roda na VPS da comunidade, em https://hof.comunidadedodesconto.com.br, atrás do
   - A visitante marca pontos no retrato, e a rolagem mostra o que esses pontos viram: plano, baixa no estoque, termo assinado, orçamento, retorno e a ficha completa. Lotes, saldos e preços da demonstração são de exemplo (`journey.js`).
   - `story/` tem as cenas presas ao rosto; `stage/storyline.js` diz onde a câmera e a luz estão em cada ponto da rolagem; `portrait/` desenha o retrato em WebGL, sem biblioteca, e volta para a foto quando não há WebGL; `sections/` tem o que vem depois da história. As regras de movimento estão no [DESIGN.md](DESIGN.md).
   - O relevo do retrato (`portrait/relief.js`) é gerado por `cd frontend && node scripts/face-relief.mjs`, a partir dos marcos da foto e do modelo canônico do MediaPipe. Rode de novo só se trocar a foto de referência ou os marcos dela.
-  - Os preços (R$ 39,90 por mês, R$ 399,99 por ano) estão em `sections/Price.jsx`. Ainda não há cobrança de assinatura no sistema.
+  - Os preços (R$ 39,90 por mês, R$ 399,99 por ano) e o WhatsApp que recebe as assinaturas (`SALES_PHONE`) estão em `sales.js`. "Assinar" abre a conversa com o pedido escrito; `npm test` falha enquanto não houver número. Não há cobrança automática: o pagamento é combinado na conversa, e a conta nasce de um convite (veja "A conta e o aplicativo").
   - Os depoimentos de `testimonials.js` são fictícios e só aparecem em desenvolvimento. Para publicar, preencha `REAL` com frases autorizadas por quem usa; sem elas, a seção não aparece em produção, e `npm test` falha se um nome de exemplo for para o pacote.
   - As telas mostradas (`frontend/public/landing/`) são capturas do sistema com pacientes "(Demo)", nos dois temas. Mudou a tela? Capture de novo e refaça as medidas tiradas em cima da imagem: os recortes de `sections/Day.jsx`, as paradas (`STOPS`) de `sections/Occlusion.jsx` e o lugar do cronômetro em `sections/occlusion.css`.
 
@@ -126,7 +132,8 @@ Roda na VPS da comunidade, em https://hof.comunidadedodesconto.com.br, atrás do
 
 ### A conta e o aplicativo
 
-- **Login e cadastro** por e-mail e senha (JWT, 12 h), com pausa de 15 minutos depois de 5 tentativas erradas. Quando a sessão vence, entrar de novo devolve à mesma tela. Cada profissional só enxerga os próprios pacientes.
+- **Cadastro por convite**: a conta só nasce depois do pagamento. A assinatura é combinada pelo WhatsApp, e o responsável cria um convite no admin Django (`/admin/accounts/invite/`) ou com `python manage.py invite "Dra. Ana"` e envia o link. Cada convite vale para uma conta. Desmarcar "vale" cancela um convite que ainda não foi usado; não bloqueia a conta já criada. Sem convite válido, `/cadastro` e `POST /api/auth/register` recusam.
+- **Login** por e-mail e senha (JWT, 12 h), com pausa de 15 minutos depois de 5 tentativas erradas. Quando a sessão vence, entrar de novo devolve à mesma tela. Cada profissional só enxerga os próprios pacientes.
 - **Meu perfil** (`PATCH /api/auth/me`, auditado): nome, título e CRO, que assinam os documentos e a arte de antes e depois. O e-mail é só leitura.
 - **Instalável** no celular e no computador pelo manifesto (`frontend/public/manifest.webmanifest`), com atalhos para Hoje, Agenda e Pacientes. Não há service worker, de propósito: nada de paciente é guardado para abrir sem internet, e sem conexão o app não abre.
 - **Visual**: tema claro e escuro com alternador, e impressão sempre em cores claras. As cores e medidas ficam em `frontend/src/styles/tokens.css`; as regras para telas novas, em [DESIGN.md](DESIGN.md).

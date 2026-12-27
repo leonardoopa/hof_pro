@@ -26,7 +26,7 @@ async function tap(page, name) {
   await page.mouse.click(x, y)
 }
 
-const TITLES = { dia: 'De manhã, o dia inteiro está numa tela só.', seguranca: 'O que protege você e o paciente.', preco: 'Um plano, com tudo dentro.', duvidas: 'Antes de criar a conta' }
+const TITLES = { dia: 'De manhã, o dia inteiro está numa tela só.', seguranca: 'O que protege você e o paciente.', preco: 'Um plano, com tudo dentro.', duvidas: 'Antes de assinar' }
 /** O título da seção está inteiro na tela, abaixo do painel do cabeçalho. */
 async function expectTitle(page, id) {
   const title = page.locator(`#${id}`).getByRole('heading', { name: TITLES[id] })
@@ -87,7 +87,15 @@ test('o atalho para o conteúdo aparece por cima do cabeçalho', async ({ page }
   expect(await page.evaluate(([x, y]) => document.elementFromPoint(x, y).textContent, [x, y])).toBe('Ir para o conteúdo')
 })
 
-test('quem chega sem conta vê a página pública e vai para o cadastro', async ({ page }) => {
+/** O que a conversa do WhatsApp traz escrito. */
+async function request(link) {
+  await expect(link).toHaveAttribute('target', '_blank')
+  const url = new URL(await link.getAttribute('href'))
+  expect(url.host).toBe('wa.me')
+  return url.searchParams.get('text').replace(/\s/g, ' ')
+}
+
+test('quem chega sem conta vê a página pública e assina pelo WhatsApp', async ({ page }) => {
   const errors = collectPageErrors(page)
   await page.goto('/')
   await expect(page).toHaveTitle('HOF PRO | Prontuário para harmonização facial')
@@ -95,14 +103,18 @@ test('quem chega sem conta vê a página pública e vai para o cadastro', async 
   await expect(page.locator('#preco')).toContainText('R$ 39,90')
   await expect(page.locator('#preco')).toContainText('R$ 399,99')
 
-  // O "Criar conta" do cabeçalho só existe depois da abertura, que já tem o seu.
-  const top = page.getByRole('banner').getByRole('link', { name: 'Criar conta' })
+  // O "Assinar" do cabeçalho só existe depois da abertura, que já tem o seu.
+  const top = page.getByRole('banner').getByRole('link', { name: 'Assinar' })
   await expect(top).toBeHidden()
   await toScene(page, 'plano', 0.5)
   await expect(top).toBeVisible()
   await expect(page.locator('[data-scene="inicio"]').getByRole('link')).toBeHidden()
-  await top.click()
-  await expect(page).toHaveURL(/\/cadastro$/)
+  expect(await request(top)).toBe('Olá! Quero assinar o HOF PRO.')
+  const price = page.locator('#preco')
+  expect(await request(price.getByRole('link', { name: 'Assinar por mês' }))).toBe('Olá! Quero assinar o HOF PRO no plano mensal, R$ 39,90 por mês.')
+  expect(await request(price.getByRole('link', { name: 'Assinar por ano' }))).toBe('Olá! Quero assinar o HOF PRO no plano anual, R$ 399,99 por ano.')
+  await expect(page.locator('a[href*="cadastro"]')).toHaveCount(0)
+  await expect(page.getByText('Criar conta')).toHaveCount(0)
   expect(errors).toEqual([])
 })
 
@@ -301,7 +313,7 @@ for (const [way, go] of [
   test(`quem chega ao preço ${way} volta pelo teclado sem perder o foco nem o lugar`, async ({ page }) => {
     await go(page)
     await expectTitle(page, 'preco')
-    await page.locator('#preco').getByRole('link', { name: 'Criar conta' }).focus()
+    await page.locator('#preco').getByRole('link', { name: 'Assinar por mês' }).focus()
     const before = await page.evaluate(() => window.scrollY)
     await page.keyboard.press('Shift+Tab')
     await page.waitForTimeout(300)
@@ -342,7 +354,7 @@ test('o ponto marcado na abertura aparece na ficha e no fecho', async ({ page })
   const [chin, ...others] = (await Promise.all((await dots.all()).map(centerOf))).sort((a, b) => b.y - a.y)
   expect(Math.abs(chin.x - 640)).toBeLessThan(6)
   expect(chin.y - others[0].y).toBeGreaterThan(40)
-  expect(chin.y).toBeLessThan((await end.getByRole('link', { name: 'Criar conta' }).boundingBox()).y)
+  expect(chin.y).toBeLessThan((await end.getByRole('link', { name: 'Assinar' }).boundingBox()).y)
   await expect(end.locator('canvas')).toBeVisible()
 })
 
@@ -392,7 +404,7 @@ test('recarregar numa âncora ou no meio de uma seção volta ao mesmo lugar', a
   await expect(beat).toHaveCSS('opacity', '1')
 })
 
-test('voltar do cadastro devolve o lugar e os pontos, mesmo com âncora no endereço', async ({ page }) => {
+test('voltar da entrada devolve o lugar e os pontos, mesmo com âncora no endereço', async ({ page }) => {
   await page.goto('/#preco')
   await expectTitle(page, 'preco')
   await toScene(page, 'inicio', 0)
@@ -407,8 +419,8 @@ test('voltar do cadastro devolve o lugar e os pontos, mesmo com âncora no ender
     await expect(page.locator('[data-scene="orcamento"]')).toContainText('R$ 2.350,00')
     expect(Math.abs((await page.evaluate(() => window.scrollY)) - place)).toBeLessThan(4)
   }
-  await page.getByRole('banner').getByRole('link', { name: 'Criar conta' }).click()
-  await expect(page.getByRole('heading', { name: 'Criar conta' })).toBeVisible()
+  await page.getByRole('banner').getByRole('link', { name: 'Entrar' }).click()
+  await expect(page.getByRole('heading', { name: 'Entrar' })).toBeVisible()
   await page.goBack()
   await same()
   await page.reload()
@@ -522,17 +534,17 @@ test.describe('com movimento reduzido', () => {
 
 test.describe('no celular', () => {
   test.use(PHONE)
-  test('o "Criar conta" do preço abre o cadastro do alto', async ({ page }) => {
+  test('o "Entrar" do rodapé abre a entrada do alto', async ({ page }) => {
     await page.goto('/#preco')
-    await page.locator('#preco').getByRole('link', { name: 'Criar conta' }).click()
-    await expect(page).toHaveURL(/\/cadastro$/)
-    await expect(page.getByRole('heading', { name: 'Criar conta' })).toBeInViewport({ ratio: 1 })
+    await page.getByRole('contentinfo').getByRole('link', { name: 'Entrar' }).click()
+    await expect(page).toHaveURL(/\/entrar$/)
+    await expect(page.getByRole('heading', { name: 'Entrar' })).toBeInViewport({ ratio: 1 })
     expect(await page.evaluate(() => window.scrollY)).toBe(0)
   })
 
   test('a ação e o rosto cabem na primeira tela, sem rolar de lado', async ({ page }) => {
     await page.goto('/')
-    await expect(page.locator('[data-scene="inicio"]').getByRole('link', { name: 'Criar conta' })).toBeInViewport({ ratio: 1 })
+    await expect(page.locator('[data-scene="inicio"]').getByRole('link', { name: 'Assinar' })).toBeInViewport({ ratio: 1 })
     await expect(page.locator('.lp-options')).toBeInViewport({ ratio: 1 })
     for (const { name } of SPOTS) await expect(spot(page, name)).toBeInViewport({ ratio: 0.99 })
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)

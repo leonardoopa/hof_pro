@@ -1,4 +1,6 @@
-import { Link } from 'react-router-dom'
+import { formatBRL } from '../../finance/money'
+import { MONTHLY } from '../sales'
+import Subscribe from '../Subscribe'
 import './hero.css'
 
 /** A abertura: o título repartido pelos dois lados do rosto e a única ação da história. */
@@ -10,10 +12,8 @@ export default function Hero() {
       </h1>
       <p>Marque o ponto uma vez. Ele vira baixa no estoque, termo para assinar, orçamento e data de retorno.</p>
       <div className="lp-act">
-        <Link to="/cadastro" className="btn primary">
-          Criar conta
-        </Link>
-        <span>Grátis na fase de testes. Para cirurgiões-dentistas.</span>
+        <Subscribe />
+        <span>{formatBRL(MONTHLY)} por mês, pelo WhatsApp. Para cirurgiões-dentistas.</span>
       </div>
     </section>
   )

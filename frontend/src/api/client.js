@@ -78,6 +78,7 @@ const data = async (path, opts) => (await request(path, opts)).json()
 export const api = {
   login: (body) => data('/auth/login', { method: 'POST', json: body, auth: false }),
   register: (body) => data('/auth/register', { method: 'POST', json: body, auth: false }),
+  checkInvite: (token) => request(`/auth/invites/${encodeURIComponent(token)}`, { auth: false }),
   me: () => data('/auth/me'),
   updateMe: (body) => data('/auth/me', { method: 'PATCH', json: body }),
 

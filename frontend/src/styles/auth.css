@@ -48,7 +48,8 @@
   border-radius: 32px 0 0 32px;
   background: var(--bg);
 }
-.auth-sheet form {
+.auth-sheet form,
+.auth-closed {
   width: min(400px, 100%);
 }
 .auth-sheet .lead {

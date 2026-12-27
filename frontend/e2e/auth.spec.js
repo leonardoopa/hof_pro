@@ -1,15 +1,33 @@
 import { expect, test } from '@playwright/test'
-import { collectPageErrors, signIn } from './helpers.js'
+import { collectPageErrors, invite, signIn } from './helpers.js'
 
-test('cadastro pela tela leva à fila do dia', async ({ page }) => {
+test('quem recebeu o convite cria a conta e vai à fila do dia; o link não serve para outra', async ({ page }) => {
   const errors = collectPageErrors(page)
-  await page.goto('/cadastro')
+  const link = `/cadastro?convite=${invite()}`
+  await page.goto(link)
   await page.getByLabel(/nome/i).first().fill('Profissional da Tela')
   await page.getByLabel(/e-?mail/i).fill(`tela-${Date.now()}@example.com`)
   await page.getByLabel(/senha/i).first().fill('senha-de-teste-123')
-  await page.getByRole('button', { name: /criar conta|cadastrar/i }).click()
+  await page.getByRole('button', { name: 'Criar conta' }).click()
   await expect(page).toHaveURL(/\/hoje$/)
   expect(errors).toEqual([])
+
+  await page.getByRole('button', { name: 'Sair' }).click()
+  await expect(page).toHaveURL(/\/entrar$/)
+  await page.goto(link)
+  await expect(page.getByRole('heading', { name: 'Este convite não vale mais' })).toBeVisible()
+  await expect(page.locator('form')).toHaveCount(0)
+  await page.getByRole('link', { name: 'Entrar' }).click()
+  await expect(page.getByRole('heading', { name: 'Entrar' })).toBeVisible()
+})
+
+test('sem convite não há cadastro: a tela diz como assinar e leva ao plano', async ({ page }) => {
+  await page.goto('/cadastro')
+  await expect(page.getByRole('heading', { name: 'Cadastro por convite' })).toBeVisible()
+  await expect(page).toHaveTitle('Cadastro por convite | HOF PRO')
+  await expect(page.locator('form')).toHaveCount(0)
+  await page.getByRole('link', { name: 'Ver o plano' }).click()
+  await expect(page.locator('#preco-titulo')).toBeInViewport({ ratio: 1 })
 })
 
 test('sessão preparada pela API entra direto', async ({ page }) => {
@@ -36,20 +54,20 @@ test('dá para conferir a senha digitada antes de entrar', async ({ page }) => {
   await expect(password).toHaveAttribute('type', 'password')
 })
 
-test('senha errada explica o que houve e o aviso some ao trocar para o cadastro', async ({ page }) => {
+test('senha errada explica o que houve; quem ainda não assinou vai ao plano', async ({ page }) => {
   await page.goto('/entrar')
   await page.getByLabel(/e-?mail/i).fill('ninguem@example.com')
   await page.getByLabel('Senha', { exact: true }).fill('senha-errada-123')
   await page.getByRole('button', { name: 'Entrar', exact: true }).click()
   await expect(page.locator('.alert.error')).toBeVisible()
-  await page.getByRole('link', { name: 'Criar conta' }).click()
-  await expect(page.getByRole('heading', { name: 'Criar conta' })).toBeVisible()
-  await expect(page.locator('.alert.error')).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Criar conta' })).toHaveCount(0)
+  await page.getByRole('link', { name: 'Ver o plano' }).click()
+  await expect(page.locator('#preco-titulo')).toBeInViewport({ ratio: 1 })
 })
 
 /** Conta pronta, sem deixar o navegador autenticado. */
 async function account(page) {
-  const user = { full_name: 'Profissional E2E', email: `volta-${Date.now()}-${Math.random().toString(36).slice(2)}@example.com`, password: 'senha-de-teste-123' }
+  const user = { full_name: 'Profissional E2E', email: `volta-${Date.now()}-${Math.random().toString(36).slice(2)}@example.com`, password: 'senha-de-teste-123', invite: invite() }
   expect((await page.request.post('/api/auth/register', { data: user })).ok()).toBeTruthy()
   return user
 }
@@ -84,16 +102,6 @@ test('sessão vencida: a entrada diz o que houve e devolve à mesma tela', async
   await enter(page, user)
   await expect(page).toHaveURL(/\/estoque$/)
   await expect(page.getByRole('heading', { name: 'Estoque' })).toBeVisible()
-})
-
-test('conta criada a partir de um endereço de outra pessoa começa do início', async ({ page }) => {
-  await page.goto('/pacientes/999999/anamnese')
-  await page.getByRole('link', { name: 'Criar conta' }).click()
-  await page.getByLabel(/nome/i).first().fill('Profissional Nova')
-  await page.getByLabel(/e-?mail/i).fill(`nova-${Date.now()}@example.com`)
-  await page.getByLabel(/senha/i).first().fill('senha-de-teste-123')
-  await page.getByRole('button', { name: 'Criar conta' }).click()
-  await expect(page).toHaveURL(/\/hoje$/)
 })
 
 test('sem conexão ao abrir, a pessoa continua com a conta e tenta de novo', async ({ page }) => {

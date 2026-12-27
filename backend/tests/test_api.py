@@ -3,6 +3,7 @@ from typing import get_args
 import pytest
 
 from api.schemas import RegionKey
+from apps.accounts.models import Invite
 from apps.clinical.models import Region
 from tests.conftest import png_bytes, register
 
@@ -23,9 +24,13 @@ def test_register_login_me(client):
 
 def test_register_rejects_duplicate_and_weak_password(client):
     register(client)
-    dup = client.post("/api/auth/register", json={"full_name": "Outra", "email": "Ana@clinica.com", "password": "Senha-forte-123"})
+    invite = Invite.objects.create(note="Teste").token
+    dup = client.post(
+        "/api/auth/register",
+        json={"full_name": "Outra", "email": "Ana@clinica.com", "password": "Senha-forte-123", "invite": invite},
+    )
     assert dup.status_code == 409
-    weak = client.post("/api/auth/register", json={"full_name": "Fraca", "email": "f@x.com", "password": "12345678"})
+    weak = client.post("/api/auth/register", json={"full_name": "Fraca", "email": "f@x.com", "password": "12345678", "invite": invite})
     assert weak.status_code == 422
 
 
