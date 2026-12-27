@@ -70,9 +70,11 @@ Roda na VPS da comunidade, em https://hof.comunidadedodesconto.com.br, atrás do
 ### A página pública
 
 - **Página pública** (`/`, `frontend/src/landing/`): o que é o produto, para quem ainda não tem conta. Quem já tem sessão vai direto para `/hoje`.
-  - A visitante marca pontos no rosto, e a folha ao lado mostra o que esses pontos viram: estoque, termo, orçamento e retorno. Lotes, saldos e preços da demonstração são de exemplo (`journey.js`).
-  - Os preços (R$ 39,90 por mês, R$ 399,99 por ano) estão em `LandingPage.jsx`. Ainda não há cobrança de assinatura no sistema.
-  - Os depoimentos de `testimonials.js` são fictícios e só aparecem em desenvolvimento. Para publicar, preencha `REAL` com frases autorizadas por quem usa; sem elas, a seção não aparece em produção.
+  - A visitante marca pontos no retrato, e a rolagem mostra o que esses pontos viram: plano, baixa no estoque, termo assinado, orçamento, retorno e a ficha completa. Lotes, saldos e preços da demonstração são de exemplo (`journey.js`).
+  - `story/` tem as cenas presas ao rosto; `stage/storyline.js` diz onde a câmera e a luz estão em cada ponto da rolagem; `portrait/` desenha o retrato em WebGL, sem biblioteca, e volta para a foto quando não há WebGL; `sections/` tem o que vem depois da história. As regras de movimento estão no [DESIGN.md](DESIGN.md).
+  - O relevo do retrato (`portrait/relief.js`) é gerado por `cd frontend && node scripts/face-relief.mjs`, a partir dos marcos da foto e do modelo canônico do MediaPipe. Rode de novo só se trocar a foto de referência ou os marcos dela.
+  - Os preços (R$ 39,90 por mês, R$ 399,99 por ano) estão em `sections/Price.jsx`. Ainda não há cobrança de assinatura no sistema.
+  - Os depoimentos de `testimonials.js` são fictícios e só aparecem em desenvolvimento. Para publicar, preencha `REAL` com frases autorizadas por quem usa; sem elas, a seção não aparece em produção, e `npm test` falha se um nome de exemplo for para o pacote.
   - As telas mostradas (`frontend/public/landing/`) são capturas do sistema com pacientes "(Demo)", nos dois temas. Mudou a tela? Capture de novo.
 
 ### O dia

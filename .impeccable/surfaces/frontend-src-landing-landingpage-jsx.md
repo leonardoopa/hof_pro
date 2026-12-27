@@ -9,20 +9,22 @@ related_targets: []
 
 Scope: página pública em `/`, para quem não tem sessão. Visitor mode: Persuade.
 Audience and job: cirurgiã-dentista com CRO que faz harmonização e atende quase sozinha; precisa entender em segundos o que é, por que não é mais uma agenda, e criar a conta.
-Proof: o próprio produto, com a demonstração no rosto e capturas do sistema com pacientes "(Demo)". Sem clientes nem números inventados; depoimentos de exemplo só em desenvolvimento.
-Constraints: identidade do DESIGN.md; sem dose sugerida; claro e escuro; 390 px; movimento reduzido.
+Proof: o próprio produto, com a demonstração no retrato e capturas do sistema com pacientes "(Demo)". Sem clientes nem números inventados; depoimentos de exemplo só em desenvolvimento.
+Constraints: identidade do DESIGN.md; sem dose sugerida; claro e escuro; de 320 a 1440 px sem rolagem lateral; movimento reduzido; sem WebGL. Retrato sem retoque.
 Unresolved: política de privacidade e termos de uso ainda não existem.
 
 ## Direction contract
 
-THESIS: Um ponto, o caminho inteiro. A visitante marca o rosto e vê o mesmo ponto virar lote, termo, orçamento e retorno. Recusa o herói com captura de tela e a grade de recursos com ícone.
+THESIS: Retrato vivo. Um rosto de verdade em que se trabalha: a visitante marca um ponto e a rolagem mostra o que ele vira. O rosto é simétrico, e a página também; a rolagem quebra a simetria para mostrar cada etapa e a refaz no fim. Recusa o herói com captura de tela, a folha com um desenho ao lado e a grade de recursos com ícone.
 
-OWN-WORLD: Campo violeta de parede com o retrato em traço fino; folha branca de canto grande que sobe por cima dele; moldura lavanda onde moram as telas. Jost 300 em tamanho de cartaz, Figtree no resto, pontos nas cores dos tratamentos com aro branco.
+OWN-WORLD: Campo violeta de parede com o retrato do planejamento, que gira pouco, recebe luz e mostra a malha. Ao sair da abertura o violeta se apaga e a cena vira mesa de trabalho; ele volta na ficha completa e no fecho. Peças brancas de papel, nos dois temas, saem dos pontos. Jost 300 em tamanho de cartaz, Figtree no resto, pontos nas cores dos tratamentos com aro branco. O preço é a maior letra das seções.
 
-STORY: Ela toca no rosto, reconhece o próprio trabalho, rola e vê os seus pontos preencherem estoque, termo, orçamento e retorno; confere as telas reais, o preço, e cria a conta.
+STORY: Ela toca no rosto e a rolagem segue o ponto: plano, estoque, termo, orçamento, retorno e a ficha completa em volta do rosto. Depois o dia inteiro numa tela, o protocolo de oclusão, a segurança, o preço, as dúvidas, e o fecho com os pontos que ela marcou.
 
-FIRST VIEWPORT: Violeta de borda a borda. À esquerda, título em até 72 px, uma frase e "Criar conta"; à direita, o rosto com quase toda a altura, tocável, e embaixo dele a bandeja que escolhe o tratamento. No celular, texto em cima e o rosto na metade de baixo. Assinatura de interação: o ponto marcado segue por toda a página.
+FIRST VIEWPORT: Violeta de borda a borda, com o cabeçalho só em texto. O retrato no eixo, do alto da tela até a bandeja que escolhe o tratamento. O título se reparte dos dois lados, na altura dos olhos, em até 76 px; embaixo, uma frase à esquerda da bandeja e "Criar conta" à direita. Até 900 px, título, frase e botão em cima, no eixo, e o rosto com a bandeja embaixo. Assinatura de interação: o ponto marcado segue por toda a página.
 
-FORM: Retrato fixo com folha que rola ao lado. seed: none (pinned) "pdoe criar", depois de ver esta estrutura recomendada ao lado de "Um dia no consultório".
+MOTION: A rolagem nativa move a câmera, a luz, as peças e os números; voltar desfaz. A única coisa que anda sozinha é a chegada, em 2,4 s: a luz sobe e a malha passa uma vez. O texto espera a câmera e fica parado enquanto se lê. Com movimento reduzido, as mesmas cenas prontas, trocadas por opacidade em 0,3 s. Regras em DESIGN.md, "Movimento".
+
+FORM: Palco preso com o retrato e sete cenas; depois, seções em rolagem comum, com o dia e a oclusão também presos. seed: none (pinned): o responsável pediu o retrato do sistema no lugar do traço e uma rolagem no nível da página de referência. Desenho em `docs/superpowers/specs/2026-12-26-landing-retrato-vivo-design.md`.
 
 FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance
