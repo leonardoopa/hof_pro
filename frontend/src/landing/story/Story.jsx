@@ -214,7 +214,8 @@ export default function Story({ points, journey, treatment, onTreatment, onMark 
       const from = el && marked.findLast((m) => m.treatment === el.dataset.thread)
       put(path, 'opacity', from ? (t < 0.5 ? 1 : on).toFixed(3) : '0')
       if (!from) return
-      const box = el.getBoundingClientRect()
+      const box = boxes[i]
+    const boxes = elements.map((el) => el.getBoundingClientRect()) // todas antes de escrever: cada leitura depois custaria um layout
       path.setAttribute('d', threadTo(from, { left: box.left - base.left, right: box.right - base.left, top: box.top - base.top, bottom: box.bottom - base.top }))
       put(path, 'stroke', `var(--t-${el.dataset.thread})`)
       put(path, 'stroke-dashoffset', (1 - span(t, 0.1, 0.4)).toFixed(3))
