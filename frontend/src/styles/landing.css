@@ -29,6 +29,12 @@
 :is(#dia, #seguranca, #preco) {
   scroll-margin-top: calc(-1 * var(--clear, 0px));
 }
+/* Sem palco preso (day.css), o respiro do dia não basta. */
+@media (prefers-reduced-motion: reduce), (max-height: 480px) {
+  #dia {
+    scroll-margin-top: 0;
+  }
+}
 .lp-wrap {
   width: min(1440px, 100%);
   margin: 0 auto;

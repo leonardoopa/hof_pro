@@ -29,7 +29,7 @@
   container-type: size;
   aspect-ratio: 640 / 1057;
   justify-self: center;
-  width: min(30vw, 50svh, 400px);
+  width: min(30vw, 400px, (100svh - 2 * (var(--top) + 10px)) * 0.605); /* inteiro abaixo do cabeçalho */
   background: var(--surface);
   transform: translateY(calc((1 - var(--enter, 0)) * var(--drop, 14%))) rotateX(calc((1 - var(--enter, 0)) * var(--lean, 16deg))) rotateY(calc((1 - var(--enter, 0)) * -32deg));
 }

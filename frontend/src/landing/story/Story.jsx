@@ -191,7 +191,7 @@ export default function Story({ points, journey, treatment, onTreatment, onMark 
     }
     const { tied = [], flying = [] } = parts.current.scenes.find((s) => s.id === scene)
     fly(flying, marked.length ? marked : [places[4]])
-    tie(tied, marked, t, scenes[scene].on)
+    tie(tied, marked, t, still)
 
     const info = { ...frame, pose, width, height, narrow, still, flat }
     frames.forEach((run) => run(info))
@@ -217,13 +217,13 @@ export default function Story({ points, journey, treatment, onTreatment, onMark 
   }
 
   /** `data-thread`: um fio do último ponto de cada tratamento até o elemento, onde quer que ele esteja agora. */
-  function tie(elements, marked, t, on) {
+  function tie(elements, marked, t, still) {
     const base = elements.length && stage.current.getBoundingClientRect()
     const boxes = elements.map((el) => el.getBoundingClientRect()) // todas antes de escrever: cada leitura depois custaria um layout
     ;[...threads.current.children].forEach((path, i) => {
       const el = elements[i]
       const from = el && marked.findLast((m) => m.treatment === el.dataset.thread)
-      put(path, 'opacity', from ? (t < 0.5 ? 1 : on).toFixed(3) : '0')
+      put(path, 'opacity', from ? (still ? 1 : 1 - span(t, 0.82, 0.9)).toFixed(3) : '0') // some antes da etiqueta, que ficaria transparente por cima dele
       if (!from) return
       const box = boxes[i]
       path.setAttribute('d', threadTo(from, { left: box.left - base.left, right: box.right - base.left, top: box.top - base.top, bottom: box.bottom - base.top }))

@@ -20,9 +20,14 @@ const CROWN = 0.08
 const CHIN = 0.877
 const HEAD = 0.57
 
-/** Na abertura o rosto é tão grande quanto a tela deixa: do cabelo ao queixo entre `top` e `bottom`, com ar dos lados. */
-const portrait = (top, bottom, ratio, breadth) =>
-  pose(0.496, CHIN, 0.5, bottom, Math.min((bottom - top) / (CHIN - CROWN), (breadth * ratio) / HEAD))
+/**
+ * Na abertura o rosto é tão grande quanto a tela deixa: do cabelo ao queixo entre `top` e `bottom`, com ar dos lados.
+ * Ele se apoia em `bottom`; `lift` é a parte da altura que sobra que ele sobe.
+ */
+function portrait(top, bottom, ratio, breadth, lift = 0) {
+  const size = Math.min((bottom - top) / (CHIN - CROWN), (breadth * ratio) / HEAD)
+  return pose(0.496, CHIN, 0.5, bottom - lift * (bottom - top - size * (CHIN - CROWN)), size)
+}
 
 /** Na ficha o rosto divide a largura com duas peças: `tall` é a parte da altura da tela que sobra para ele (record.css). */
 const centre = (tall, ratio) => pose(0.496, CHIN, 0.5, 0.845 - (1 - tall) * 0.35, (0.82 * tall) / Math.min(1, ratio / 1.6))
@@ -32,7 +37,8 @@ export const isLying = (ratio) => ratio > 1
 
 // wide: tela larga. narrow: até 900 px, com o mesmo yaw.
 const SHOTS = {
-  inicio: { wide: (f, { bottom, ratio }) => portrait(0.04, bottom, ratio, 0.37), narrow: (f, { top, bottom, ratio }) => portrait(top, bottom, ratio, 0.8), light: [-0.4, -0.5, 1], field: 1 },
+  // Em tela larga e em pé (tablet grande) sobra altura, e o rosto vai para o meio dela.
+  inicio: { wide: (f, { bottom, ratio }) => portrait(0.04, bottom, ratio, 0.37, 0.45 * span(1.25 - ratio, 0, 0.5)), narrow: (f, { top, bottom, ratio }) => portrait(top, bottom, ratio, 0.8), light: [-0.4, -0.5, 1], field: 1 },
   plano: { wide: () => pose(0.496, 0.5, 0.71, 0.465, 1.22, -0.24), narrow: (f, { ratio }) => (isLying(ratio) ? pose(0.496, 0.5, 0.75, 0.55, Math.min(0.95, ratio * 0.8)) : pose(0.496, 0.54, 0.5, 0.25, 0.55)), light: [-0.7, -0.3, 0.8], field: 0 },
   // A câmera pende para o último ponto sem levar a testa para trás do cabeçalho.
   estoque: { wide: (f) => pose(f.x, f.y, 0.26 + (f.x - 0.496) * 0.6, 0.21 + (f.y - 0.358) * 1.2, 1.3, 0.24), narrow: (f, { ratio }) => (isLying(ratio) ? pose(f.x, f.y, 0.78 + ((f.x - 0.496) * 0.74) / ratio, 0.56 + (f.y - 0.5) * 0.85, 0.85) : pose(f.x, f.y, 0.5 + (f.x - 0.496) * 0.6, 0.155 + (f.y - 0.358) * 0.56, 0.56)), light: [0.8, -0.3, 0.7], field: 0 },
