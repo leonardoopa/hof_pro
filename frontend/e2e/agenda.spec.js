@@ -380,6 +380,8 @@ test.describe('celular', () => {
     await list(page).getByRole('button', { name: 'Clara Nunes de Albuquerque Sampaio compareceu' }).click()
     await expect(block(page, 'Clara Nunes')).toContainText('Realizado')
     const undo = page.getByRole('button', { name: 'Desfazer' })
+    // Com o aviso ainda subindo, a conta em frações de pixel devolve 43,99997.
+    await undo.evaluate((el) => Promise.all(el.closest('.toast').getAnimations().map((a) => a.finished)))
     expect((await undo.boundingBox()).height).toBeGreaterThanOrEqual(44)
     await undo.click()
     await expect(block(page, 'Clara Nunes')).toContainText('Falta registrar')
