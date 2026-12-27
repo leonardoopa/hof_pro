@@ -201,11 +201,15 @@ export default function Story({ points, journey, treatment, onTreatment, onMark 
     shown.current = { scene, open: open > 0, free: free > 0, places }
   }
 
-  /** `data-fly`: a distância do repouso de cada peça até o ponto marcado mais perto dela. */
+  /**
+   * `data-fly`: a distância do repouso de cada peça até o ponto marcado mais perto dela, ou, em `data-fly="botox"`,
+   * até o último daquele tratamento, de onde também sai o fio. Escrita antes de `tie`, que mede a peça já no lugar.
+   */
   function fly(pieces, from) {
     for (const el of pieces) {
       const box = rest(el)
-      const ways = from.map(({ x, y }) => ({ x: x - box.left - box.width / 2, y: y - box.top - box.height / 2 }))
+      const own = from.findLast((m) => m.treatment === el.dataset.fly)
+      const ways = (own ? [own] : from).map(({ x, y }) => ({ x: x - box.left - box.width / 2, y: y - box.top - box.height / 2 }))
       const way = ways.reduce((a, b) => (Math.hypot(b.x, b.y) < Math.hypot(a.x, a.y) ? b : a))
       put(el, '--ox', px(way.x))
       put(el, '--oy', px(way.y))

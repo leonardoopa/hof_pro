@@ -9,7 +9,7 @@
   color: var(--text);
 }
 
-/* O estoque: a etiqueta do lote sai do ponto puxada pelo fio, gira e cola. Stock.jsx escreve --ox e --oy, do repouso
+/* O estoque: a etiqueta do lote sai do ponto puxada pelo fio, gira e cola. Story.jsx escreve --ox e --oy, do repouso
    até o ponto. As medidas da etiqueta são em em, e --unit é o corpo dela. */
 .lp-stock {
   --unit: clamp(14px, min(1.3cqw, 2.1svh), 25px);
@@ -281,7 +281,7 @@
     gap: 6px;
   }
   .strips .lp-label {
-    --stub: 6.2em;
+    --stub: 7em;
     padding-block: 4px;
     line-height: 1.2;
   }
@@ -320,8 +320,9 @@
   .strips .lp-label .stub {
     padding-inline: 0.7em;
   }
-  /* o título já diz que é o lote */
-  .strips .lp-label .lot span {
+  /* o título já diz que é o lote e o estoque */
+  .strips .lp-label .lot span,
+  .strips .lp-label .stub span span {
     position: absolute;
     clip-path: inset(50%);
   }
