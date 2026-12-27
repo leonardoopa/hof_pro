@@ -29,7 +29,7 @@ async function fill(page) {
 /** Cada texto e cada peça da cena, com o lugar que ocupa na tela. */
 const boxesOf = (page, id) =>
   scene(page, id).evaluate((el) => {
-    const seen = [...el.querySelectorAll('h2, h2 + p, .lp-piece, .lp-note span, .lp-note:not(:has(span)), .lp-next, .lp-ruler, .lp-total b, .lp-thirds span, blockquote, figcaption, .lp-scene-body > ul > li')]
+    const seen = [...el.querySelectorAll('h2, h2 + p, .lp-piece, .lp-note, .lp-next, .lp-ruler, .lp-total b, .lp-thirds span, blockquote, figcaption, .lp-scene-body > ul > li')]
     return seen
       // O ponto do último dia passa meio corpo da régua: ela não conta como texto cortado.
       .map((item) => ({ text: item.textContent.slice(0, 40), wide: item.matches('.lp-ruler, span') ? 0 : item.scrollWidth - item.clientWidth, ...item.getBoundingClientRect().toJSON() }))
@@ -112,6 +112,39 @@ test('as peças nascem nos pontos marcados', async ({ page }) => {
   const [piece, spot] = [page.locator('.lp-piece').first(), spots(page).getByRole('button', { name: 'Testa, medial direita, Botox' })]
   const [a, b] = [await piece.boundingBox(), await spot.boundingBox()]
   expect(Math.hypot(a.x + a.width / 2 - b.x - b.width / 2, a.y + a.height / 2 - b.y - b.height / 2)).toBeLessThan(20)
+})
+
+for (const size of [PHONE.viewport, { width: 820, height: 1180 }]) {
+  test(`em ${size.width}x${size.height} a lista da ficha se monta sem cobrir o título nem outra peça`, async ({ page }) => {
+    await page.setViewportSize(size)
+    await page.goto('/')
+    for (const t of [0.42, 0.5, 0.6, 0.7]) {
+      await toScene(page, 'ficha', t)
+      const [title, ...pieces] = await scene(page, 'ficha').evaluate((el) =>
+        [el.querySelector('h2'), ...el.querySelectorAll('.lp-piece')]
+          .filter((item) => Number(getComputedStyle(item).opacity) > 0.02)
+          .map((item) => ({ text: item.textContent.slice(0, 20), ...item.getBoundingClientRect().toJSON() })),
+      )
+      expect(pieces.length, `peças à vista em ${t}`).toBeGreaterThan(0)
+      const all = [title, ...pieces]
+      all.forEach((box, i) => all.slice(i + 1).forEach((other) => expect(overlap(box, other), `${t}: ${box.text} e ${other.text}`).toBe(false)))
+    }
+  })
+}
+
+test('em tela larga a nota da ficha é uma frase só, centralizada sob o total', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/')
+  await toScene(page, 'ficha', 1)
+  const [note, total] = await scene(page, 'ficha').evaluate((el) => {
+    const range = document.createRange()
+    range.selectNodeContents(el.querySelector('.lp-note'))
+    return [range, el.querySelector('.lp-piece.total')].map((item) => item.getBoundingClientRect().toJSON())
+  })
+  expect(note.width).toBeLessThan(400)
+  expect(Math.abs(note.left + note.right - 1440)).toBeLessThan(3)
+  expect(note.top).toBeGreaterThanOrEqual(total.bottom)
+  expect(note.bottom).toBeLessThanOrEqual(900)
 })
 
 test('com um ponto só, a ficha fala no singular', async ({ page }) => {

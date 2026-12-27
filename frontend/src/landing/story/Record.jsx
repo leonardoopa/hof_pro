@@ -62,9 +62,7 @@ function Pieces({ points, journey }) {
           {narrow ? <p>{brief}</p> : full}
         </div>
       ))}
-      <p className="lp-note">
-        <span>Paciente fictícia.</span> <span>Lotes e preços de exemplo.</span>
-      </p>
+      <p className="lp-note">Paciente fictícia. Lotes e preços de exemplo.</p>
     </div>
   )
 }
