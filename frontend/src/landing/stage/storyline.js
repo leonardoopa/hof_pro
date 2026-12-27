@@ -34,8 +34,9 @@ export const isLying = (ratio) => ratio > 1
 const SHOTS = {
   inicio: { wide: (f, { bottom, ratio }) => portrait(0.04, bottom, ratio, 0.37), narrow: (f, { top, bottom, ratio }) => portrait(top, bottom, ratio, 0.8), light: [-0.4, -0.5, 1], field: 1 },
   plano: { wide: () => pose(0.496, 0.5, 0.71, 0.465, 1.22, -0.24), narrow: (f, { ratio }) => (isLying(ratio) ? pose(0.496, 0.5, 0.75, 0.55, Math.min(0.95, ratio * 0.8)) : pose(0.496, 0.54, 0.5, 0.25, 0.55)), light: [-0.7, -0.3, 0.8], field: 0 },
-  estoque: { wide: (f) => pose(f.x, f.y, 0.29, 0.46, 1.45, 0.24), narrow: (f) => pose(f.x, f.y, 0.5, 0.28, 0.8), light: [0.8, -0.3, 0.7], field: 0 },
-  termo: { wide: () => pose(0.496, 0.45, 0.71, 0.45, 1.05, -0.16), narrow: () => pose(0.496, 0.42, 0.5, 0.27, 0.6), light: [-0.2, -0.6, 1], field: 0 },
+  // A câmera pende para o último ponto sem levar a testa para trás do cabeçalho.
+  estoque: { wide: (f) => pose(f.x, f.y, 0.26 + (f.x - 0.496) * 0.6, 0.21 + (f.y - 0.358) * 1.2, 1.3, 0.24), narrow: (f, { ratio }) => (isLying(ratio) ? pose(f.x, f.y, 0.78 + ((f.x - 0.496) * 0.74) / ratio, 0.56 + (f.y - 0.5) * 0.85, 0.85) : pose(f.x, f.y, 0.5 + (f.x - 0.496) * 0.6, 0.155 + (f.y - 0.358) * 0.56, 0.56)), light: [0.8, -0.3, 0.7], field: 0 },
+  termo: { wide: () => pose(0.496, 0.45, 0.82, 0.44, 1.08, -0.22), narrow: (f, { ratio }) => (isLying(ratio) ? pose(0.496, 0.5, 0.78, 0.56, 0.85) : pose(0.496, 0.358, 0.5, 0.155, 0.56)), light: [-0.5, -0.5, 0.9], field: 0 },
   orcamento: { wide: () => pose(0.496, 0.5, 0.265, 0.53, 1.06), narrow: () => pose(0.496, 0.552, 0.4, 0.27, 0.4), light: [0, -0.3, 1], field: 0 },
   retorno: { wide: () => pose(0.496, 0.5, 0.71, 0.5, 1.2, -0.28), narrow: () => pose(0.496, 0.5, 0.5, 0.23, 0.39), light: [-1, -0.15, 0.5], sweep: [0.8, -0.25, 0.75], field: 0 },
   ficha: { wide: (f, { ratio }) => centre(Math.min(1, 0.85 * ratio), ratio), narrow: () => pose(0.496, 0.5, 0.5, 0.235, 0.41), light: [-0.2, -0.5, 1], field: 1 },
