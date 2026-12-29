@@ -380,6 +380,8 @@ test.describe('celular', () => {
     await list(page).getByRole('button', { name: 'Clara Nunes de Albuquerque Sampaio compareceu' }).click()
     await expect(block(page, 'Clara Nunes')).toContainText('Realizado')
     const undo = page.getByRole('button', { name: 'Desfazer' })
+    // Com o aviso ainda subindo, a conta em frações de pixel devolve 43,99997.
+    await undo.evaluate((el) => Promise.all(el.closest('.toast').getAnimations().map((a) => a.finished)))
     expect((await undo.boundingBox()).height).toBeGreaterThanOrEqual(44)
     await undo.click()
     await expect(block(page, 'Clara Nunes')).toContainText('Falta registrar')
@@ -455,9 +457,11 @@ test.describe('celular', () => {
     const at = await stopClock(page, api)
     const day = (n) => page.getByRole('list', { name: `Dia: ${longDay(at('12:00', n))}` })
     await page.goto('/agenda')
-    await expect(day(0)).toBeVisible()
+    // Ao chegar, a lista encolhe, e o dedo já posto cairia fora dela. Aos domingos o dia seguinte também espera: é outra semana.
+    const ready = (n) => expect(day(n)).toHaveAttribute('aria-busy', 'false')
+    await ready(0)
     await swipe(page, day(0), -180)
-    await expect(day(1)).toBeVisible()
+    await ready(1)
     await swipe(page, day(1), 180)
     await expect(day(0)).toBeVisible()
 

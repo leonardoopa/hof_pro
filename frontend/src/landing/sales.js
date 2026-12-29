@@ -2,7 +2,7 @@
 import { formatBRL } from '../finance/money.js'
 import { waNumber } from '../returns/message.js'
 
-export const SALES_PHONE = '' // com DDD; fica à vista de todos no site
+export const SALES_PHONE = '+55 81 99625-7747' // com DDD; fica à vista de todos no site
 export const MONTHLY = 3990
 export const YEARLY = 39999
 

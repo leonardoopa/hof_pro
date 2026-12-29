@@ -12,6 +12,7 @@ export default function Modal({ title, onClose, className = '', closable = false
   const titleId = useId()
   const close = useRef(onClose)
   const [opener] = useState(() => document.activeElement) // antes do autoFocus de dentro da janela
+  const leaving = useRef(0)
 
   useEffect(() => {
     close.current = onClose
@@ -21,6 +22,7 @@ export default function Modal({ title, onClose, className = '', closable = false
     const node = box.current
     const mine = { node, opener }
     open.push(mine)
+    clearTimeout(leaving.current) // em desenvolvimento o StrictMode monta duas vezes, e a janela só pode devolver o foco uma
     if (!node.contains(document.activeElement)) node.focus()
 
     const onKey = (e) => {
@@ -38,7 +40,7 @@ export default function Modal({ title, onClose, className = '', closable = false
     return () => {
       window.removeEventListener('keydown', onKey)
       open.splice(open.indexOf(mine), 1)
-      setTimeout(() => {
+      leaving.current = setTimeout(() => {
         if (node.isConnected) return
         const next = open.find((other) => node.contains(other.opener)) // aberta de dentro desta
         if (next) next.opener = mine.opener
