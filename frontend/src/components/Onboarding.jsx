@@ -22,9 +22,9 @@ export default function Onboarding({ hasProducts, onNewPatient, onDemoLoaded }) 
   }
 
   const steps = [
-    { done: hasProducts, label: 'Cadastrar produto e lote', action: <Link className="btn" to="/estoque">Ir ao estoque</Link> },
-    { done: false, label: 'Cadastrar paciente', action: <button className="btn" onClick={onNewPatient}>Novo paciente</button> },
+    { done: false, label: 'Cadastrar paciente', action: <button type="button" className="btn primary" onClick={onNewPatient}>Novo paciente</button> },
     { done: false, label: 'Fazer a anamnese' },
+    { done: hasProducts, label: 'Cadastrar produto e lote', action: <Link className="btn" to="/estoque">Ir ao estoque</Link> },
     { done: false, label: 'Planejar os pontos de aplicação' },
     { done: false, label: 'Assinar o termo de consentimento' },
   ]
@@ -43,7 +43,7 @@ export default function Onboarding({ hasProducts, onNewPatient, onDemoLoaded }) 
         ))}
       </ol>
       <ErrorList error={error} />
-      <button className="btn primary" onClick={loadDemo} disabled={busy}>
+      <button type="button" className="btn" onClick={loadDemo} disabled={busy}>
         {busy ? 'Carregando…' : 'Carregar dados de demonstração'}
       </button>
     </div>

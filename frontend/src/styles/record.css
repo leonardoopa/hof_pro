@@ -1,0 +1,228 @@
+/* Ficha completa: barra de ações sobre a moldura e a folha do documento. */
+.record-page {
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: 0 clamp(12px, 3vw, 32px) 64px;
+  background: var(--frame);
+}
+.record-page > .sheet:first-child {
+  margin-top: 72px;
+}
+.record-bar {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-sticky);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px 20px;
+  max-width: 880px;
+  margin: 0 auto;
+  padding: calc(14px + env(safe-area-inset-top)) 0 14px;
+  background: var(--frame);
+}
+.record-bar .btn.ghost {
+  margin: 0 auto 0 -12px;
+  color: var(--text);
+}
+.record-bar .btn.ghost:hover {
+  background: color-mix(in srgb, var(--field) 11%, transparent);
+}
+.record-notes {
+  max-width: 880px;
+  margin: 0 auto;
+}
+.record-notes .alert.warn {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.record-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.record-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.record-answers {
+  margin: 14px 0 0;
+}
+.record-answers > div {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  gap: 2px 24px;
+  padding: 7px 0;
+  border-top: 1px solid var(--line);
+}
+.record-answers > div:first-child {
+  border-top: 0;
+}
+.record-answers dt {
+  color: var(--muted);
+}
+.record-answers dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.sheet-section > h3 {
+  margin: 16px 0 6px;
+}
+.record-denied {
+  columns: 2;
+  column-gap: 32px;
+  margin: 0;
+  padding: 0;
+  color: var(--muted);
+  list-style: none;
+}
+.record-denied li {
+  padding: 3px 0;
+  break-inside: avoid;
+}
+.record-text {
+  max-width: 76ch;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.record-session {
+  display: grid;
+  grid-template-columns: 132px minmax(0, 1fr);
+  gap: 0 28px;
+  padding: 18px 0;
+}
+.record-session.no-face {
+  grid-template-columns: minmax(0, 1fr);
+}
+.record-session + .record-session {
+  border-top: 1px solid var(--line);
+}
+.record-session h3 {
+  font-size: 23px;
+  font-weight: var(--weight-light);
+}
+.record-session .table {
+  margin-top: 8px;
+}
+.record-session .table td {
+  padding-block: 8px;
+  vertical-align: top;
+}
+.record-session .record-group > * {
+  padding: 10px 0 4px;
+  color: var(--text);
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+}
+.record-group .t-dot {
+  display: inline-block;
+  margin-right: 3px;
+}
+.record-group small {
+  font-weight: var(--weight-regular);
+}
+.record-session .record-group + tr td {
+  border-top: 0;
+}
+.sheet .table small {
+  display: block;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.record-session > div > .record-text {
+  margin-top: 10px;
+}
+
+.record-events {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.record-events li + li {
+  margin-top: 18px;
+}
+
+.record-photos {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+  margin: 14px 0 0;
+  padding: 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  list-style: none;
+}
+.record-photos img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  margin-bottom: 6px;
+  border-radius: var(--radius-xs);
+  object-fit: cover;
+}
+
+@media screen and (max-width: 700px) {
+  .record-bar .btn.ghost span {
+    display: none;
+  }
+  .record-bar .btn.ghost {
+    min-width: 44px;
+    margin-left: -8px;
+    padding-inline: 10px;
+  }
+  .record-bar .check {
+    order: 3;
+    width: 100%;
+    min-height: 44px;
+  }
+  .record-answers > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .record-denied {
+    columns: 1;
+  }
+  .record-session {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .record-session > .line-face {
+    width: 112px;
+    margin-bottom: 24px;
+  }
+  .record-session .table.stack tr > * {
+    padding-block: 0;
+  }
+  .record-session .record-group + tr {
+    padding-top: 0;
+    border-top: 0;
+  }
+  .record-photos {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media print {
+  .record-page {
+    min-height: 0;
+    padding: 0;
+    background: none;
+  }
+  .record-bar,
+  .record-notes {
+    display: none;
+  }
+  .record-session {
+    break-inside: avoid;
+  }
+}

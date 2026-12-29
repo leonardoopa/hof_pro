@@ -1,17 +1,29 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
+/** Aviso curto no canto. Com `action` ({ label, run }) fica mais tempo e ganha um botão, por exemplo "Desfazer". */
 export function useToast() {
-  const [message, setMessage] = useState('')
+  const [toast, setToast] = useState(null)
   const timer = useRef()
-  const show = useCallback((text) => {
-    setMessage(text)
+  const show = useCallback((text, action = null) => {
+    setToast({ text, action })
     clearTimeout(timer.current)
-    timer.current = setTimeout(() => setMessage(''), 2600)
+    timer.current = setTimeout(() => setToast(null), action ? 8000 : 2600)
   }, [])
   useEffect(() => () => clearTimeout(timer.current), [])
-  const node = message ? (
+  const node = toast ? (
     <div className="toast" role="status">
-      {message}
+      <span>{toast.text}</span>
+      {toast.action && (
+        <button
+          type="button"
+          onClick={() => {
+            setToast(null)
+            toast.action.run()
+          }}
+        >
+          {toast.action.label}
+        </button>
+      )}
     </div>
   ) : null
   return [show, node]

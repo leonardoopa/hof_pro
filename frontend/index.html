@@ -2,12 +2,16 @@
 <html lang="pt-BR">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>HOF PRO</title>
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%238B74A6'/%3E%3Ctext x='16' y='21.5' font-family='Arial' font-size='14' font-weight='300' fill='white' text-anchor='middle'%3EH%3C/text%3E%3C/svg%3E" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Jost:wght@200;300&display=swap" rel="stylesheet" />
+    <meta name="description" content="Prontuário e planejamento facial para harmonização orofacial." />
+    <!-- Cor da moldura (--frame em src/styles/tokens.css). Quando a pessoa escolhe o tema no app, src/theme.js troca as duas. -->
+    <meta name="theme-color" content="#e2d6f5" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#120e18" media="(prefers-color-scheme: dark)" />
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <!-- Dá para instalar só com o manifesto. Sem service worker, de propósito: nada de paciente é guardado para abrir sem internet. -->
+    <link rel="manifest" href="/manifest.webmanifest" />
   </head>
   <body>
     <div id="root"></div>

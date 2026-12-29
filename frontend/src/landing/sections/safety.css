@@ -1,0 +1,40 @@
+/* Os quatro fatos, como cláusulas impressas: o termo em letra grande e fina, a explicação na mesma linha de base. */
+.lp-protect {
+  padding: clamp(88px, 11vw, 168px) 0 clamp(80px, 10vw, 150px);
+}
+.lp .lp-protect h2 {
+  max-width: 14ch;
+  font-size: clamp(38px, 5.4vw, 84px);
+  line-height: 1.04;
+}
+.lp-protect dl {
+  margin: clamp(44px, 6vw, 92px) 0 0;
+  border-bottom: 1px solid var(--line-strong);
+}
+.lp-protect dl > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr);
+  align-items: baseline;
+  gap: 10px clamp(32px, 5vw, 80px);
+  padding: clamp(24px, 2.7vw, 42px) 0 clamp(28px, 3vw, 46px);
+  border-top: 1px solid var(--line-strong);
+}
+.lp-protect dt {
+  font-family: var(--display);
+  font-size: clamp(26px, 3.4vw, 50px);
+  font-weight: var(--weight-light);
+  letter-spacing: -0.012em;
+  line-height: 1.12;
+  text-wrap: balance;
+}
+.lp-protect dd {
+  max-width: 44ch;
+  margin: 0;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+@media (max-width: 700px) {
+  .lp-protect dl > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

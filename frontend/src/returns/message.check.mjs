@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { dueLabel, onlyDigits, waLink } from './message.js'
+import { dueLabel, onlyDigits, telLink, waLink } from './message.js'
 
 // onlyDigits
 assert.equal(onlyDigits('(11) 98765-4321'), '11987654321')
@@ -25,6 +25,14 @@ assert.equal(waLink('55991234567', text), `https://wa.me/5555991234567?text=${en
 assert.equal(waLink('011 98765-4321', text), `https://wa.me/5511987654321?text=${enc}`)
 // número internacional informado com + e outro país: mantém como está
 assert.equal(waLink('+1 415 555 2671', text), `https://wa.me/14155552671?text=${enc}`)
+
+// ligar: com o código do país, para o número valer de qualquer DDD; o que não dá para completar vai como está
+assert.equal(telLink('(11) 98765-4321'), 'tel:+5511987654321')
+assert.equal(telLink('+55 11 98765-4321'), 'tel:+5511987654321')
+assert.equal(telLink('+1 415 555 2671'), 'tel:+14155552671')
+assert.equal(telLink('98765-4321'), 'tel:987654321')
+assert.equal(telLink('recado com a mãe'), '')
+assert.equal(telLink(''), '')
 
 // vazio ou inválido: sem link (botão desabilitado)
 assert.equal(waLink('', text), '')

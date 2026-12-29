@@ -1,0 +1,16 @@
+/* Fontes servidas pelo próprio site: nada é pedido ao Google e a tela não espera outro servidor.
+   Arquivos variáveis, só com o alfabeto latino. Licenças OFL ao lado dos arquivos. */
+@font-face {
+  font-family: 'Figtree';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('../assets/fonts/figtree.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Jost';
+  font-style: normal;
+  font-weight: 200 500;
+  font-display: swap;
+  src: url('../assets/fonts/jost.woff2') format('woff2');
+}

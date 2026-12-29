@@ -351,6 +351,7 @@ def test_monthly_summary(client, auth, other_auth, patient):
     assert s["billed_cents"] == 15000  # aprovados neste mês
     assert s["received_cents"] == 4000 + 1000 + 500 - 4000  # pagamentos do mês, estorno entra negativo
     assert s["open_cents"] == (10000 - 1000) + (5000 - 500)  # saldo atual dos aprovados (a de março já quitada)
+    assert (s["open_budgets"], s["approved_budgets"]) == (2, 3)  # com saldo, e todos: o quitado conta só no segundo
     assert s["by_method"] == {"pix": 500, "dinheiro": 1000, "debito": 0, "credito": 0, "boleto": 0, "outro": 0}
     expected_days = Counter()
     for amount, day in ((4000, first_this), (1000, today), (500, today), (-4000, today)):
@@ -367,6 +368,7 @@ def test_monthly_summary(client, auth, other_auth, patient):
         assert client.get(f"{API}/summary?month={bad}", headers=auth).status_code == 422, bad
     empty = client.get(f"{API}/summary?month={this_month}", headers=other_auth).json()
     assert (empty["billed_cents"], empty["received_cents"], empty["open_cents"], empty["by_day"]) == (0, 0, 0, [])
+    assert (empty["open_budgets"], empty["approved_budgets"]) == (0, 0)
     assert p_old["id"] and draft["status"] == "rascunho"
 
 

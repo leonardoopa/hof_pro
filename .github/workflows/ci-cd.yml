@@ -77,10 +77,16 @@ jobs:
       - run: npm test
       - run: npm run build
 
+  # A suíte roda um teste por vez, porque o SQLite aceita um escritor: numa máquina só eram 9 minutos, e o deploy espera por
+  # ela. Seis máquinas dividem os testes entre si, cada uma com o próprio banco. Teste novo entra na divisão sozinho.
   e2e:
-    name: Navegador (Playwright)
+    name: Navegador (Playwright, parte ${{ matrix.part }} de 6)
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false # uma parte com falha não esconde o resultado das outras
+      matrix:
+        part: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -104,12 +110,13 @@ jobs:
         env:
           E2E_PYTHON: python
         # Uma nova tentativa: o teste de detecção real baixa o MediaPipe e um retrato da internet.
-        run: npx playwright test --retries=1
+        # --fully-parallel divide teste a teste; sem ele a divisão é por arquivo, e o do planejamento sozinho pesa 40%.
+        run: npx playwright test --retries=1 --fully-parallel --shard=${{ matrix.part }}/6
       - name: Guardar evidências da falha
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-results
+          name: playwright-results-${{ matrix.part }}
           path: frontend/test-results
           retention-days: 14
 

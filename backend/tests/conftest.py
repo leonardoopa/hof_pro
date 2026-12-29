@@ -6,6 +6,7 @@ from PIL import Image
 
 from api import ratelimit
 from api.main import create_app
+from apps.accounts.models import Invite
 from apps.clinical.models import AnamnesisQuestion
 
 # O banco de teste é limpo ao fim de cada teste (transaction=True), inclusive as perguntas semeadas
@@ -39,7 +40,13 @@ def questions():
 def register(client, email="ana@clinica.com", password="Senha-forte-123"):
     r = client.post(
         "/api/auth/register",
-        json={"full_name": "Ana Souza", "email": email, "password": password, "professional_title": "Dentista"},
+        json={
+            "full_name": "Ana Souza",
+            "email": email,
+            "password": password,
+            "professional_title": "Dentista",
+            "invite": Invite.objects.create(note="Teste").token,
+        },
     )
     assert r.status_code == 201, r.text
     return {"Authorization": f"Bearer {r.json()['access_token']}"}

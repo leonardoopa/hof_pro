@@ -1,5 +1,6 @@
 import pytest
 
+from apps.accounts.models import User
 from apps.guidance.models import Orientacao
 
 pytestmark = pytest.mark.django_db(transaction=True)
@@ -37,13 +38,28 @@ def test_inactive_hidden(client, auth):
 
 
 def test_patient_guidance_from_plan(client, auth, patient):
+    User.objects.update(license_number="CRO-SP 12345")
     make_plan(client, auth, patient, [pt("botox", "10"), pt("preenchimento", "0.5"), pt("skinbooster", "0")])
     body = client.get(f"/api/patients/{patient['id']}/guidance", headers=auth).json()
     assert [s["treatment"] for s in body["sections"]] == ["botox", "preenchimento"]
     assert body["patient_name"] == "Maria Paciente"
-    assert body["professional_name"] == "Ana Souza"
+    assert body["professional"] == {"full_name": "Ana Souza", "professional_title": "Dentista", "license_number": "CRO-SP 12345"}
     assert body["sections"][0]["orientations"][0]["items"]
     assert body["treatments_without_template"] == []
+
+
+def test_hidden_patient_keeps_treatments_and_drops_free_text(client, auth, patient):
+    """O título e as observações do plano são texto livre: com os dados ocultos saem da tela e da folha impressa."""
+    body = {"title": "Noivado da Maria", "notes": "Casa em junho", "points": [pt("botox", "10")]}
+    plan = client.post(f"/api/patients/{patient['id']}/plans", json=body, headers=auth).json()
+    client.post(f"/api/patients/{patient['id']}/anonymize", headers=auth)
+    guidance = client.get(f"/api/patients/{patient['id']}/guidance", headers=auth)
+    listed = client.get(f"/api/patients/{patient['id']}/plans", headers=auth)
+    detail = client.get(f"/api/plans/{plan['id']}", headers=auth)
+    for r in (guidance, listed, detail):
+        assert r.status_code == 200 and "Maria" not in r.text and "junho" not in r.text, r.text
+    assert [s["treatment"] for s in guidance.json()["sections"]] == ["botox"]
+    assert [p["treatment"] for p in detail.json()["points"]] == ["botox"]
 
 
 def test_treatment_without_template_reported(client, auth, patient):

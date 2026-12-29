@@ -155,5 +155,7 @@ class SummaryOut(BaseModel):
     billed_cents: int  # soma dos aprovados no mês
     received_cents: int  # pagamentos do mês menos estornos
     open_cents: int  # saldo atual de todos os aprovados
+    open_budgets: int  # quantos aprovados ainda têm saldo
+    approved_budgets: int  # todos os aprovados, de qualquer mês
     by_method: dict[str, int]
     by_day: list[DayRow]

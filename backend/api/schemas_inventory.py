@@ -64,6 +64,7 @@ class LotOut(BaseModel):
     id: int
     product_id: int
     product_label: str
+    product_kind: str
     unit: str
     number: str
     expires_on: date

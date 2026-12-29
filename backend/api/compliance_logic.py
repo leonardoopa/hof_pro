@@ -129,19 +129,21 @@ def _missing_lots(user: User) -> list[dict]:
     rows = (
         PlanPoint.objects.filter(plan__applied_at__isnull=False, amount__gt=0, **_active_patients(user, "plan__patient__"))
         .filter(~Exists(Application.objects.filter(point=OuterRef("pk"))))
-        .values("plan_id", "plan__patient_id", "plan__patient__full_name", "plan__patient__anonymized_at")
+        .values("plan_id", "plan__applied_at", "plan__patient_id", "plan__patient__full_name", "plan__patient__anonymized_at")
         .annotate(n=Count("id"))
     )
-    return [
-        _item(
-            r["plan__patient_id"], r["plan__patient__full_name"], r["plan__patient__anonymized_at"], "sem_lote", "media",
-            f"{r['n']} ponto aplicado sem lote registrado: fica fora da rastreabilidade."
-            if r["n"] == 1
-            else f"{r['n']} pontos aplicados sem lote registrado: ficam fora da rastreabilidade.",
-            "plan", r["plan_id"],
+    out = []
+    for r in rows:
+        many = "s" if r["n"] > 1 else ""
+        day = timezone.localtime(r["plan__applied_at"]).strftime("%d/%m/%Y")
+        message = f"{r['n']} ponto{many} aplicado{many} sem lote em {day}: {'ficam' if many else 'fica'} fora da rastreabilidade."
+        out.append(
+            _item(
+                r["plan__patient_id"], r["plan__patient__full_name"], r["plan__patient__anonymized_at"], "sem_lote", "media",
+                message, "plan", r["plan_id"],
+            )
         )
-        for r in rows
-    ]
+    return out
 
 
 def _open_events(user: User) -> list[dict]:

@@ -26,8 +26,8 @@ test('financeiro: preço de terço completo vira sugestão de troca no rascunho,
   await form.getByLabel('Preço do terço completo (R$)').fill('1.200,00')
   await form.getByRole('button', { name: 'Salvar' }).click()
   const row = page.getByRole('row', { name: /Botox — Terço superior completo/ })
-  await expect(row.getByRole('cell').nth(2)).toHaveText('Terço superior completo')
-  await expect(row.getByRole('cell').nth(3)).toHaveText('R$ 1.200,00') // fechado: sem "/ U"
+  await expect(row.getByRole('cell', { name: 'Terço superior completo', exact: true })).toBeVisible()
+  await expect(row.getByRole('cell', { name: 'R$ 1.200,00', exact: true })).toBeVisible() // fechado: sem "por U"
 
   // orçamento do plano continua por unidade; a sugestão aparece no rascunho
   const budget = await api.post(`/finance/budgets/from-plan/${plan.id}`)
@@ -36,7 +36,7 @@ test('financeiro: preço de terço completo vira sugestão de troca no rascunho,
   await page.getByRole('button', { name: `Abrir orçamento nº ${budget.id}` }).click()
   const dialog = page.getByRole('dialog', { name: `Orçamento nº ${budget.id}` })
   const descriptions = dialog.getByLabel(/^Descrição do item/)
-  const total = dialog.locator('.fin-balance.draft strong')
+  const total = dialog.locator('.fin-sum .due dd')
   await expect(dialog.getByText(SUGGESTION)).toBeVisible()
   await expect(descriptions).toHaveCount(3)
 

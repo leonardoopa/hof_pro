@@ -64,7 +64,7 @@ test('paciente: editar paciente antigo inclui o CPF, e a lista acha pelo CPF', a
   await createPatient(api, 'Outra Paciente')
   await api.post('/patients', { full_name: 'Terceira Paciente', cpf: OUTRO_CPF })
   await page.goto(`/pacientes/${antigo.id}/anamnese`)
-  await expect(page.locator('.patient-head .meta')).not.toContainText('CPF')
+  await expect(page.locator('.patient-head')).not.toContainText('CPF')
 
   await page.getByRole('button', { name: 'Editar dados' }).click()
   const dialog = page.getByRole('dialog', { name: 'Editar dados' })
@@ -75,7 +75,7 @@ test('paciente: editar paciente antigo inclui o CPF, e a lista acha pelo CPF', a
   await expect(dialog.getByLabel('CPF')).toHaveValue('529.982.247-25')
   await dialog.getByRole('button', { name: 'Salvar' }).click()
   await expect(dialog).toHaveCount(0)
-  await expect(page.locator('.patient-head .meta')).toContainText('CPF 529.982.247-25 · 11 90000-0000')
+  await expect(page.locator('.patient-head .meta')).toHaveText(/CPF 529\.982\.247-25\s*11 90000-0000/)
   expect((await api.get(`/patients/${antigo.id}`)).cpf).toBe(CPF)
 
   // busca pelo CPF, com e sem pontuação
@@ -101,14 +101,14 @@ test('paciente: com dados ocultos não há "Editar dados", e mostrar devolve o C
   await page.getByRole('dialog', { name: 'Ocultar dados do paciente' }).getByRole('button', { name: 'Ocultar dados' }).click()
   await expect(page.getByRole('button', { name: 'Mostrar dados' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Editar dados' })).toHaveCount(0)
-  await expect(page.locator('.patient-head .meta')).not.toContainText('CPF')
+  await expect(page.locator('.patient-head')).not.toContainText('CPF')
 
   // enquanto oculto, outro cadastro recebe o mesmo CPF: mostrar volta sem o CPF e avisa
   await api.post('/patients', { full_name: 'Cadastro Novo', cpf: CPF })
   await page.getByRole('button', { name: 'Mostrar dados' }).click()
   await expect(page.getByRole('heading', { name: 'Paciente Oculto' })).toBeVisible()
   await expect(page.getByRole('alert')).toHaveText('O CPF deste paciente já está em outro cadastro; confira antes de preencher.')
-  await expect(page.locator('.patient-head .meta')).not.toContainText('CPF')
+  await expect(page.locator('.patient-head')).not.toContainText('CPF')
   await expect(page.getByRole('button', { name: 'Editar dados' })).toBeVisible()
   expect(errors).toEqual([])
 })

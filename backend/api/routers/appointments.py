@@ -9,17 +9,24 @@ from apps.audit.models import AccessLog
 from apps.patients.models import Patient
 from apps.scheduling.models import Appointment
 
+from .. import overview_logic
 from ..audit import log_access
 from ..deps import current_user, get_patient_or_404
 from ..orm import orm
-from ..schemas_appointments import STATUSES, AppointmentIn, AppointmentOut, AppointmentPatch, StatusIn
+from ..schemas_appointments import STATUSES, AppointmentIn, AppointmentListOut, AppointmentOut, AppointmentPatch, StatusIn
+from ..schemas_overview import FaceMapOut
 
 router = APIRouter(tags=["agenda"])
 
 
-def _out(a: Appointment) -> AppointmentOut:
-    out = AppointmentOut.model_validate(a)
-    out.patient_name = a.patient.full_name if a.patient_id else None
+def _out(a: Appointment, schema: type[AppointmentOut] = AppointmentOut) -> AppointmentOut:
+    out = schema.model_validate(a)
+    out.phone = a.lead_phone
+    if a.patient_id:
+        out.patient_name, out.phone = a.patient.full_name, a.patient.phone
+        out.hidden = a.patient.anonymized_at is not None
+        if out.hidden:
+            out.notes = ""
     return out
 
 
@@ -55,7 +62,7 @@ def _check_slot(user: User, starts_at, ends_at, exclude_id: int | None = None) -
         raise HTTPException(status.HTTP_409_CONFLICT, f"Horário em conflito com outro agendamento ({hora}).")
 
 
-@router.get("/appointments", response_model=list[AppointmentOut])
+@router.get("/appointments", response_model=list[AppointmentListOut])
 @orm
 def list_appointments(
     date_from: date = Query(..., alias="from"), date_to: date = Query(..., alias="to"), user: User = Depends(current_user)
@@ -66,8 +73,10 @@ def list_appointments(
     tz = timezone.get_current_timezone()
     start = timezone.make_aware(datetime.combine(date_from, time.min), tz)
     end = timezone.make_aware(datetime.combine(date_to + timedelta(days=1), time.min), tz)
-    qs = Appointment.objects.filter(owner=user, starts_at__gte=start, starts_at__lt=end).select_related("patient")
-    return [_out(a) for a in qs]
+    rows = list(Appointment.objects.filter(owner=user, starts_at__gte=start, starts_at__lt=end).select_related("patient"))
+    faces = overview_logic.maps_for([a.patient_id for a in rows if a.patient_id])
+    maps = {patient_id: FaceMapOut.model_validate(face) for patient_id, face in faces.items()}
+    return [_out(a, AppointmentListOut).model_copy(update={"map": maps.get(a.patient_id)}) for a in rows]
 
 
 @router.post("/appointments", response_model=AppointmentOut, status_code=status.HTTP_201_CREATED)

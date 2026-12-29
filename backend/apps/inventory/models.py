@@ -54,7 +54,7 @@ class Lot(models.Model):
         ]
 
     def __str__(self):
-        return f"{self.product} · lote {self.number}"
+        return f"{self.product}, lote {self.number}"
 
 
 class Application(models.Model):

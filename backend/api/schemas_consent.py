@@ -29,3 +29,12 @@ class SignatureOut(BaseModel):
     ip_address: str | None
     document_hash: str
     revoked_at: datetime | None
+
+
+class ImageExportIn(BaseModel):
+    before_photo_id: int
+    after_photo_id: int
+
+
+class ImageExportOut(BaseModel):
+    credit: str  # nome, título e CRO, na ordem em que saem escritos na imagem

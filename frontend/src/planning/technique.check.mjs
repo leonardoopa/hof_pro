@@ -12,6 +12,6 @@ assert.equal(clinicToday(new Date('2026-11-11T00:00:00+09:00')), '2026-11-10')
 
 assert.equal(
   lotLabel({ product_label: 'Marca Ácido', number: 'AH-02', expires_on: '2099-12-31', balance: 2.5, unit: 'ml' }),
-  'Marca Ácido · lote AH-02 · val. 31/12/2099 · 2,5 ml',
+  'Marca Ácido, lote AH-02, validade 31/12/2099, saldo de 2,5\u00a0ml',
 )
 console.log('technique.check ok')

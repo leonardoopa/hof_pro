@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { fitLabels, spreadHotspots } from './layout'
 import { PENDING_COLOR, colorOf } from './pointFlow'
-import { REGIONS, SIDE_LABEL, describeTotals, pointLabel, regionLabel, totalsOf, treatmentOf, formatAmount } from './regions'
+import { REGIONS, SIDE_LABEL, describeTotals, formatAmount, pointLabel, regionLabel, totalsOf, treatmentColor, treatmentOf } from './regions'
 
 const clamp = (n, min, max) => Math.min(max, Math.max(min, n))
 
@@ -59,6 +59,7 @@ export default function FaceStage({
   alt = 'Rosto simétrico de referência',
   aspect,
   points,
+  past = [], // pontos de uma sessão anterior, por baixo dos de agora: só desenho, o toque passa por eles
   zone,
   selectedId,
   hoverRegion,
@@ -122,8 +123,16 @@ export default function FaceStage({
           .filter((g) => g.pts.length),
       ).map((g) => {
         const short = g.region.short ?? g.region.label
-        // na foto: D/E, lado do paciente
-        return { ...g, ...centroid(g.pts), total: totalsOf(g.pts), pending: g.pts.some((p) => p.pending), shortName: g.side === 'C' ? short : `${short} ${g.side}` }
+        // região com um tratamento só leva a cor dele, a mesma da legenda
+        const kinds = [...new Set(g.pts.filter((p) => p.amount > 0).map((p) => p.treatment))]
+        return {
+          ...g,
+          ...centroid(g.pts),
+          total: totalsOf(g.pts),
+          pending: g.pts.some((p) => p.pending),
+          color: kinds.length === 1 ? treatmentColor(kinds[0]) : undefined,
+          shortName: g.side === 'C' ? short : `${short} ${g.side}`, // D/E: lado do paciente
+        }
       })
   const spots = spreadHotspots(groups, size)
   const labelPlace = fitLabels(
@@ -168,6 +177,18 @@ export default function FaceStage({
       >
         <img src={imageUrl} alt={alt} draggable={false} />
 
+        {showMarks &&
+          past.map((p, i) => (
+            <span
+              key={i}
+              className={`past-mark ${zone ? 'near' : ''}`.trim()}
+              style={{ left: `${p.x * 100}%`, top: `${p.y * 100}%`, '--c': treatmentColor(p.treatment) }}
+              aria-hidden="true"
+            >
+              {zone && formatAmount(p.amount)}
+            </span>
+          ))}
+
         {!zone &&
           marks
             .filter((p) => p.amount > 0)
@@ -186,14 +207,14 @@ export default function FaceStage({
           </span>
         )}
 
-        {groups.map(({ region: { key, label }, side, total, pending, shortName }, i) => {
+        {groups.map(({ region: { key, label }, side, total, pending, color, shortName }, i) => {
           const name = side === 'C' ? label : `${label} (${SIDE_LABEL[side].toLowerCase()})`
           return (
             <button
               key={`${key}-${side}`}
               type="button"
               className={`hotspot side-${side} ${hoverRegion === key ? 'hover' : ''} ${total.areas ? 'filled' : ''} ${pending ? 'pending' : ''} ${labelPlace[i] ? `show-label label-${labelPlace[i]}` : ''}`}
-              style={{ left: `${spots[i].x * 100}%`, top: `${spots[i].y * 100}%` }}
+              style={{ left: `${spots[i].x * 100}%`, top: `${spots[i].y * 100}%`, '--c': color }}
               onClick={() => onPickRegion(key, side)}
               onMouseEnter={() => onHoverRegion(key)}
               onMouseLeave={() => onHoverRegion(null)}

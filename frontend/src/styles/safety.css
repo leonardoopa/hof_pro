@@ -1,129 +1,410 @@
-/* ---------- intercorrências ---------- */
-.safety {
+/* Intercorrências: o aviso de oclusão em vermelho cheio no alto e, embaixo, cada registro com a região marcada no rosto. */
+.safety-top {
   display: grid;
-  gap: var(--space-4);
-}
-.safety-head {
-  display: flex;
-  flex-wrap: wrap;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4);
+  gap: var(--space-4) var(--space-5);
+  margin-bottom: 44px;
 }
-.safety-head h2 {
-  display: flex;
+.occlusion {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  gap: var(--space-2);
-  font-size: var(--text-xl);
-}
-.safety-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-.btn.danger-solid {
-  border-color: var(--danger);
+  gap: 24px;
+  min-height: 116px;
+  padding: 20px 32px;
+  border: 0;
+  border-radius: var(--radius);
   background: var(--danger);
-  color: #fff;
+  color: var(--surface);
+  font-size: var(--text-lg);
+  line-height: 1.4;
+  text-align: left;
+  transition: background-color var(--dur), transform var(--dur-fast);
 }
-.btn.danger-solid:hover:not(:disabled) {
-  filter: brightness(1.08);
-  background: var(--danger);
+.occlusion:hover {
+  background: color-mix(in srgb, var(--danger) 86%, var(--text));
+}
+.occlusion:active {
+  transform: translateY(1px);
+}
+.occlusion:focus-visible {
+  outline: 3px solid var(--danger);
+  outline-offset: 3px;
+}
+.occlusion .figure {
+  font-size: 54px;
+}
+.occlusion strong {
+  display: block;
+  margin-bottom: 4px;
+  font-family: var(--display);
+  font-size: 34px;
+  font-weight: var(--weight-regular);
+  line-height: 1.1;
 }
 
-.protocol-timer {
+/* ---------- registros ---------- */
+.event-list > h2 {
+  margin-bottom: 18px;
+  font-family: var(--display);
+  font-size: 25px;
+  font-weight: var(--weight-regular);
+  line-height: 1.2;
+}
+.event-card {
+  display: grid;
+  grid-template:
+    'head face' auto
+    'facts face' 1fr
+    'acts acts' auto / minmax(0, 1fr) auto;
+  gap: 18px 40px;
+  padding: 26px 0 28px;
+  border-top: 1px solid var(--line);
+}
+.event-card header {
+  grid-area: head;
+}
+.event-card h3 {
+  margin-bottom: 4px;
+  font-family: var(--display);
+  font-size: 30px;
+  font-weight: var(--weight-light);
+  line-height: 1.15;
+}
+.event-card header p,
+.event-card dt,
+.event-card details p {
+  color: var(--muted);
+}
+.event-state {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+}
+.event-state .chip {
+  font-size: var(--text-sm);
+}
+.event-face {
+  grid-area: face;
+  align-self: start;
+  width: 148px;
+  padding: 14px 14px 0;
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.event-ring {
+  fill: none;
+  stroke: var(--field-text);
+  stroke-width: 7;
+}
+.event-card dl {
+  grid-area: facts;
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  max-width: 78ch;
+  margin: 0;
+}
+.event-card dl > div {
+  display: grid;
+  grid-template-columns: 108px minmax(0, 1fr);
+  gap: 16px;
+}
+.event-card dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.event-actions {
+  grid-area: acts;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 10px 32px;
+}
+.event-actions > .alert {
+  flex: 1 0 100%;
+  margin: 0;
+}
+.event-actions > .field {
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+}
+.event-actions > .field .input {
+  width: 236px;
+}
+.event-card details {
+  flex: 1 1 340px;
+}
+.event-card summary {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
-  padding: 10px 14px;
-  margin-bottom: var(--space-3);
-  border-radius: var(--radius-sm);
+  gap: 6px;
+  min-height: 44px;
+  cursor: pointer;
+  list-style: none;
+}
+.event-card summary::-webkit-details-marker {
+  display: none;
+}
+.event-card summary svg {
+  flex: none;
+  color: var(--primary);
+  transition: transform var(--dur);
+}
+.event-card details[open] summary svg {
+  transform: rotate(90deg);
+}
+.event-card details > .btn {
+  margin-top: 12px;
+}
+.event-anvisa {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  margin-top: 16px;
+}
+.event-anvisa .field {
+  flex: 0 1 180px;
+  margin: 0;
+}
+.event-anvisa .input,
+.event-anvisa .btn {
+  height: 48px; /* o campo de data é mais alto que o de texto: aqui todos ficam na mesma linha */
+}
+
+/* ---------- janelas de registro ---------- */
+.modal.wide {
+  width: min(760px, 100%);
+}
+.form-row.event-when {
+  row-gap: 0;
+}
+@media (min-width: 701px) {
+  /* tipo, gravidade e início numa linha só; no protocolo são dois */
+  .form-row.event-when {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---------- protocolo de oclusão ---------- */
+.modal.protocol {
+  --modal-x: var(--space-6);
+  padding-top: 0;
+  scroll-padding-top: 124px; /* o campo com foco não fica atrás do cronômetro */
+}
+.protocol > h2 {
+  padding-top: var(--space-6);
+}
+.protocol-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 22px;
+  min-height: 104px; /* cabe o aviso de emergência: a troca não empurra os sinais debaixo do dedo */
+  margin: 0 calc(-1 * var(--modal-x)) 10px;
+  padding: 12px var(--modal-x);
   background: var(--danger-soft);
   color: var(--danger);
-  font-weight: var(--weight-semibold);
+  font-size: var(--text-lg);
+  line-height: 1.35;
+  transition: background-color var(--dur), color var(--dur);
 }
-.protocol-timer b {
-  margin-left: auto;
-  font-size: var(--text-xl);
-  font-variant-numeric: tabular-nums;
+.protocol-head .figure {
+  font-size: 66px;
+}
+.protocol-head.urgent {
+  background: var(--danger);
+  color: var(--surface);
+}
+.protocol-head strong {
+  display: block;
 }
 .protocol-steps {
+  margin: 0 0 28px;
+  padding: 0;
+  list-style: none;
+}
+.protocol-steps li {
   display: grid;
-  gap: 6px;
-  margin: 0 0 var(--space-3);
-  padding-left: 22px;
+  grid-template-columns: 26px minmax(0, 1fr);
+  align-items: baseline;
+  gap: 14px;
+  padding: 11px 0;
+  font-size: var(--text-lg);
+  line-height: 1.4;
+}
+.protocol-steps li + li {
+  border-top: 1px solid var(--line);
+}
+.protocol-steps .figure {
+  font-size: 32px;
 }
 .signs {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 6px var(--space-3);
-  margin: 0 0 var(--space-3);
-  padding: var(--space-3);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+  gap: 8px;
+  margin: 0 0 18px;
+  padding: 0;
+  border: 0;
 }
-.signs legend {
-  padding: 0 6px;
-  font-weight: var(--weight-semibold);
+.signs legend,
+.protocol h3 {
+  margin-bottom: 12px;
+  padding: 0;
+  font-family: var(--display);
+  font-size: 23px;
+  font-weight: var(--weight-regular);
+  line-height: 1.2;
 }
 .sign {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 14px;
+  min-height: 56px;
+  padding: 8px 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  font-size: 16px;
+  line-height: 1.3;
+  cursor: pointer;
+  transition: background-color var(--dur-fast), border-color var(--dur-fast), color var(--dur-fast);
 }
-.sign.urgent {
+.sign:hover {
+  border-color: var(--danger);
+}
+.sign input {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--danger);
+}
+.sign svg {
+  flex: none;
+  margin-left: auto;
   color: var(--danger);
-  font-weight: var(--weight-medium);
+}
+.sign:has(:checked) {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+}
+.sign.urgent:has(:checked) {
+  background: var(--danger);
+  color: var(--surface);
+}
+.sign.urgent:has(:checked) svg {
+  color: inherit;
+}
+.sign:has(:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.sign input:focus-visible {
+  outline: none;
 }
 .protocol-ref {
-  margin-bottom: var(--space-3);
+  margin-bottom: 0;
   color: var(--muted);
   font-size: var(--text-sm);
 }
-.safety-form .alert {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+.protocol h3 {
+  margin-top: 30px;
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
 }
 
-.event-card {
-  display: grid;
-  gap: 6px;
-  border-left: 4px solid var(--line-strong);
-  animation: pop-in 0.3s var(--ease) both;
+@media (max-width: 700px) {
+  .safety-top {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    margin-bottom: 36px;
+  }
+  .safety-top > .btn {
+    min-height: 48px;
+  }
+  .occlusion {
+    gap: 16px;
+    min-height: 124px;
+    padding: 18px 20px;
+    font-size: var(--text-base);
+  }
+  .occlusion strong {
+    font-size: 28px;
+  }
+  .event-list > h2 {
+    font-size: 22px;
+  }
+  .event-card {
+    grid-template:
+      'head face' auto
+      'facts facts' auto
+      'acts acts' auto / minmax(0, 1fr) auto;
+    gap: 16px 14px;
+  }
+  .event-card h3 {
+    font-size: 26px;
+  }
+  .event-face {
+    width: 104px;
+    padding: 10px 10px 0;
+  }
+  .event-card dl > div {
+    grid-template-columns: 96px minmax(0, 1fr);
+    gap: 12px;
+  }
+  .event-actions > .field,
+  .event-anvisa .btn {
+    flex: 1 1 100%;
+  }
+  .event-card details > .btn {
+    width: 100%;
+  }
+  .event-anvisa .field {
+    flex: 1 1 140px;
+  }
+  .event-actions > .field .input {
+    flex: 1;
+    width: auto;
+  }
 }
-.event-card.grave {
-  border-left-color: var(--danger);
-}
-.event-card.moderada {
-  border-left-color: var(--warn);
-}
-.event-card header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-}
-.chip.sev-grave {
-  background: var(--danger-soft);
-  color: var(--danger);
-}
-.chip.sev-moderada {
-  background: var(--warn-soft);
-  color: var(--warn);
-}
-.event-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--space-2) var(--space-3);
-  margin-top: var(--space-2);
-}
-.event-actions .field {
-  margin: 0;
+@media (max-width: 560px) {
+  .modal.protocol {
+    --modal-x: var(--space-4);
+    scroll-padding-top: 152px;
+  }
+  .protocol > h2 {
+    padding-top: var(--space-5);
+  }
+  .protocol-head {
+    gap: 16px;
+    min-height: 132px;
+    font-size: var(--text-base);
+  }
+  .protocol-head .figure {
+    font-size: 54px;
+  }
+  /* na emergência a frase manda: o cronômetro cede largura, mesmo depois de uma hora ("1:02:05") */
+  .protocol-head.urgent .figure {
+    font-size: 40px;
+  }
+  .protocol-head.urgent p {
+    font-size: 16px;
+  }
+  .protocol-steps li {
+    font-size: 16px;
+  }
 }
 
-/* avisos antes de marcar o plano como aplicado */
+/* ---------- avisos antes de marcar o plano como aplicado (Planejamento) ---------- */
 .apply-check {
   display: grid;
   gap: 6px;
@@ -145,8 +426,4 @@
 .apply-check-item svg {
   flex: none;
   margin-top: 2px;
-}
-
-.modal.wide {
-  width: min(760px, 100%);
 }

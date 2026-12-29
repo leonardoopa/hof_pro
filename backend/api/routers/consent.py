@@ -13,13 +13,13 @@ from apps.accounts.models import User
 from apps.audit.models import AccessLog
 from apps.consent.models import Signature, Term, compute_hash
 from apps.patients.cpf import format_cpf
-from apps.patients.models import Patient
+from apps.patients.models import Patient, PatientPhoto
 
 from ..audit import client_ip, log_access
 from ..deps import current_user, get_patient_or_404
 from ..orm import orm
 from ..printing import esc, page
-from ..schemas_consent import SignatureOut, SignIn, TermOut
+from ..schemas_consent import ImageExportIn, ImageExportOut, SignatureOut, SignIn, TermOut
 
 router = APIRouter(tags=["consentimento"])
 
@@ -46,7 +46,8 @@ def _decode_signature(raw: str) -> bytes:
 def _sig_out(s: Signature) -> SignatureOut:
     return SignatureOut(
         id=s.id, term_id=s.term_id, kind=s.term.kind, title=s.term_title, version=s.term.version,
-        signer_name=s.signer_name, signed_at=s.signed_at, ip_address=s.ip_address,
+        # Quem assina é quase sempre o próprio paciente: com os dados ocultos, o nome não sai do servidor.
+        signer_name="" if s.patient.anonymized_at else s.signer_name, signed_at=s.signed_at, ip_address=s.ip_address,
         document_hash=s.document_hash, revoked_at=s.revoked_at,
     )
 
@@ -140,10 +141,32 @@ def revoke(signature_id: int, user: User = Depends(current_user)):
     return _sig_out(sig)
 
 
+@router.post("/patients/{patient_id}/image-exports", response_model=ImageExportOut, status_code=status.HTTP_201_CREATED)
+@orm
+def export_image(patient_id: int, data: ImageExportIn, request: Request, user: User = Depends(current_user)):
+    """Libera a arte de antes e depois, montada no navegador. A Resolução CFO-196/2019 pede autorização prévia do
+    paciente e o nome com a inscrição do profissional em cada imagem: os dois são conferidos aqui, na hora de gerar."""
+    patient = get_patient_or_404(user, patient_id)
+    wanted = {data.before_photo_id, data.after_photo_id}
+    if len(wanted) < 2:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Escolha duas fotos diferentes.")
+    faces = patient.photos.exclude(kind=PatientPhoto.Kind.LABEL)
+    if patient.anonymized_at is not None or faces.filter(pk__in=wanted).count() < 2:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Foto não encontrada.")
+    if not patient.signatures.filter(term__kind=Term.Kind.IMAGE_USE, revoked_at__isnull=True).exists():
+        raise HTTPException(status.HTTP_409_CONFLICT, "O paciente não tem autorização de uso de imagem válida.")
+    if not (user.full_name.strip() and user.license_number.strip()):
+        raise HTTPException(status.HTTP_409_CONFLICT, "Preencha seu nome e o registro no CRO em Meu perfil.")
+    log_access(user, AccessLog.Action.CREATE, "arte_antes_depois", patient.id, request)
+    return ImageExportOut(credit=", ".join(filter(None, (user.full_name, user.professional_title, user.license_number))))
+
+
 @router.get("/consents/{signature_id}/signature")
 @orm
 def signature_image(signature_id: int, request: Request, user: User = Depends(current_user)):
     sig = _own_signature(user, signature_id)
+    if sig.patient.anonymized_at is not None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Assinatura não encontrada.")
     log_access(user, AccessLog.Action.VIEW, "assinatura", sig.id, request)
     return Response(bytes(sig.image), media_type="image/png", headers={"Cache-Control": "private, no-store"})
 
@@ -158,24 +181,39 @@ def document(signature_id: int, request: Request, user: User = Depends(current_u
         patient_id=sig.patient_id, signer_name=sig.signer_name, signed_at=sig.signed_at, image=sig.image,
     )
     intact = expected == sig.document_hash
-    img = base64.b64encode(bytes(sig.image)).decode()
-    local = timezone.localtime(sig.signed_at).strftime("%d/%m/%Y %H:%M")
+    local = timezone.localtime(sig.signed_at).strftime("%d/%m/%Y, às %H:%M")
     utc = sig.signed_at.astimezone(dt_timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
+    when = f"Assinado em {esc(local)} (horário de Brasília), {esc(utc)}<br>Endereço IP: {esc(sig.ip_address or 'não registrado')}"
+    if sig.patient.anonymized_at is not None:
+        signature = (
+            "<p>Nome e assinatura ocultos, como os outros dados do paciente. "
+            f"Para imprimir com eles, escolha “Mostrar dados” na ficha.</p><p>{when}</p>"
+        )
+    else:
+        img = base64.b64encode(bytes(sig.image)).decode()
+        signature = (
+            f'<div class="sig"><img alt="Assinatura" src="data:image/png;base64,{img}"></div>'
+            f"<p><strong>{esc(sig.signer_name)}</strong><br>{when}</p>"
+        )
     revoked = (
-        f"<p><strong>Autorização revogada em {esc(timezone.localtime(sig.revoked_at).strftime('%d/%m/%Y %H:%M'))}.</strong></p>"
+        f"<p><strong>Autorização revogada em {esc(timezone.localtime(sig.revoked_at).strftime('%d/%m/%Y, às %H:%M'))}.</strong></p>"
         if sig.revoked_at else ""
     )
-    # O CPF só aparece no papel; o hash usa o id do paciente e não muda.
-    cpf = f" · CPF {esc(format_cpf(sig.patient.cpf))}" if sig.patient.cpf else ""
-    body = (
-        f"<h1>{esc(sig.term_title)}</h1>"
-        f'<p class="meta">Versão {sig.term.version} · Paciente: {esc(sig.patient.full_name)}{cpf}</p>'
-        f'<div class="term">{esc(sig.term_content)}</div>{revoked}'
-        f'<h2>Assinatura</h2><div class="sig"><img alt="Assinatura" src="data:image/png;base64,{img}"></div>'
-        f"<p>{esc(sig.signer_name)}<br>Assinado em {esc(local)} (horário de Brasília) · {esc(utc)}"
-        f"<br>IP: {esc(sig.ip_address or 'não registrado')}</p>"
-        f'<h2>Integridade (SHA-256)</h2><div class="hash">{esc(sig.document_hash)}</div>'
-        f'<p class="meta">{"Hash conferido: o conteúdo do registro confere com o hash gravado na assinatura." if intact else "ATENÇÃO: o conteúdo do registro NÃO confere com o hash gravado."}'
-        " O hash cobre o texto do termo, a versão, o nome do assinante, o paciente, a data/hora e a imagem da assinatura.</p>"
+    checked = (
+        "<p>Este documento é igual ao que foi assinado.</p>"
+        if intact else '<p class="wrong">Atenção: este documento não é igual ao que foi assinado.</p>'
     )
-    return HTMLResponse(page(f"{sig.term_title} - {sig.patient.full_name}", body), headers={"Cache-Control": "no-store"})
+    facts = [
+        ("Paciente", sig.patient.full_name),
+        ("CPF", format_cpf(sig.patient.cpf)),  # só aparece no papel: o código de verificação usa o id do paciente
+        ("Versão do termo", str(sig.term.version)),
+    ]
+    body = (
+        f'<div class="term">{esc(sig.term_content)}</div>{revoked}'
+        f'<div class="end"><h2>Assinatura</h2>{signature}</div>'
+        f'<div class="end"><h2>Código de verificação</h2>{checked}<p class="hash">{esc(sig.document_hash)}</p>'
+        '<p class="muted">Código SHA-256 do texto do termo, da versão, do nome de quem assinou, do paciente, da data e da '
+        "hora e da imagem da assinatura. Se qualquer um deles mudar, o código deixa de conferir.</p></div>"
+    )
+    html = page(f"{sig.term_title}, {sig.patient.full_name}", user, sig.term_title, facts, body)
+    return HTMLResponse(html, headers={"Cache-Control": "no-store"})

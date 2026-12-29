@@ -1,6 +1,6 @@
 // Verificação do dinheiro do financeiro (sem runner no projeto): node src/finance/money.check.mjs
 import assert from 'node:assert/strict'
-import { MAX_CENTS, centsToInput, formatBRL, formatQty, lineTotalCents, parseBRL, parseQty } from './money.js'
+import { MAX_CENTS, centsToInput, compactBRL, formatBRL, formatQty, lineTotalCents, parseBRL, parseQty } from './money.js'
 
 // formatBRL: centavos inteiros -> "R$ 1.234,56"
 assert.equal(formatBRL(0), 'R$ 0,00')
@@ -15,6 +15,12 @@ assert.equal(formatBRL(Number.NaN), 'R$ 0,00')
 assert.equal(formatBRL(undefined), 'R$ 0,00')
 assert.equal(centsToInput(123456), '1.234,56')
 assert.equal(centsToInput(0), '0,00')
+
+// compactBRL: para coluna estreita, com o valor exato ao lado ou no title
+assert.equal(compactBRL(0), '0')
+assert.equal(compactBRL(85_000), '850')
+assert.equal(compactBRL(439_000), '4,4 mil')
+assert.equal(compactBRL(-20_000), '-200')
 
 // parseBRL: texto -> centavos, ou null
 assert.equal(parseBRL('1.234,56'), 123456)

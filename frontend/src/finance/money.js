@@ -13,6 +13,10 @@ export function formatBRL(cents) {
   return `${n < 0 ? '-' : ''}R$ ${group(String(reais))},${String(abs % 100).padStart(2, '0')}`
 }
 
+const compact = new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 1 })
+/** Valor curto para coluna estreita, sem o "R$": 439000 -> "4,4 mil". O exato precisa estar por perto. */
+export const compactBRL = (cents) => compact.format(cents / 100).replace(/\s/g, ' ')
+
 /** Mesmo valor sem o "R$", para preencher um campo de texto: 123456 -> "1.234,56". */
 export const centsToInput = (cents) => formatBRL(Math.abs(cents)).slice(3)
 

@@ -1,0 +1,208 @@
+/* Documentos do paciente (ficha completa, resumo e orientações): a folha na tela e no papel. */
+.sheet {
+  max-width: 880px;
+  margin: 0 auto;
+  padding: 48px 56px 56px;
+  border-radius: var(--radius-xs);
+  background: var(--surface);
+}
+.sheet-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 32px;
+  margin-bottom: 36px;
+}
+.sheet-by {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 32px;
+  grid-column: 1 / -1;
+}
+.sheet-by p:first-child {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 18px;
+}
+.sheet-by strong {
+  font-weight: var(--weight-semibold);
+}
+.sheet-by span {
+  color: var(--muted);
+}
+.sheet-who {
+  grid-column: 1 / -1;
+  margin-top: 36px;
+}
+.sheet-head.with-face {
+  grid-template-columns: minmax(0, 1fr) 270px;
+}
+.sheet-head.with-face .sheet-who {
+  grid-column: 1;
+}
+.sheet-face {
+  align-self: start;
+  margin-top: 26px;
+}
+.sheet-name {
+  font-family: var(--display);
+  font-size: var(--text-4xl);
+  font-weight: var(--weight-light);
+  letter-spacing: -0.012em;
+  line-height: 1.06;
+  overflow-wrap: anywhere;
+}
+.sheet-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 3px 20px;
+  margin: 18px 0 0;
+}
+.sheet-facts > div {
+  display: contents;
+}
+.sheet-facts dt {
+  color: var(--muted);
+}
+.sheet-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.sheet-lead {
+  max-width: 46ch;
+  margin-top: 20px;
+  font-size: var(--text-lg);
+}
+
+.sheet-section {
+  padding-top: 26px;
+  border-top: 1px solid var(--line);
+}
+.sheet-section + .sheet-section {
+  margin-top: 34px;
+}
+.sheet-section > h2 {
+  margin-bottom: 10px;
+  color: var(--primary-strong);
+  font-family: var(--display);
+  font-size: 28px;
+  font-weight: var(--weight-light);
+  line-height: 1.15;
+}
+.sheet h3 {
+  font-size: var(--text-base);
+}
+
+.sheet-sign {
+  margin-top: 64px;
+  break-inside: avoid;
+}
+.sheet-lines {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 56px 48px;
+}
+.sheet-lines p {
+  display: grid;
+  align-content: start;
+  max-width: 340px;
+  padding-top: 8px;
+  border-top: 1px solid var(--text);
+}
+.sheet-lines strong {
+  font-weight: var(--weight-semibold);
+}
+.sheet-lines span {
+  color: var(--muted);
+}
+
+@media screen and (max-width: 700px) {
+  .sheet {
+    padding: 26px 18px 36px;
+  }
+  .sheet-head,
+  .sheet-head.with-face {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sheet-who {
+    margin-top: 22px;
+  }
+  .sheet-name {
+    font-size: 34px;
+  }
+  .sheet-face {
+    width: 210px;
+    justify-self: center;
+  }
+}
+
+/* No papel: só a folha, com as margens da página no lugar das margens da tela. */
+@page {
+  size: A4;
+  margin: 13mm 16mm 16mm;
+}
+@media print {
+  html,
+  body,
+  #root {
+    height: auto;
+    background: none;
+  }
+  .no-print,
+  .toast,
+  .overlay {
+    display: none !important;
+  }
+  .sheet {
+    max-width: none;
+    padding: 0;
+    border-radius: 0;
+    background: none;
+    font-size: var(--text-md);
+  }
+  .sheet-head {
+    margin-bottom: 20px;
+  }
+  .sheet-head.with-face {
+    grid-template-columns: minmax(0, 1fr) 200px;
+  }
+  .sheet-face {
+    margin-top: 0;
+  }
+  .sheet-who {
+    margin-top: 22px;
+  }
+  .sheet-name {
+    font-size: 36px;
+  }
+  .sheet-section {
+    padding-top: 16px;
+  }
+  .sheet-section + .sheet-section {
+    margin-top: 16px;
+  }
+  .sheet-section > h2 {
+    font-size: 25px;
+  }
+  .sheet-sign {
+    margin-top: 40px;
+  }
+  .sheet .t-dot,
+  .sheet .chip {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  .sheet h2,
+  .sheet h3 {
+    break-after: avoid;
+  }
+  .sheet tr,
+  .sheet li,
+  .sheet dl > div {
+    break-inside: avoid;
+  }
+  .sheet a {
+    color: inherit;
+    text-decoration: none;
+  }
+}

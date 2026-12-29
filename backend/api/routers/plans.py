@@ -7,7 +7,7 @@ from apps.patients.models import PatientPhoto
 
 from ..deps import current_user, get_patient_or_404
 from ..orm import orm
-from ..schemas import PlanIn, PlanOut, PlanSummaryOut, PlanTotals, PointOut
+from ..schemas import MapPointOut, PlanIn, PlanOut, PlanSummaryOut, PlanTotals, PointOut
 
 router = APIRouter(tags=["planejamento"])
 
@@ -17,12 +17,13 @@ def _totals(plan: FacialPlan) -> PlanTotals:
 
 
 def _plan_out(plan: FacialPlan) -> PlanOut:
+    hidden = plan.patient.anonymized_at is not None  # título e observações são texto livre: saem com os dados ocultos
     return PlanOut(
         id=plan.id,
         patient_id=plan.patient_id,
         photo_id=plan.photo_id,
-        title=plan.title,
-        notes=plan.notes,
+        title="" if hidden else plan.title,
+        notes="" if hidden else plan.notes,
         created_at=plan.created_at,
         updated_at=plan.updated_at,
         applied_at=plan.applied_at,
@@ -32,7 +33,7 @@ def _plan_out(plan: FacialPlan) -> PlanOut:
 
 
 def _own_plan(user: User, plan_id: int) -> FacialPlan:
-    plan = FacialPlan.objects.filter(pk=plan_id, patient__owner=user).prefetch_related("points").first()
+    plan = FacialPlan.objects.filter(pk=plan_id, patient__owner=user).select_related("patient").prefetch_related("points").first()
     if plan is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Plano não encontrado.")
     return plan
@@ -83,12 +84,14 @@ def _replace_points(plan: FacialPlan, points) -> None:
 @orm
 def list_plans(patient_id: int, user: User = Depends(current_user)):
     patient = get_patient_or_404(user, patient_id)
-    plans = patient.plans.prefetch_related("points")
+    hidden = patient.anonymized_at is not None
     return [
         PlanSummaryOut(
-            id=p.id, title=p.title, photo_id=p.photo_id, created_at=p.created_at, applied_at=p.applied_at, totals=_totals(p)
+            id=plan.id, title="" if hidden else plan.title, photo_id=plan.photo_id, created_at=plan.created_at, applied_at=plan.applied_at,
+            totals=_totals(plan),
+            points=[] if hidden else [MapPointOut.model_validate(p) for p in plan.points.all() if p.amount > 0],
         )
-        for p in plans
+        for plan in patient.plans.prefetch_related("points")
     ]
 
 

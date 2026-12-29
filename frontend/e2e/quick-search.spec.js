@@ -1,0 +1,90 @@
+// Busca rápida: ⌘K ou Ctrl+K, de qualquer tela, leva à ficha do paciente ou a outra tela.
+import { expect, test } from '@playwright/test'
+import { collectPageErrors, createPatient, createPlan, signIn } from './helpers.js'
+
+const dialog = (page) => page.getByRole('dialog', { name: 'Busca rápida' })
+const field = (page) => dialog(page).getByRole('combobox', { name: 'Buscar paciente ou tela' })
+
+test('busca rápida: parte do nome e Enter abrem a ficha; com a etapa junto, direto nela', async ({ page }) => {
+  const errors = collectPageErrors(page)
+  const api = await signIn(page)
+  const patient = await createPatient(api, 'Verônica Salles')
+  await createPatient(api, 'Outra Pessoa')
+  await createPlan(api, patient, ['testa', 'botox'], ['glabela', 'botox'])
+  await page.goto('/agenda')
+  await expect(page.getByRole('heading', { name: 'Agenda', exact: true })).toBeVisible()
+
+  await page.keyboard.press('ControlOrMeta+k')
+  await expect(field(page)).toBeFocused()
+  await field(page).fill('veronica')
+  const first = dialog(page).getByRole('option').first()
+  await expect(first).toContainText('Verônica Salles')
+  await expect(first).toHaveAttribute('aria-selected', 'true')
+  await expect(dialog(page).locator('.quick-face .lf-point')).toHaveCount(2)
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(new RegExp(`/pacientes/${patient.id}/anamnese$`))
+  await expect(dialog(page)).toHaveCount(0)
+
+  await page.keyboard.press('ControlOrMeta+k')
+  await field(page).fill('salles evol')
+  await expect(dialog(page).getByRole('option').first()).toContainText('Evolução')
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(new RegExp(`/pacientes/${patient.id}/evolucao$`))
+  expect(errors).toEqual([])
+})
+
+test('busca rápida: Esc fecha e devolve o foco; setas escolhem; com outra janela aberta o atalho não faz nada', async ({ page }) => {
+  const api = await signIn(page)
+  await createPatient(api, 'Paula Um')
+  const two = await createPatient(api, 'Paula Dois')
+  await page.goto('/pacientes')
+
+  const search = page.getByLabel('Buscar paciente', { exact: true })
+  await search.focus()
+  await page.keyboard.press('ControlOrMeta+k')
+  await expect(field(page)).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(dialog(page)).toHaveCount(0)
+  await expect(search).toBeFocused()
+
+  await page.keyboard.press('ControlOrMeta+k')
+  await field(page).fill('paula')
+  const options = dialog(page).getByRole('option')
+  await expect(options).toHaveCount(2)
+  await expect(options.first()).toContainText('Paula Dois')
+  await page.keyboard.press('ArrowDown')
+  await expect(options.nth(1)).toHaveAttribute('aria-selected', 'true')
+  await page.keyboard.press('ArrowDown') // dá a volta
+  await expect(options.first()).toHaveAttribute('aria-selected', 'true')
+  await expect(field(page)).toHaveAttribute('aria-activedescendant', await options.first().getAttribute('id'))
+  await field(page).fill('ninguém com este nome')
+  await expect(dialog(page).getByRole('status')).toContainText('Nada encontrado')
+  await field(page).fill('paula d')
+  await options.first().click()
+  await expect(page).toHaveURL(new RegExp(`/pacientes/${two.id}/`))
+
+  await page.goto('/pacientes')
+  await page.getByRole('button', { name: 'Novo paciente' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(1)
+  await page.keyboard.press('ControlOrMeta+k')
+  await expect(dialog(page)).toHaveCount(0)
+})
+
+test('busca rápida: botão no trilho e no celular, com os pacientes abertos há pouco', async ({ page }) => {
+  const api = await signIn(page)
+  const patient = await createPatient(api, 'Rita Recente')
+  await createPatient(api, 'Nunca Aberta')
+  await page.goto(`/pacientes/${patient.id}/anamnese`)
+  await expect(page.getByRole('heading', { name: 'Rita Recente' })).toBeVisible()
+  await page.goto('/hoje')
+  await page.locator('.rail').getByRole('button', { name: /^Buscar/ }).click()
+  await expect(dialog(page).getByRole('option').first()).toContainText('Rita Recente')
+  await expect(dialog(page).getByRole('option', { name: /Nunca Aberta/ })).toHaveCount(0)
+  await page.keyboard.press('Escape')
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.locator('.topbar').getByRole('button', { name: /^Buscar/ }).click()
+  await dialog(page).getByRole('option', { name: /Financeiro/ }).click()
+  await expect(page).toHaveURL(/\/financeiro$/)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+})

@@ -1,33 +1,134 @@
-import { FileText, Printer } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { Printer } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
 import { api } from '../api/client'
 import ErrorList from '../components/ErrorList'
-import { formatAmount, regionLabel, round2, treatmentOf } from '../planning/regions'
+import LineFace from '../components/LineFace'
+import { SheetHead, SheetSign } from '../components/Sheet'
+import Skeleton from '../components/Skeleton'
+import { pageRule, usePrintTitle } from '../components/print'
+import { faceMapPoints } from '../planning/faceMap'
+import { ddmmyyyy, hhmm, longDate } from '../today/dates'
+import { splitCare, summary } from './care'
 import '../styles/guidance.css'
 
-const dateBR = (iso) => (iso ? new Date(iso).toLocaleDateString('pt-BR') : '')
+const dayAndTime = (iso) =>
+  `${new Date(iso).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}, às ${hhmm(iso)}`
 
-/** Soma por tratamento (dose e regiões) só dos pontos com quantidade. */
-function summarize(points = []) {
-  const map = new Map()
-  for (const p of points) {
-    const amount = Number(p.amount)
-    if (!(amount > 0)) continue
-    const row = map.get(p.treatment) ?? { treatment: p.treatment, amount: 0, regions: new Set() }
-    row.amount += amount
-    row.regions.add(p.region)
-    map.set(p.treatment, row)
-  }
-  return [...map.values()].map((r) => ({ ...r, amount: round2(r.amount), regions: [...r.regions] }))
+function Care({ title, items }) {
+  return (
+    <section className="sheet-section" aria-label={title}>
+      <h2>{title}</h2>
+      <ul className="care-list">
+        {items.map((item) => (
+          <li key={item}>{item}</li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+/** Folha que o paciente leva: o que foi feito, os cuidados de cada tratamento e quando procurar o consultório. */
+function GuidanceSheet({ patient, plan, guidance, next }) {
+  const { professional, sections } = guidance
+  const rows = summary(plan.points)
+  const points = patient.anonymized_at ? [] : faceMapPoints(plan)
+  const { care, warnings } = splitCare(sections)
+  const facts = [
+    ['Paciente', patient.full_name],
+    plan.applied_at ? ['Aplicado em', longDate(plan.applied_at)] : ['Planejado em', longDate(plan.created_at)],
+    ['Próximo horário', next && dayAndTime(next.starts_at)],
+  ].filter(([, text]) => text)
+
+  return (
+    <article className="sheet">
+      <SheetHead
+        professional={professional}
+        title="h2"
+        name={
+          <>
+            Resumo e orientações <span className="care-nowrap">pós-procedimento</span>
+          </>
+        }
+        face={points.length > 0 && { points, title: `${points.length} ${points.length === 1 ? 'ponto' : 'pontos'} ${plan.applied_at ? 'aplicado' : 'planejado'}${points.length === 1 ? '' : 's'}` }}
+      >
+        <dl className="sheet-facts">
+          {facts.map(([name, text]) => (
+            <div key={name}>
+              <dt>{name}</dt>
+              <dd>{text}</dd>
+            </div>
+          ))}
+        </dl>
+      </SheetHead>
+
+      <section className="sheet-section" aria-label="Resumo do plano">
+        <h2>Resumo do plano</h2>
+        {rows.length === 0 ? (
+          <p className="muted">Nenhuma aplicação com quantidade definida neste plano.</p>
+        ) : (
+          <table className="table stack">
+            <thead>
+              <tr>
+                <th>Tratamento</th>
+                <th>Regiões</th>
+                <th className="num">Total</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map(({ key, label, color, regions, total }) => (
+                <tr key={key}>
+                  <td>
+                    <span className="care-treatment">
+                      <i className="t-dot" style={{ '--c': color }} aria-hidden="true" /> {label}
+                    </span>
+                  </td>
+                  <td>{regions}</td>
+                  <td className="num main-value">{total}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        {plan.notes && <p className="care-notes">{plan.notes}</p>}
+      </section>
+
+      {care.map((text) => (
+        <Care key={text.title} {...text} />
+      ))}
+
+      {warnings.length > 0 && (
+        <section className="care-warning" aria-label="Quando procurar o consultório">
+          <h2>Quando procurar o consultório</h2>
+          <dl>
+            {warnings.map(({ title, items }) => (
+              <div key={title}>
+                {warnings.length > 1 && <dt>{title}</dt>}
+                {items.map((item) => (
+                  <dd key={item}>{item}</dd>
+                ))}
+              </div>
+            ))}
+          </dl>
+        </section>
+      )}
+
+      <SheetSign professional={professional} patient={patient.full_name}>
+        <p className="care-foot">
+          Estas orientações são gerais e não substituem a avaliação individual. Em caso de dúvida, dor intensa ou qualquer
+          alteração que o preocupe, entre em contato com o profissional responsável. Os resultados variam de pessoa para
+          pessoa e não são garantidos.
+        </p>
+      </SheetSign>
+    </article>
+  )
 }
 
 export default function GuidancePage() {
-  const { patient } = useOutletContext()
+  const { patient, overview } = useOutletContext()
   const [plans, setPlans] = useState(null)
   const [planId, setPlanId] = useState(null)
-  const [guidance, setGuidance] = useState(null)
-  const [plan, setPlan] = useState(null)
+  const [open, setOpen] = useState(null) // { plan, guidance } do plano escolhido
   const [error, setError] = useState(null)
 
   useEffect(() => {
@@ -43,38 +144,29 @@ export default function GuidancePage() {
     return () => {
       alive = false
     }
-  }, [patient.id])
+  }, [patient.id, patient.anonymized_at])
 
   useEffect(() => {
-    if (plans == null) return
-    if (planId == null) {
-      setGuidance(null)
-      setPlan(null)
-      return
-    }
+    if (planId == null) return
     let alive = true
-    setGuidance(null)
+    setOpen(null)
     Promise.all([api.guidance.forPatient(patient.id, planId), api.plans.get(planId)])
-      .then(([g, p]) => {
-        if (!alive) return
-        setGuidance(g)
-        setPlan(p)
-      })
+      .then(([guidance, plan]) => alive && setOpen({ guidance, plan }))
       .catch((err) => alive && setError(err))
     return () => {
       alive = false
     }
-  }, [patient.id, planId, plans])
+  }, [patient.id, patient.anonymized_at, planId])
 
-  const summary = useMemo(() => summarize(plan?.points), [plan])
+  const printed = open && `Orientações para ${patient.full_name}`
+  usePrintTitle(printed)
 
-  if (error && !plans) return <ErrorList error={error} />
-  if (!plans) return <div className="boot">Carregando…</div>
+  if (!plans) return error ? <ErrorList error={error} /> : <Skeleton rows={6} />
 
   if (plans.length === 0) {
     return (
       <div className="empty-state">
-        <FileText size={28} />
+        <LineFace size="small" />
         <h2>Resumo e orientações</h2>
         <p>Ainda não há plano de tratamento. Monte o planejamento facial para gerar o resumo e as orientações do paciente.</p>
         <Link className="btn primary" to="../planejamento">
@@ -84,127 +176,47 @@ export default function GuidancePage() {
     )
   }
 
+  const missing = open?.guidance.treatments_without_template ?? []
   return (
     <div className="guidance">
-      <ErrorList error={error} />
-
-      <div className="guidance-bar no-print">
+      <div className="guidance-bar">
         {plans.length > 1 && (
-          <label className="field">
+          <label>
             <span>Plano</span>
             <select className="input" value={planId ?? ''} onChange={(e) => setPlanId(Number(e.target.value))}>
               {plans.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.title || 'Plano'} · {dateBR(p.created_at)}
+                  {[p.title, ddmmyyyy(p.applied_at ?? p.created_at)].filter(Boolean).join(', ')}
                 </option>
               ))}
             </select>
           </label>
         )}
-        <span className="spacer" />
-        <button className="btn primary" onClick={() => window.print()} disabled={!guidance}>
-          <Printer size={16} /> Imprimir / salvar PDF
+        <button className="btn primary" onClick={() => window.print()} disabled={!open}>
+          <Printer size={17} /> Imprimir ou salvar em PDF
         </button>
       </div>
-
-      {!guidance ? (
-        <div className="boot">Carregando…</div>
-      ) : (
-        <article className="card print-sheet">
-          <header className="sheet-head">
-            <div className="logo">
-              HOF
-              <small>PLANEJAMENTO ESTÉTICO</small>
+      <div className="guidance-desk">
+        <ErrorList error={error} />
+        {missing.length > 0 && (
+          <div className="alert warn no-print">
+            Ainda não há orientações cadastradas para {missing.join(', ')}: a folha sai sem elas. O cadastro é feito no admin,
+            em Orientações.
+          </div>
+        )}
+        {open ? (
+          <>
+            <style>{pageRule(printed)}</style>
+            <GuidanceSheet patient={patient} next={overview?.next_appointment} {...open} />
+          </>
+        ) : (
+          !error && (
+            <div className="sheet">
+              <Skeleton rows={6} />
             </div>
-            <div className="sheet-meta">
-              <h1>Resumo e orientações pós-procedimento</h1>
-              <p>
-                <strong>{guidance.patient_name}</strong>
-                {guidance.plan_date && ` · Plano de ${dateBR(guidance.plan_date)}`}
-                {guidance.plan_title && ` · ${guidance.plan_title}`}
-              </p>
-              <p>
-                {guidance.professional_name}
-                {guidance.professional_title && ` · ${guidance.professional_title}`}
-              </p>
-            </div>
-          </header>
-
-          <section className="sheet-section">
-            <h2>Resumo do plano</h2>
-            {summary.length === 0 ? (
-              <p className="muted-text">Nenhuma aplicação com quantidade definida neste plano.</p>
-            ) : (
-              <table className="sheet-table">
-                <thead>
-                  <tr>
-                    <th>Tratamento</th>
-                    <th>Regiões</th>
-                    <th className="num">Total</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {summary.map((r) => (
-                    <tr key={r.treatment}>
-                      <td>{treatmentOf(r.treatment).label}</td>
-                      <td>{r.regions.map(regionLabel).join(', ')}</td>
-                      <td className="num">
-                        {formatAmount(r.amount)} {treatmentOf(r.treatment).unit}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-            {plan?.notes && <p className="sheet-notes">{plan.notes}</p>}
-          </section>
-
-          {guidance.treatments_without_template.length > 0 && (
-            <div className="alert warn no-print">
-              Sem orientação ativa cadastrada para: {guidance.treatments_without_template.join(', ')}. Cadastre ou ative no
-              admin (Orientações).
-            </div>
-          )}
-
-          {guidance.sections.map((section) => (
-            <section key={section.treatment} className="sheet-section">
-              <h2>{section.treatment_label}</h2>
-              {section.orientations.map((o) => (
-                <div key={o.id} className="guide-block">
-                  <h3>{o.title}</h3>
-                  <ul>
-                    {o.items.map((item, i) => (
-                      <li key={i}>{item}</li>
-                    ))}
-                  </ul>
-                </div>
-              ))}
-            </section>
-          ))}
-
-          {guidance.sections.length === 0 && summary.length > 0 && guidance.treatments_without_template.length === 0 && (
-            <p className="muted-text">Nenhuma orientação aplicável aos tratamentos deste plano.</p>
-          )}
-
-          <footer className="sheet-foot">
-            <p>
-              Estas orientações são gerais e não substituem a avaliação individual. Em caso de dúvida, dor intensa ou
-              qualquer alteração que o preocupe, entre em contato com o profissional responsável. Os resultados variam de
-              pessoa para pessoa e não são garantidos.
-            </p>
-            <div className="signatures">
-              <div>
-                <span />
-                Paciente
-              </div>
-              <div>
-                <span />
-                {guidance.professional_name}
-              </div>
-            </div>
-          </footer>
-        </article>
-      )}
+          )
+        )}
+      </div>
     </div>
   )
 }

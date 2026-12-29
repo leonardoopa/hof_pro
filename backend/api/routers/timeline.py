@@ -8,6 +8,7 @@ from datetime import datetime
 from typing import Literal
 
 from django.db.models import Count, Q
+from django.utils import timezone
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel
 
@@ -48,14 +49,24 @@ class TimelineItem(BaseModel):
     title: str
     detail: str = ""
     ref: TimelineRef
+    upcoming: bool = False  # agendamento marcado que ainda vai acontecer: a tela separa do que já aconteceu
 
 
 class TimelineOut(BaseModel):
     items: list[TimelineItem]
 
 
-def _item(at: datetime, kind: str, title: str, ref_type: str, ref_id: int, detail: str = "") -> TimelineItem:
-    return TimelineItem(at=at, kind=kind, title=title, detail=detail, ref=TimelineRef(type=ref_type, id=ref_id))
+def _item(at: datetime, kind: str, title: str, ref_type: str, ref_id: int, detail: str = "", upcoming: bool = False) -> TimelineItem:
+    return TimelineItem(at=at, kind=kind, title=title, detail=detail, ref=TimelineRef(type=ref_type, id=ref_id), upcoming=upcoming)
+
+
+def _join(parts: list[str]) -> str:
+    """Lista em português: Testa 10 U, Glabela 20 U e Nariz 2 U."""
+    return " e ".join(filter(None, [", ".join(parts[:-1]), parts[-1]]))
+
+
+def _capital(text: str) -> str:
+    return text[:1].upper() + text[1:]
 
 
 def _qty(value) -> str:
@@ -82,13 +93,14 @@ def _applications(patient) -> list[TimelineItem]:
         for a in rows:
             key = (a.region, a.unit)
             totals[key] = totals.get(key, 0) + a.amount
-        parts = ", ".join(f"{_region(region)} {_qty(total)} {unit}" for (region, unit), total in totals.items())
+        parts = _join([f"{_region(region)} {_qty(total)} {unit}" for (region, unit), total in totals.items()])
         lots = sorted({a.lot.number for a in rows})
         word = TREATMENT_WORD.get(first.treatment)
         items.append(
             _item(
                 max(a.applied_at for a in rows), "aplicacao", f"Aplicação de {word}" if word else "Aplicação",
-                "plan" if first.plan_id else "application", first.plan_id or first.id, f"{parts} · lote {', '.join(lots)}",
+                "plan" if first.plan_id else "application", first.plan_id or first.id,
+                f"{parts}, {'lote' if len(lots) == 1 else 'lotes'} {_join(lots)}",
             )
         )
     return items
@@ -112,29 +124,36 @@ def patient_timeline(patient_id: int, request: Request, limit: int = Query(100, 
     items: list[TimelineItem] = []
 
     for plan in patient.plans.annotate(point_count=Count("points")):
-        title = "Plano facial" if hidden else (plan.title.strip() or "Plano facial")
-        points = _plural(plan.point_count, "ponto", "pontos") if plan.point_count else "Sem pontos"
-        detail = f"{points} · aplicado" if plan.applied_at else points
-        items.append(_item(plan.created_at, "plano", title, "plan", plan.id, detail))
+        title = "" if hidden else plan.title.strip()
+        detail = _plural(plan.point_count, "ponto", "pontos") if plan.point_count else "sem pontos"
+        if title:  # o título é livre ("Lábios"): sem isto a linha não diz que é um plano
+            detail = f"plano {'com ' if plan.point_count else ''}{detail}"
+        if plan.applied_at:
+            detail += ", aplicado"
+        items.append(_item(plan.created_at, "plano", title or "Plano facial", "plan", plan.id, _capital(detail)))
 
     items += _applications(patient)
 
     # Sem o nome de quem assinou: o nome do paciente fica de fora quando os dados estão ocultos.
     for s in patient.signatures.select_related("term").defer("image"):
         detail = f"Versão {s.term.version}"
-        items.append(_item(s.signed_at, "termo", f"Termo assinado: {s.term_title}", "signature", s.id, detail))
+        term = s.term_title.strip() or s.term.get_kind_display()
+        items.append(_item(s.signed_at, "termo", f"Termo assinado: {term}", "signature", s.id, detail))
         if s.revoked_at:
-            items.append(_item(s.revoked_at, "termo", f"Termo revogado: {s.term_title}", "signature", s.id, detail))
+            items.append(_item(s.revoked_at, "termo", f"Termo revogado: {term}", "signature", s.id, detail))
 
     for e in patient.adverse_events.all():
-        detail = " · ".join(
-            part for part in (f"Gravidade {e.get_severity_display().lower()}", _region(e.region) if e.region else "", e.get_outcome_display()) if part
-        )
-        items.append(_item(e.onset_at, "intercorrencia", f"Intercorrência: {e.get_kind_display()}", "adverse_event", e.id, detail))
+        detail = f"gravidade {e.get_severity_display().lower()}, {e.get_outcome_display().lower()}"
+        if e.region:
+            detail = f"{_region(e.region)}, {detail}"
+        items.append(_item(e.onset_at, "intercorrencia", f"Intercorrência: {e.get_kind_display()}", "adverse_event", e.id, _capital(detail)))
 
+    booked = {Appointment.Status.SCHEDULED, Appointment.Status.CONFIRMED}
+    now = timezone.now()
     for a in Appointment.objects.filter(owner=user, patient=patient):
         title = f"Agendamento: {a.kind}" if a.kind and not hidden else "Agendamento"
-        items.append(_item(a.starts_at, "agendamento", title, "appointment", a.id, a.get_status_display()))
+        upcoming = a.starts_at > now and a.status in booked
+        items.append(_item(a.starts_at, "agendamento", title, "appointment", a.id, a.get_status_display(), upcoming=upcoming))
 
     if not hidden:  # a lista de fotos também vem vazia com os dados ocultos
         for p in patient.photos.all():
@@ -148,11 +167,11 @@ def patient_timeline(patient_id: int, request: Request, limit: int = Query(100, 
     # Só valor e estado: observações e motivos (texto livre) ficam de fora.
     budgets = Budget.objects.filter(owner=user, patient=patient).prefetch_related("items", "payments")
     for b in budgets:
-        items.append(_item(b.created_at, "orcamento", "Orçamento", "budget", b.id, f"{b.get_status_display()} · {_brl(b.total_cents)}"))
+        items.append(_item(b.created_at, "orcamento", "Orçamento", "budget", b.id, f"{b.get_status_display()}, {_brl(b.total_cents)}"))
         for pay in b.payments.all():
             reversal = pay.amount_cents < 0
             title = "Pagamento estornado" if reversal else "Pagamento recebido"
-            items.append(_item(pay.paid_at, "pagamento", title, "budget", b.id, f"{_brl(abs(pay.amount_cents))} · {pay.get_method_display()}"))
+            items.append(_item(pay.paid_at, "pagamento", title, "budget", b.id, f"{pay.get_method_display()}, {_brl(abs(pay.amount_cents))}"))
 
     items.sort(key=lambda i: i.at, reverse=True)  # estável: na mesma hora, vale a ordem acima
     log_access(user, AccessLog.Action.VIEW, "historico", patient.id, request)
